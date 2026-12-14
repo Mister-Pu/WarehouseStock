@@ -1,0 +1,3726 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Smart Warehouse — Mobile Stock System</title>
+
+  <!-- Google Fonts: Sarabun (Thai) & Inter (Numbers/English) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Sarabun:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Sarabun', 'Inter', 'sans-serif'],
+            num: ['Inter', 'Sarabun', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#eff6ff',
+              100: '#dbeafe',
+              500: '#3b82f6',
+              600: '#2563eb',
+              700: '#1d4ed8',
+              900: '#0f172a',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+  <!-- HTML5 QR & 1D Barcode Scanner Library -->
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
+
+  <!-- SheetJS for Excel (.xlsx) Import & Export -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/xlsx.full.min.js" defer></script>
+
+  <!-- QRCode.js for Sharing Database Config URL -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script>
+
+  <style>
+    html, body {
+      font-family: 'Sarabun', 'Inter', sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y: contain;
+      touch-action: manipulation;
+    }
+
+    button, a, label, select, input {
+      touch-action: manipulation;
+    }
+
+    button {
+      cursor: pointer;
+    }
+
+    /* Hide number input arrows for cleaner mobile UI */
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] {
+      -moz-appearance: textfield;
+    }
+
+    /* Scanner Video Styling */
+    #scanner-reader video {
+      border-radius: 1rem !important;
+      object-fit: cover !important;
+      width: 100% !important;
+    }
+    #scanner-reader {
+      border: none !important;
+    }
+    @keyframes scanLaser {
+      0%, 100% { top: 20%; opacity: 0.4; }
+      50% { top: 80%; opacity: 1; }
+    }
+    .scan-laser-line {
+      position: absolute;
+      left: 8%;
+      right: 8%;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, #ef4444, #f87171, #ef4444, transparent);
+      box-shadow: 0 0 8px #ef4444;
+      animation: scanLaser 2s ease-in-out infinite;
+      pointer-events: none;
+    }
+
+    /* Smooth Toast Animation */
+    @keyframes slideDownFade {
+      from { opacity: 0; transform: translate(-50%, -16px); }
+      to { opacity: 1; transform: translate(-50%, 0); }
+    }
+    .toast-anim {
+      animation: slideDownFade 0.25s ease-out forwards;
+    }
+
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col overflow-x-hidden pb-20">
+
+  <!-- ==================== GLOBAL TOAST NOTIFICATION ==================== -->
+  <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-[100] w-[92%] max-w-md pointer-events-none flex flex-col gap-2"></div>
+
+  <!-- ==================== TOP APP HEADER ==================== -->
+  <header class="sticky top-0 z-40 bg-slate-900 text-white shadow-md">
+    <div class="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+      <!-- Brand & Back -->
+      <div class="flex items-center gap-3 min-w-0">
+        <button type="button" id="btn-header-home" onclick="navigateTo('home')" class="hidden w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 flex items-center justify-center transition">
+          <i class="fa-solid fa-arrow-left text-sm"></i>
+        </button>
+        <button type="button" class="flex items-center gap-2.5 min-w-0 text-left" onclick="navigateTo('home')">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center shadow-inner shrink-0">
+            <i class="fa-solid fa-boxes-stacked text-white text-base"></i>
+          </div>
+          <div class="min-w-0">
+            <h1 id="header-title" class="font-bold text-base leading-tight truncate">Smart Warehouse</h1>
+            <div class="flex items-center gap-1.5 text-[11px] text-slate-300">
+              <span id="sync-dot" class="w-2 h-2 rounded-full bg-amber-400 inline-block shrink-0"></span>
+              <span id="sync-status-text" class="truncate">โหมดทดสอบ (Local)</span>
+            </div>
+          </div>
+        </button>
+      </div>
+
+      <!-- Right Actions: Operator, Sync, Settings -->
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button type="button" onclick="openOperatorModal()" title="เปลี่ยนชื่อพนักงาน" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-xs font-medium flex items-center gap-1.5 max-w-[110px] transition">
+          <i class="fa-solid fa-user-tag text-sky-400"></i>
+          <span id="header-operator" class="truncate">ตั้งชื่อผู้ใช้</span>
+        </button>
+        <button type="button" id="btn-sync-now" onclick="syncWithCloud(true)" title="รีเฟรชข้อมูลล่าสุด" class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 flex items-center justify-center transition">
+          <i id="sync-icon" class="fa-solid fa-rotate text-sm text-emerald-400"></i>
+        </button>
+        <button type="button" onclick="navigateTo('settings')" title="ตั้งค่าฐานข้อมูลและ Master Data" class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 flex items-center justify-center transition">
+          <i class="fa-solid fa-gear text-sm text-slate-200"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== MAIN CONTENT CONTAINER ==================== -->
+  <main class="flex-1 w-full max-w-3xl mx-auto px-4 py-4">
+
+    <!-- ==================== VIEW 1: HOME (3 CLEAR MAIN PARTS) ==================== -->
+    <section id="view-home" class="space-y-4">
+      <!-- Live Mini Status Bar -->
+      <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200/80 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+            <i class="fa-solid fa-warehouse text-lg"></i>
+          </div>
+          <div class="min-w-0">
+            <p class="text-xs text-slate-500">ยอดคงเหลือรวมในคลัง</p>
+            <p class="font-num font-extrabold text-lg text-slate-900 leading-tight">
+              <span id="home-total-sheets">0</span> <span class="text-xs font-semibold text-slate-500">แผ่น/ชิ้น</span>
+            </p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 shrink-0 text-right">
+          <div class="px-2.5 py-1 rounded-xl bg-slate-100">
+            <p class="text-[10px] text-slate-500">Master</p>
+            <p id="home-master-count" class="font-num font-bold text-xs text-slate-800">0 SKU</p>
+          </div>
+          <div id="home-aged-pill" class="px-2.5 py-1 rounded-xl bg-rose-50 border border-rose-200 hidden">
+            <p class="text-[10px] text-rose-600 font-semibold">&gt;60 วัน</p>
+            <p id="home-aged-count" class="font-num font-bold text-xs text-rose-700">0 ล็อต</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3 MAIN PARTS CLEARLY DIVIDED -->
+      <div class="grid grid-cols-1 gap-3.5">
+
+        <!-- PART 1: STOCK IN -->
+        <button type="button" onclick="navigateTo('stock-in')" class="group w-full text-left bg-gradient-to-br from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 active:scale-[0.99] text-white rounded-3xl p-5 shadow-md shadow-emerald-500/20 transition relative overflow-hidden">
+          <div class="absolute -right-5 -bottom-5 text-white/10 text-8xl pointer-events-none">
+            <i class="fa-solid fa-box-open"></i>
+          </div>
+          <div class="flex items-center justify-between gap-4 relative z-10">
+            <div class="flex items-center gap-4">
+              <div class="w-14 h-14 rounded-2xl bg-white/20 backdrop-blur-sm flex items-center justify-center shrink-0">
+                <i class="fa-solid fa-arrow-right-to-bracket text-2xl"></i>
+              </div>
+              <div>
+                <span class="inline-block text-[11px] font-bold uppercase tracking-wider bg-white/20 px-2.5 py-0.5 rounded-full mb-1">Part 1</span>
+                <h2 class="text-2xl font-extrabold leading-tight">1. Stock In</h2>
+                <p class="text-emerald-50 text-sm mt-0.5">รับสินค้าเข้าคลัง • สแกน Barcode • คำนวณ Pallet / Pack / แผ่น</p>
+              </div>
+            </div>
+            <div class="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center shrink-0 group-hover:translate-x-1 transition">
+              <i class="fa-solid fa-chevron-right"></i>
+            </div>
+          </div>
+        </button>
+
+        <!-- PART 2: STOCK BALANCE -->
+        <button type="button" onclick="navigateTo('stock-balance')" class="group w-full text-left bg-gradient-to-br from-blue-600 to-indigo-700 hover:from-blue-700 hover:to-indigo-800 active:scale-[0.99] text-white rounded-3xl p-5 shadow-md shadow-blue-600/20 transition relative overflow-hidden">
+          <div class="absolute -right-5 -bottom-5 text-white/10 text-8xl pointer-events-none">
+            <i class="fa-solid fa-chart-pie"></i>
+          </div>
+          <div class="flex items-center justify-between gap-4 relative z-10">
+            <div class="flex items-center gap-4">
+              <div class="w-14 h-14 rounded-2xl bg-white/20 backdrop-blur-sm flex items-center justify-center shrink-0">
+                <i class="fa-solid fa-clipboard-list text-2xl"></i>
+              </div>
+              <div>
+                <span class="inline-block text-[11px] font-bold uppercase tracking-wider bg-white/20 px-2.5 py-0.5 rounded-full mb-1">Part 2</span>
+                <h2 class="text-2xl font-extrabold leading-tight">2. Stock Balance</h2>
+                <p class="text-blue-100 text-sm mt-0.5">ยอดคงเหลือ • อายุสินค้าแยกล็อต • Import / Export Excel</p>
+              </div>
+            </div>
+            <div class="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center shrink-0 group-hover:translate-x-1 transition">
+              <i class="fa-solid fa-chevron-right"></i>
+            </div>
+          </div>
+        </button>
+
+        <!-- PART 3: STOCK OUT -->
+        <button type="button" onclick="navigateTo('stock-out')" class="group w-full text-left bg-gradient-to-br from-orange-500 to-rose-600 hover:from-orange-600 hover:to-rose-700 active:scale-[0.99] text-white rounded-3xl p-5 shadow-md shadow-orange-500/20 transition relative overflow-hidden">
+          <div class="absolute -right-5 -bottom-5 text-white/10 text-8xl pointer-events-none">
+            <i class="fa-solid fa-truck-fast"></i>
+          </div>
+          <div class="flex items-center justify-between gap-4 relative z-10">
+            <div class="flex items-center gap-4">
+              <div class="w-14 h-14 rounded-2xl bg-white/20 backdrop-blur-sm flex items-center justify-center shrink-0">
+                <i class="fa-solid fa-arrow-right-from-bracket text-2xl"></i>
+              </div>
+              <div>
+                <span class="inline-block text-[11px] font-bold uppercase tracking-wider bg-white/20 px-2.5 py-0.5 rounded-full mb-1">Part 3</span>
+                <h2 class="text-2xl font-extrabold leading-tight">3. Stock Out</h2>
+                <p class="text-orange-50 text-sm mt-0.5">จ่ายสินค้าออก • เลือกล็อตวันที่รับเข้าเอง • เก็บ Log ติดลบ</p>
+              </div>
+            </div>
+            <div class="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center shrink-0 group-hover:translate-x-1 transition">
+              <i class="fa-solid fa-chevron-right"></i>
+            </div>
+          </div>
+        </button>
+
+      </div>
+
+      <!-- Quick Utility Strip -->
+      <div class="grid grid-cols-2 gap-3 pt-1">
+        <button type="button" onclick="navigateTo('master-data')" class="bg-white hover:bg-slate-50 active:scale-[0.98] rounded-2xl p-3.5 border border-slate-200 shadow-sm flex items-center gap-3 transition">
+          <div class="w-10 h-10 rounded-xl bg-violet-100 text-violet-600 flex items-center justify-center shrink-0">
+            <i class="fa-solid fa-barcode text-lg"></i>
+          </div>
+          <div class="text-left min-w-0">
+            <p class="font-bold text-sm text-slate-800 truncate">Master Material</p>
+            <p class="text-xs text-slate-500 truncate">เพิ่ม/แก้/นำเข้า Excel</p>
+          </div>
+        </button>
+
+        <button type="button" onclick="navigateTo('settings')" class="bg-white hover:bg-slate-50 active:scale-[0.98] rounded-2xl p-3.5 border border-slate-200 shadow-sm flex items-center gap-3 transition">
+          <div class="w-10 h-10 rounded-xl bg-sky-100 text-sky-600 flex items-center justify-center shrink-0">
+            <i class="fa-solid fa-database text-lg"></i>
+          </div>
+          <div class="text-left min-w-0">
+            <p class="font-bold text-sm text-slate-800 truncate">เชื่อมต่อฐานข้อมูล</p>
+            <p class="text-xs text-slate-500 truncate">Google Sheet &amp; QR</p>
+          </div>
+        </button>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 2: STOCK IN ==================== -->
+    <section id="view-stock-in" class="hidden space-y-4">
+      <div class="bg-emerald-600 text-white rounded-2xl p-4 shadow-sm flex items-center justify-between">
+        <div>
+          <h2 class="text-lg font-extrabold flex items-center gap-2">
+            <i class="fa-solid fa-arrow-right-to-bracket"></i> Stock In (รับสินค้าเข้าคลัง)
+          </h2>
+          <p class="text-xs text-emerald-100">สแกน Barcode หรือค้นหาด้วยเลข Material / ชื่อสินค้า</p>
+        </div>
+        <button type="button" onclick="openScanner('in')" class="px-4 py-2.5 rounded-xl bg-white text-emerald-700 font-bold text-sm shadow active:scale-95 flex items-center gap-2 shrink-0 transition">
+          <i class="fa-solid fa-camera"></i> สแกน
+        </button>
+      </div>
+
+      <!-- Search / Material Selector -->
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3">
+        <label class="block text-sm font-bold text-slate-700">
+          1. ค้นหา Material No. / Barcode / ชื่อสินค้า
+        </label>
+        <div class="relative">
+          <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"></i>
+          <input id="in-search" type="text" autocomplete="off" oninput="handleMaterialSearch('in', this.value)" onfocus="handleMaterialSearch('in', this.value)"
+            placeholder="พิมพ์เลข Barcode, Material หรือชื่อสินค้า..."
+            class="w-full pl-10 pr-10 py-3 rounded-xl border border-slate-300 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 outline-none text-sm" />
+          <button type="button" id="in-search-clear" onclick="clearSelectedMaterial('in')" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1">
+            <i class="fa-solid fa-circle-xmark"></i>
+          </button>
+          <!-- Autocomplete Dropdown -->
+          <div id="in-search-results" class="hidden absolute left-0 right-0 top-full mt-1.5 bg-white border border-slate-200 rounded-2xl shadow-xl max-h-64 overflow-y-auto z-30 divide-y divide-slate-100"></div>
+        </div>
+
+        <!-- Selected Material Info Card -->
+        <div id="in-mat-card" class="hidden rounded-2xl bg-emerald-50/70 border border-emerald-200 p-3.5 space-y-2">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <span id="in-mat-no" class="font-num font-extrabold text-base text-emerald-900"></span>
+                <span id="in-mat-rank" class="hidden text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-200 text-emerald-900"></span>
+              </div>
+              <p id="in-mat-desc" class="text-sm font-semibold text-slate-800 mt-0.5"></p>
+            </div>
+            <span id="in-mat-barcode" class="font-num text-[11px] bg-white px-2 py-1 rounded-lg border border-emerald-200 text-slate-600 shrink-0"></span>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs pt-1 border-t border-emerald-200/70">
+            <div><span class="text-slate-500">ขนาด:</span> <strong id="in-mat-dim" class="text-slate-800"></strong></div>
+            <div><span class="text-slate-500">สี:</span> <strong id="in-mat-color" class="text-slate-800"></strong></div>
+            <div><span class="text-slate-500">แผ่น/Pack:</span> <strong id="in-ratio-pack" class="font-num text-emerald-800"></strong></div>
+            <div><span class="text-slate-500">แผ่น/Pallet:</span> <strong id="in-ratio-pallet" class="font-num text-emerald-800"></strong></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quantity & Date Form -->
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-4">
+        <div class="flex items-center justify-between">
+          <label class="text-sm font-bold text-slate-700">2. จำนวนสินค้าที่รับเข้า (กรอกผสมหน่วยได้)</label>
+          <button type="button" onclick="resetQtyInputs('in')" class="text-xs text-slate-500 hover:text-slate-800 underline">ล้างตัวเลข</button>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2.5">
+          <!-- Pallet -->
+          <div class="bg-slate-50 rounded-2xl p-2.5 border border-slate-200">
+            <label class="block text-xs font-bold text-slate-600 text-center mb-1">Pallet</label>
+            <input id="in-qty-pallet" type="number" inputmode="numeric" min="0" value="" placeholder="0" oninput="recalcTotal('in')"
+              class="w-full text-center font-num font-extrabold text-xl py-2 rounded-xl bg-white border border-slate-300 focus:border-emerald-500 outline-none disabled:bg-slate-100 disabled:text-slate-400" />
+            <p id="in-sub-pallet" class="text-[11px] text-center text-slate-500 mt-1 font-num">= 0 แผ่น</p>
+          </div>
+          <!-- Pack -->
+          <div class="bg-slate-50 rounded-2xl p-2.5 border border-slate-200">
+            <label class="block text-xs font-bold text-slate-600 text-center mb-1">Pack</label>
+            <input id="in-qty-pack" type="number" inputmode="numeric" min="0" value="" placeholder="0" oninput="recalcTotal('in')"
+              class="w-full text-center font-num font-extrabold text-xl py-2 rounded-xl bg-white border border-slate-300 focus:border-emerald-500 outline-none disabled:bg-slate-100 disabled:text-slate-400" />
+            <p id="in-sub-pack" class="text-[11px] text-center text-slate-500 mt-1 font-num">= 0 แผ่น</p>
+          </div>
+          <!-- Ea (Sheets) -->
+          <div class="bg-slate-50 rounded-2xl p-2.5 border border-slate-200">
+            <label class="block text-xs font-bold text-slate-600 text-center mb-1">แผ่น / ชิ้น</label>
+            <input id="in-qty-ea" type="number" inputmode="numeric" min="0" value="" placeholder="0" oninput="recalcTotal('in')"
+              class="w-full text-center font-num font-extrabold text-xl py-2 rounded-xl bg-white border border-slate-300 focus:border-emerald-500 outline-none" />
+            <p id="in-sub-ea" class="text-[11px] text-center text-slate-500 mt-1 font-num">= 0 แผ่น</p>
+          </div>
+        </div>
+
+        <!-- Calculated Total Box -->
+        <div class="rounded-2xl bg-slate-900 text-white p-4 flex items-center justify-between">
+          <div>
+            <p class="text-xs text-slate-300">ยอดรับเข้ารวมทั้งหมด</p>
+            <p id="in-weight-est" class="text-[11px] text-emerald-300 mt-0.5">น้ำหนักรวมโดยประมาณ: 0.00 kg</p>
+          </div>
+          <div class="text-right">
+            <span id="in-total-ea" class="font-num font-extrabold text-3xl text-emerald-400">0</span>
+            <span class="text-sm font-semibold text-slate-300 ml-1">แผ่น</span>
+          </div>
+        </div>
+
+        <!-- Date Receive & Remark -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+          <div>
+            <label class="block text-sm font-bold text-slate-700 mb-1">
+              3. วันที่รับเข้า (Date Receive)
+            </label>
+            <input id="in-date-receive" type="date" class="w-full px-3.5 py-3 rounded-xl border border-slate-300 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 outline-none text-sm font-num" />
+          </div>
+          <div>
+            <label class="block text-sm font-bold text-slate-700 mb-1">
+              หมายเหตุ / อ้างอิง (ไม่บังคับ)
+            </label>
+            <input id="in-remark" type="text" placeholder="เช่น เลขใบรับ, โซนจัดเก็บ..." class="w-full px-3.5 py-3 rounded-xl border border-slate-300 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 outline-none text-sm" />
+          </div>
+        </div>
+
+        <button type="button" id="btn-submit-in" onclick="submitStockIn()" class="w-full py-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-extrabold text-base shadow-lg shadow-emerald-600/25 flex items-center justify-center gap-2 transition">
+          <i class="fa-solid fa-floppy-disk"></i> บันทึกรับสินค้าเข้าคลัง (Stock In)
+        </button>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 3: STOCK OUT (MANUAL LOT SELECTION + NEGATIVE LOG) ==================== -->
+    <section id="view-stock-out" class="hidden space-y-4">
+      <div class="bg-gradient-to-r from-orange-500 to-rose-600 text-white rounded-2xl p-4 shadow-sm flex items-center justify-between">
+        <div>
+          <h2 class="text-lg font-extrabold flex items-center gap-2">
+            <i class="fa-solid fa-arrow-right-from-bracket"></i> Stock Out (จ่ายสินค้าออก)
+          </h2>
+          <p class="text-xs text-orange-100">สแกนสินค้า แล้วเลือกล็อตวันที่รับเข้าที่ต้องการตัดสต็อก</p>
+        </div>
+        <button type="button" onclick="openScanner('out')" class="px-4 py-2.5 rounded-xl bg-white text-orange-600 font-bold text-sm shadow active:scale-95 flex items-center gap-2 shrink-0 transition">
+          <i class="fa-solid fa-camera"></i> สแกน
+        </button>
+      </div>
+
+      <!-- Search Material -->
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3">
+        <label class="block text-sm font-bold text-slate-700">
+          1. ค้นหา Material No. / Barcode / ชื่อสินค้า
+        </label>
+        <div class="relative">
+          <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"></i>
+          <input id="out-search" type="text" autocomplete="off" oninput="handleMaterialSearch('out', this.value)" onfocus="handleMaterialSearch('out', this.value)"
+            placeholder="พิมพ์เลข Barcode, Material หรือชื่อสินค้า..."
+            class="w-full pl-10 pr-10 py-3 rounded-xl border border-slate-300 focus:border-orange-500 focus:ring-2 focus:ring-orange-200 outline-none text-sm" />
+          <button type="button" id="out-search-clear" onclick="clearSelectedMaterial('out')" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1">
+            <i class="fa-solid fa-circle-xmark"></i>
+          </button>
+          <div id="out-search-results" class="hidden absolute left-0 right-0 top-full mt-1.5 bg-white border border-slate-200 rounded-2xl shadow-xl max-h-64 overflow-y-auto z-30 divide-y divide-slate-100"></div>
+        </div>
+
+        <!-- Selected Material Info Card -->
+        <div id="out-mat-card" class="hidden rounded-2xl bg-orange-50/70 border border-orange-200 p-3.5 space-y-2">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <span id="out-mat-no" class="font-num font-extrabold text-base text-orange-950"></span>
+                <span id="out-mat-total-bal" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-orange-200 text-orange-950 font-num"></span>
+              </div>
+              <p id="out-mat-desc" class="text-sm font-semibold text-slate-800 mt-0.5"></p>
+            </div>
+            <span id="out-mat-barcode" class="font-num text-[11px] bg-white px-2 py-1 rounded-lg border border-orange-200 text-slate-600 shrink-0"></span>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs pt-1 border-t border-orange-200/70">
+            <div><span class="text-slate-500">ขนาด:</span> <strong id="out-mat-dim" class="text-slate-800"></strong></div>
+            <div><span class="text-slate-500">สี:</span> <strong id="out-mat-color" class="text-slate-800"></strong></div>
+            <div><span class="text-slate-500">แผ่น/Pack:</span> <strong id="out-ratio-pack" class="font-num text-orange-800"></strong></div>
+            <div><span class="text-slate-500">แผ่น/Pallet:</span> <strong id="out-ratio-pallet" class="font-num text-orange-800"></strong></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- STEP 2: LOT SELECTION (Option B - Manual Lot Selection) -->
+      <div id="out-lot-section" class="hidden bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <label class="text-sm font-bold text-slate-700">
+            2. เลือกล็อตวันที่รับเข้าที่ต้องการตัดออก
+          </label>
+          <span class="text-[11px] text-slate-500">เรียงจากล็อตเก่าสุดก่อน</span>
+        </div>
+
+        <!-- Lot Radio List -->
+        <div id="out-lot-list" class="space-y-2"></div>
+
+        <!-- Custom Receive Date input (shown only when choosing Unmatched/Custom Negative Lot) -->
+        <div id="out-custom-lot-wrap" class="hidden bg-rose-50 border border-rose-200 rounded-xl p-3 space-y-2">
+          <p class="text-xs font-bold text-rose-700"><i class="fa-solid fa-triangle-exclamation mr-1"></i> โหมดระบุวันที่รับเข้าเอง (สำหรับกรณีของยังไม่ถูกคีย์รับเข้า / สต็อกจะติดลบ)</p>
+          <input id="out-custom-receive-date" type="date" class="w-full px-3 py-2 rounded-xl border border-rose-300 bg-white text-sm font-num" />
+        </div>
+      </div>
+
+      <!-- STEP 3: QUANTITY & DATE ISSUE -->
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-4">
+        <div class="flex items-center justify-between">
+          <label class="text-sm font-bold text-slate-700">3. จำนวนสินค้าที่จ่ายออก</label>
+          <button type="button" onclick="resetQtyInputs('out')" class="text-xs text-slate-500 hover:text-slate-800 underline">ล้างตัวเลข</button>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2.5">
+          <div class="bg-slate-50 rounded-2xl p-2.5 border border-slate-200">
+            <label class="block text-xs font-bold text-slate-600 text-center mb-1">Pallet</label>
+            <input id="out-qty-pallet" type="number" inputmode="numeric" min="0" value="" placeholder="0" oninput="recalcTotal('out')"
+              class="w-full text-center font-num font-extrabold text-xl py-2 rounded-xl bg-white border border-slate-300 focus:border-orange-500 outline-none disabled:bg-slate-100 disabled:text-slate-400" />
+            <p id="out-sub-pallet" class="text-[11px] text-center text-slate-500 mt-1 font-num">= 0 แผ่น</p>
+          </div>
+          <div class="bg-slate-50 rounded-2xl p-2.5 border border-slate-200">
+            <label class="block text-xs font-bold text-slate-600 text-center mb-1">Pack</label>
+            <input id="out-qty-pack" type="number" inputmode="numeric" min="0" value="" placeholder="0" oninput="recalcTotal('out')"
+              class="w-full text-center font-num font-extrabold text-xl py-2 rounded-xl bg-white border border-slate-300 focus:border-orange-500 outline-none disabled:bg-slate-100 disabled:text-slate-400" />
+            <p id="out-sub-pack" class="text-[11px] text-center text-slate-500 mt-1 font-num">= 0 แผ่น</p>
+          </div>
+          <div class="bg-slate-50 rounded-2xl p-2.5 border border-slate-200">
+            <label class="block text-xs font-bold text-slate-600 text-center mb-1">แผ่น / ชิ้น</label>
+            <input id="out-qty-ea" type="number" inputmode="numeric" min="0" value="" placeholder="0" oninput="recalcTotal('out')"
+              class="w-full text-center font-num font-extrabold text-xl py-2 rounded-xl bg-white border border-slate-300 focus:border-orange-500 outline-none" />
+            <p id="out-sub-ea" class="text-[11px] text-center text-slate-500 mt-1 font-num">= 0 แผ่น</p>
+          </div>
+        </div>
+
+        <!-- Real-time Warning Banner if Exceeding Lot Balance -->
+        <div id="out-negative-banner" class="hidden rounded-xl bg-rose-50 border border-rose-300 p-3 flex items-start gap-2.5 text-rose-800 text-xs">
+          <i class="fa-solid fa-triangle-exclamation text-rose-600 text-base mt-0.5 shrink-0"></i>
+          <div>
+            <p class="font-bold">แจ้งเตือน: จำนวนจ่ายออกมากกว่ายอดคงเหลือในล็อตที่เลือก!</p>
+            <p id="out-negative-detail" class="mt-0.5"></p>
+          </div>
+        </div>
+
+        <!-- Total Box -->
+        <div class="rounded-2xl bg-slate-900 text-white p-4 flex items-center justify-between">
+          <div>
+            <p class="text-xs text-slate-300">ยอดจ่ายออกรวมทั้งหมด</p>
+            <p id="out-weight-est" class="text-[11px] text-orange-300 mt-0.5">น้ำหนักรวมโดยประมาณ: 0.00 kg</p>
+          </div>
+          <div class="text-right">
+            <span id="out-total-ea" class="font-num font-extrabold text-3xl text-orange-400">0</span>
+            <span class="text-sm font-semibold text-slate-300 ml-1">แผ่น</span>
+          </div>
+        </div>
+
+        <!-- Date Issue & Remark -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+          <div>
+            <label class="block text-sm font-bold text-slate-700 mb-1">
+              4. วันที่จ่ายออกจริง (Date Issue)
+            </label>
+            <input id="out-date-issue" type="date" class="w-full px-3.5 py-3 rounded-xl border border-slate-300 focus:border-orange-500 focus:ring-2 focus:ring-orange-200 outline-none text-sm font-num" />
+          </div>
+          <div>
+            <label class="block text-sm font-bold text-slate-700 mb-1">
+              หมายเหตุ / เลขใบเบิก (ไม่บังคับ)
+            </label>
+            <input id="out-remark" type="text" placeholder="เช่น เลขที่บิล, ชื่อลูกค้า..." class="w-full px-3.5 py-3 rounded-xl border border-slate-300 focus:border-orange-500 focus:ring-2 focus:ring-orange-200 outline-none text-sm" />
+          </div>
+        </div>
+
+        <button type="button" id="btn-submit-out" onclick="initiateStockOut()" class="w-full py-4 rounded-2xl bg-gradient-to-r from-orange-500 to-rose-600 hover:from-orange-600 hover:to-rose-700 active:scale-[0.99] text-white font-extrabold text-base shadow-lg shadow-orange-500/25 flex items-center justify-center gap-2 transition">
+          <i class="fa-solid fa-paper-plane"></i> ยืนยันจ่ายสินค้าออก (Stock Out)
+        </button>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 4: STOCK BALANCE & REPORTS ==================== -->
+    <section id="view-stock-balance" class="hidden space-y-4">
+      <!-- Dashboard KPI Grid -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+        <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200">
+          <p class="text-[11px] font-semibold text-slate-500">ยอดคงเหลือรวม</p>
+          <p id="kpi-total-ea" class="font-num font-extrabold text-xl text-blue-700 mt-0.5">0</p>
+          <p id="kpi-total-weight" class="text-[11px] text-slate-400 font-num">0.00 ตัน</p>
+        </div>
+        <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200">
+          <p class="text-[11px] font-semibold text-slate-500">รายการที่มีสต็อก</p>
+          <p id="kpi-active-skus" class="font-num font-extrabold text-xl text-slate-800 mt-0.5">0</p>
+          <p id="kpi-active-lots" class="text-[11px] text-slate-400 font-num">0 ล็อต</p>
+        </div>
+        <button type="button" onclick="quickFilterAging('old')" class="text-left bg-rose-50 hover:bg-rose-100 cursor-pointer rounded-2xl p-3.5 shadow-sm border border-rose-200 transition">
+          <p class="text-[11px] font-bold text-rose-600">ค้างนาน (&gt;60 วัน)</p>
+          <p id="kpi-aged-ea" class="font-num font-extrabold text-xl text-rose-700 mt-0.5">0</p>
+          <p id="kpi-aged-lots" class="text-[11px] text-rose-500 font-num">0 ล็อต</p>
+        </button>
+        <button type="button" onclick="switchBalanceTab('history', true)" class="text-left bg-amber-50 hover:bg-amber-100 cursor-pointer rounded-2xl p-3.5 shadow-sm border border-amber-200 transition">
+          <p class="text-[11px] font-bold text-amber-700">Log สต็อกติดลบ</p>
+          <p id="kpi-neg-logs" class="font-num font-extrabold text-xl text-amber-800 mt-0.5">0</p>
+          <p class="text-[11px] text-amber-600">แตะเพื่อตรวจสอบ</p>
+        </button>
+      </div>
+
+      <!-- Aging Distribution Visual Bar -->
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-2.5">
+        <div class="flex items-center justify-between text-xs font-bold text-slate-700">
+          <span>สัดส่วนอายุสินค้าคงเหลือ (Aging Overview)</span>
+          <span class="text-[11px] font-normal text-slate-400">นับจากวันที่รับเข้าถึงวันนี้</span>
+        </div>
+        <div class="w-full h-3.5 rounded-full bg-slate-100 overflow-hidden flex">
+          <div id="bar-age-fresh" class="bg-emerald-500 h-full transition-all duration-500" style="width: 0%"></div>
+          <div id="bar-age-mid" class="bg-amber-400 h-full transition-all duration-500" style="width: 0%"></div>
+          <div id="bar-age-old" class="bg-rose-500 h-full transition-all duration-500" style="width: 0%"></div>
+        </div>
+        <div class="grid grid-cols-3 gap-2 text-center text-[11px]">
+          <button type="button" onclick="quickFilterAging('fresh')" class="rounded-xl bg-emerald-50 py-1.5 px-2 text-emerald-800 font-semibold hover:bg-emerald-100">
+            <span class="inline-block w-2 h-2 rounded-full bg-emerald-500 mr-1"></span>0–30 วัน: <strong id="lbl-age-fresh" class="font-num">0</strong>
+          </button>
+          <button type="button" onclick="quickFilterAging('mid')" class="rounded-xl bg-amber-50 py-1.5 px-2 text-amber-800 font-semibold hover:bg-amber-100">
+            <span class="inline-block w-2 h-2 rounded-full bg-amber-400 mr-1"></span>31–60 วัน: <strong id="lbl-age-mid" class="font-num">0</strong>
+          </button>
+          <button type="button" onclick="quickFilterAging('old')" class="rounded-xl bg-rose-50 py-1.5 px-2 text-rose-800 font-semibold hover:bg-rose-100">
+            <span class="inline-block w-2 h-2 rounded-full bg-rose-500 mr-1"></span>&gt;60 วัน: <strong id="lbl-age-old" class="font-num">0</strong>
+          </button>
+        </div>
+      </div>
+
+      <!-- Excel Export & Bulk Import Actions -->
+      <div class="grid grid-cols-3 gap-2">
+        <button type="button" onclick="exportStockReportExcel()" class="bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white rounded-xl py-2.5 px-2 text-xs font-bold shadow-sm flex flex-col items-center justify-center gap-1 transition">
+          <i class="fa-solid fa-file-excel text-base"></i>
+          <span>Export Excel</span>
+        </button>
+        <button type="button" onclick="downloadStockTemplate()" class="bg-white hover:bg-slate-50 active:scale-95 text-slate-700 border border-slate-300 rounded-xl py-2.5 px-2 text-xs font-bold shadow-sm flex flex-col items-center justify-center gap-1 transition">
+          <i class="fa-solid fa-download text-base text-blue-600"></i>
+          <span>โหลด Template</span>
+        </button>
+        <label class="cursor-pointer bg-blue-600 hover:bg-blue-700 active:scale-95 text-white rounded-xl py-2.5 px-2 text-xs font-bold shadow-sm flex flex-col items-center justify-center gap-1 transition">
+          <i class="fa-solid fa-file-import text-base"></i>
+          <span>Import Stock</span>
+          <input id="input-import-stock" type="file" accept=".xlsx,.xls,.csv" class="hidden" onchange="handleImportStockFile(event)" />
+        </label>
+      </div>
+
+      <!-- Report Sub-Tabs -->
+      <div class="bg-white rounded-2xl p-1.5 shadow-sm border border-slate-200 grid grid-cols-3 gap-1">
+        <button type="button" id="tab-btn-summary" onclick="switchBalanceTab('summary')" class="py-2 rounded-xl text-xs font-bold transition bg-blue-600 text-white">
+          แยกตาม Material
+        </button>
+        <button type="button" id="tab-btn-lots" onclick="switchBalanceTab('lots')" class="py-2 rounded-xl text-xs font-bold transition text-slate-600 hover:bg-slate-100">
+          อายุแยกล็อต
+        </button>
+        <button type="button" id="tab-btn-history" onclick="switchBalanceTab('history')" class="py-2 rounded-xl text-xs font-bold transition text-slate-600 hover:bg-slate-100">
+          ประวัติรับ-จ่าย
+        </button>
+      </div>
+
+      <!-- Search & Filters -->
+      <div class="bg-white rounded-2xl p-3 shadow-sm border border-slate-200 space-y-2.5">
+        <div class="flex gap-2">
+          <div class="relative flex-1">
+            <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+            <input id="bal-search" type="text" oninput="renderBalanceContent()" placeholder="ค้นหา Material, Barcode, ชื่อสินค้า, พนักงาน..."
+              class="w-full pl-8 pr-3 py-2 rounded-xl border border-slate-300 text-xs focus:border-blue-500 outline-none" />
+          </div>
+          <select id="bal-filter-aging" onchange="renderBalanceContent()" class="px-2.5 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 bg-white outline-none">
+            <option value="all">ทุกช่วงอายุ</option>
+            <option value="fresh">0–30 วัน (เขียว)</option>
+            <option value="mid">31–60 วัน (เหลือง)</option>
+            <option value="old">&gt;60 วัน (แดง)</option>
+            <option value="negative">ยอดติดลบ</option>
+          </select>
+        </div>
+
+        <!-- Extra History Filter (shown only on History tab) -->
+        <div id="bal-history-filters" class="hidden flex items-center gap-2 flex-wrap pt-1 border-t border-slate-100">
+          <select id="bal-filter-txtype" onchange="renderBalanceContent()" class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white">
+            <option value="all">ทุกประเภท (IN/OUT)</option>
+            <option value="IN">เฉพาะรับเข้า (IN)</option>
+            <option value="OUT">เฉพาะจ่ายออก (OUT)</option>
+            <option value="NEG">เฉพาะ Log สต็อกติดลบ</option>
+          </select>
+          <input id="bal-filter-date" type="date" onchange="renderBalanceContent()" class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-num" />
+          <button type="button" onclick="document.getElementById('bal-filter-date').value=''; renderBalanceContent();" class="text-xs text-blue-600 underline">ล้างวันที่</button>
+        </div>
+      </div>
+
+      <!-- Dynamic Report Content List -->
+      <div id="bal-content-list" class="space-y-2.5"></div>
+    </section>
+
+    <!-- ==================== VIEW 5: MASTER MATERIAL MANAGEMENT ==================== -->
+    <section id="view-master-data" class="hidden space-y-4">
+      <div class="bg-violet-700 text-white rounded-2xl p-4 shadow-sm flex items-center justify-between gap-2">
+        <div>
+          <h2 class="text-lg font-extrabold flex items-center gap-2">
+            <i class="fa-solid fa-barcode"></i> Master Material Data
+          </h2>
+          <p class="text-xs text-violet-100">โครงสร้างตามไฟล์ Barcode Data.xlsx (ชีต barcode)</p>
+        </div>
+        <button type="button" onclick="openMasterFormModal()" class="px-3.5 py-2 rounded-xl bg-white text-violet-700 font-bold text-xs shadow active:scale-95 flex items-center gap-1.5 shrink-0">
+          <i class="fa-solid fa-plus"></i> เพิ่มสินค้า
+        </button>
+      </div>
+
+      <!-- Bulk Master Template & Upload -->
+      <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <p class="text-xs font-bold text-slate-700">นำเข้า / ส่งออก ตาราง Barcode Data (Excel)</p>
+          <span id="master-count-badge" class="text-[11px] font-num font-bold bg-violet-100 text-violet-800 px-2 py-0.5 rounded-full">0 รายการ</span>
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <button type="button" onclick="downloadMasterTemplate()" class="py-2.5 px-2 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-bold flex flex-col items-center gap-1">
+            <i class="fa-solid fa-file-arrow-down text-blue-600 text-sm"></i>
+            <span>โหลด Template</span>
+          </button>
+          <label class="cursor-pointer py-2.5 px-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold flex flex-col items-center gap-1">
+            <i class="fa-solid fa-file-arrow-up text-sm"></i>
+            <span>อัปโหลด Excel</span>
+            <input id="input-import-master" type="file" accept=".xlsx,.xls,.csv" class="hidden" onchange="handleImportMasterFile(event)" />
+          </label>
+          <button type="button" onclick="exportCurrentMasterExcel()" class="py-2.5 px-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex flex-col items-center gap-1">
+            <i class="fa-solid fa-file-excel text-sm"></i>
+            <span>Export Master</span>
+          </button>
+        </div>
+        <p class="text-[11px] text-slate-500">
+          <i class="fa-solid fa-circle-info text-blue-500 mr-1"></i>
+          สามารถอัปโหลดไฟล์ <strong>Barcode Data.xlsx</strong> ของคุณได้โดยตรง ระบบจะอ่านจากชีต <code>barcode</code> อัตโนมัติ
+        </p>
+      </div>
+
+      <!-- Search Master -->
+      <div class="relative">
+        <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"></i>
+        <input id="master-search" type="text" oninput="renderMasterList()" placeholder="ค้นหา Barcode, Material, Description, Color..."
+          class="w-full pl-10 pr-4 py-3 rounded-2xl bg-white border border-slate-200 shadow-sm text-sm outline-none focus:border-violet-500" />
+      </div>
+
+      <!-- Master List -->
+      <div id="master-list-container" class="space-y-2.5"></div>
+    </section>
+
+    <!-- ==================== VIEW 6: SETTINGS & EASY DATABASE SWITCHING ==================== -->
+    <section id="view-settings" class="hidden space-y-4">
+      <div class="bg-slate-800 text-white rounded-2xl p-4 shadow-sm">
+        <h2 class="text-lg font-extrabold flex items-center gap-2">
+          <i class="fa-solid fa-sliders"></i> ตั้งค่าระบบ &amp; ฐานข้อมูล
+        </h2>
+        <p class="text-xs text-slate-300">สลับฐานข้อมูล Google Sheets ได้ทันทีโดยไม่ต้องแก้ไขโค้ด</p>
+      </div>
+
+      <!-- 1. Operator Profile -->
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3">
+        <h3 class="font-bold text-sm text-slate-800 flex items-center gap-2">
+          <i class="fa-solid fa-user-check text-sky-600"></i> ข้อมูลผู้ใช้งาน (บันทึกใน Log ทุกครั้ง)
+        </h3>
+        <div class="flex gap-2">
+          <input id="setting-operator" type="text" placeholder="เช่น EMP001 - สมชาย" class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:border-blue-500" />
+          <button type="button" onclick="saveOperatorFromSettings()" class="px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold text-sm">บันทึก</button>
+        </div>
+      </div>
+
+      <!-- 2. Google Sheets Web App URL Configuration -->
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="font-bold text-sm text-slate-800 flex items-center gap-2">
+            <i class="fa-solid fa-database text-emerald-600"></i> เชื่อมต่อฐานข้อมูล Google Sheets
+          </h3>
+          <span id="db-mode-badge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800">Local Demo</span>
+        </div>
+
+        <div class="space-y-2">
+          <label class="block text-xs font-bold text-slate-600">Google Apps Script Web App URL</label>
+          <input id="setting-api-url" type="url" placeholder="https://script.google.com/macros/s/.../exec"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-num outline-none focus:border-emerald-500" />
+          <div class="flex items-center justify-between gap-2">
+            <label class="text-xs text-slate-600 flex items-center gap-1.5">
+              <span>Auto-Sync ทุกๆ:</span>
+              <select id="setting-sync-interval" onchange="saveSyncInterval()" class="border border-slate-300 rounded-lg px-2 py-1 text-xs bg-white">
+                <option value="0">ปิด (กดเอง)</option>
+                <option value="30">30 วินาที</option>
+                <option value="60" selected>60 วินาที</option>
+                <option value="180">3 นาที</option>
+              </select>
+            </label>
+            <button type="button" onclick="openScanner('config-qr')" class="text-xs text-blue-600 font-bold flex items-center gap-1">
+              <i class="fa-solid fa-qrcode"></i> สแกน QR ตั้งค่า
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 pt-1">
+          <button type="button" onclick="saveAndTestApiUrl()" class="py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-1.5">
+            <i class="fa-solid fa-plug-circle-check"></i> บันทึก &amp; เชื่อมต่อ
+          </button>
+          <button type="button" onclick="disconnectApiUrl()" class="py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs flex items-center justify-center gap-1.5">
+            <i class="fa-solid fa-flask"></i> ใช้โหมดทดสอบ Local
+          </button>
+        </div>
+
+        <!-- Push Local Data to New Sheet button -->
+        <button type="button" id="btn-push-local-cloud" onclick="pushLocalMasterToCloud()" class="hidden w-full py-2.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 font-bold text-xs flex items-center justify-center gap-1.5">
+          <i class="fa-solid fa-cloud-arrow-up"></i> ส่งข้อมูล Master ในเครื่องขึ้น Google Sheet นี้
+        </button>
+      </div>
+
+      <!-- 3. Share Config Link & QR Code for Team -->
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3">
+        <h3 class="font-bold text-sm text-slate-800 flex items-center gap-2">
+          <i class="fa-solid fa-share-nodes text-blue-600"></i> แชร์การตั้งค่าฐานข้อมูลให้ทีมงาน
+        </h3>
+        <p class="text-xs text-slate-500">
+          เมื่อเปลี่ยน Google Sheet ใหม่ ให้สร้าง QR Code หรือลิงก์นี้ส่งเข้ากลุ่ม LINE เพื่อให้มือถือทีมงานสลับฐานข้อมูลตามอัตโนมัติ
+        </p>
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" onclick="generateShareConfigQR()" class="py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs flex items-center justify-center gap-1.5">
+            <i class="fa-solid fa-qrcode"></i> สร้าง QR Code แชร์
+          </button>
+          <button type="button" onclick="copyShareConfigLink()" class="py-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs flex items-center justify-center gap-1.5">
+            <i class="fa-solid fa-link"></i> คัดลอกลิงก์ตั้งค่า
+          </button>
+        </div>
+        <div id="share-qr-box" class="hidden pt-2 flex flex-col items-center gap-2 bg-slate-50 rounded-2xl p-4 border border-slate-200">
+          <div id="share-qr-canvas" class="bg-white p-2 rounded-xl shadow-sm"></div>
+          <p class="text-[11px] text-slate-600 text-center">ให้ทีมงานเปิดกล้องสแกน หรือกดปุ่ม "สแกน QR ตั้งค่า" ในแอป</p>
+        </div>
+      </div>
+
+      <!-- 4. Google Apps Script Backend Code (Built-in Copyable Installer) -->
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <h3 class="font-bold text-sm text-slate-800 flex items-center gap-2">
+            <i class="fa-solid fa-code text-violet-600"></i> คู่มือติดตั้ง &amp; โค้ด Google Apps Script (Code.gs)
+          </h3>
+        </div>
+        <ol class="text-xs text-slate-600 space-y-1.5 list-decimal pl-4">
+          <li>สร้างไฟล์ <strong>Google Sheets</strong> ใหม่ (ไม่ต้องสร้างหัวตารางเอง ระบบสร้างให้อัตโนมัติ)</li>
+          <li>ไปที่เมนู <strong>ส่วนขยาย (Extensions) &gt; Apps Script</strong></li>
+          <li>ลบโค้ดเดิมทั้งหมด แล้วกดปุ่ม <strong>"คัดลอกโค้ด Code.gs"</strong> ด้านล่างไปวาง แล้วกดบันทึก</li>
+          <li>กดปุ่ม <strong>ทำให้ใช้งานได้ (Deploy) &gt; รายการที่ทำให้ใช้งานได้ใหม่ (New deployment)</strong> เลือกประเภท <strong>เว็บแอป (Web app)</strong></li>
+          <li>ตั้งค่า <em>ดำเนินการในฐานะ (Execute as):</em> <strong>ฉัน (Me)</strong> และ <em>ผู้ที่มีสิทธิ์เข้าถึง (Who has access):</em> <strong>ทุกคน (Anyone)</strong> แล้วกด Deploy</li>
+          <li>นำ <strong>Web app URL</strong> ที่ได้มาวางในช่องด้านบน แล้วกด "บันทึก &amp; เชื่อมต่อ"</li>
+        </ol>
+
+        <div class="flex gap-2">
+          <button type="button" onclick="copyAppsScriptCode()" class="flex-1 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white font-bold text-xs flex items-center justify-center gap-1.5">
+            <i class="fa-solid fa-copy"></i> คัดลอกโค้ด Code.gs
+          </button>
+          <button type="button" onclick="toggleGasPreview()" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs">
+            ดูโค้ด
+          </button>
+        </div>
+
+        <pre id="gas-code-preview" class="hidden bg-slate-900 text-emerald-300 text-[11px] p-3 rounded-xl overflow-x-auto max-h-64 font-mono"></pre>
+      </div>
+
+      <!-- 4.5 GitHub Pages HTTPS Guide (Required for Live Camera on Android & iOS) -->
+      <div class="bg-blue-50/80 rounded-2xl p-4 shadow-sm border border-blue-200 space-y-2">
+        <h3 class="font-bold text-sm text-blue-900 flex items-center gap-2">
+          <i class="fa-brands fa-github text-base"></i> วิธีนำขึ้น GitHub Pages (เพื่อให้เปิดกล้องสแกน Live ได้ทั้ง Android &amp; iOS)
+        </h3>
+        <ol class="text-xs text-blue-900/80 space-y-1 list-decimal pl-4">
+          <li>สร้าง Repository ใหม่บน <strong>GitHub.com</strong> (ตั้งเป็น Public) แล้วอัปโหลดไฟล์นี้โดยตั้งชื่อว่า <code>index.html</code></li>
+          <li>เข้าไปที่แท็บ <strong>Settings &gt; Pages</strong> เลือก Branch เป็น <code>main</code> แล้วกด <strong>Save</strong></li>
+          <li>รอประมาณ 1–2 นาที จะได้ลิงก์ <code>https://ชื่อผู้ใช้.github.io/ชื่อโปรเจกต์/</code></li>
+          <li>เปิดลิงก์นั้นบน <strong>Chrome (Android)</strong> หรือ <strong>Safari (iOS)</strong> แล้วกดอนุญาตกล้อง (ห้ามเปิดผ่าน LINE/Facebook ตรงๆ ให้กด "เปิดในเบราว์เซอร์")</li>
+        </ol>
+      </div>
+
+      <!-- 5. Reset Local Demo Data -->
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 flex items-center justify-between gap-3">
+        <div>
+          <p class="font-bold text-xs text-slate-800">รีเซ็ตข้อมูลทดสอบในเครื่อง (Local Demo)</p>
+          <p class="text-[11px] text-slate-500">คืนค่าตัวอย่างสินค้า 6 รายการจาก Barcode Data.xlsx (ไม่กระทบ Google Sheets)</p>
+        </div>
+        <button type="button" onclick="resetLocalDemoData()" class="px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-xs border border-rose-200 shrink-0">
+          รีเซ็ต Local
+        </button>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ==================== BOTTOM NAVIGATION BAR ==================== -->
+  <nav class="fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-lg">
+    <div class="max-w-3xl mx-auto grid grid-cols-5 h-16">
+      <button type="button" onclick="navigateTo('home')" data-nav="home" class="nav-btn flex flex-col items-center justify-center gap-0.5 text-blue-600">
+        <i class="fa-solid fa-house text-lg"></i>
+        <span class="text-[10px] font-bold">หน้าหลัก</span>
+      </button>
+      <button type="button" onclick="navigateTo('stock-in')" data-nav="stock-in" class="nav-btn flex flex-col items-center justify-center gap-0.5 text-slate-400">
+        <i class="fa-solid fa-arrow-right-to-bracket text-lg"></i>
+        <span class="text-[10px] font-bold">Stock In</span>
+      </button>
+      <button type="button" onclick="navigateTo('stock-balance')" data-nav="stock-balance" class="nav-btn flex flex-col items-center justify-center gap-0.5 text-slate-400">
+        <i class="fa-solid fa-chart-pie text-lg"></i>
+        <span class="text-[10px] font-bold">Balance</span>
+      </button>
+      <button type="button" onclick="navigateTo('stock-out')" data-nav="stock-out" class="nav-btn flex flex-col items-center justify-center gap-0.5 text-slate-400">
+        <i class="fa-solid fa-arrow-right-from-bracket text-lg"></i>
+        <span class="text-[10px] font-bold">Stock Out</span>
+      </button>
+      <button type="button" onclick="navigateTo('master-data')" data-nav="master-data" class="nav-btn flex flex-col items-center justify-center gap-0.5 text-slate-400">
+        <i class="fa-solid fa-barcode text-lg"></i>
+        <span class="text-[10px] font-bold">Master</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- ==================== MODAL: BARCODE CAMERA SCANNER ==================== -->
+  <div id="modal-scanner" class="hidden fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="bg-white rounded-3xl w-full max-w-md max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="bg-slate-900 text-white px-4 py-3.5 flex items-center justify-between shrink-0">
+        <h3 id="scanner-title" class="font-bold text-sm flex items-center gap-2">
+          <i class="fa-solid fa-barcode text-emerald-400"></i> สแกน Barcode ด้วยกล้องมือถือ
+        </h3>
+        <button type="button" onclick="closeScanner()" class="w-8 h-8 rounded-full bg-slate-800 hover:bg-slate-700 flex items-center justify-center">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <div class="p-4 space-y-3 overflow-y-auto">
+        <!-- Camera Viewport Wrapper -->
+        <div class="relative rounded-2xl overflow-hidden bg-slate-900">
+          <div id="scanner-reader" class="w-full min-h-[230px] bg-slate-900 flex items-center justify-center text-slate-400 text-xs">
+            กำลังเปิดกล้อง...
+          </div>
+          <!-- Laser guide overlay (shown only while live scanning) -->
+          <div id="scanner-laser-overlay" class="hidden absolute inset-0 pointer-events-none">
+            <div class="scan-laser-line"></div>
+          </div>
+        </div>
+
+        <!-- Live Camera Controls (Torch, Switch Lens) -->
+        <div id="scanner-live-controls" class="hidden grid grid-cols-2 gap-2">
+          <button type="button" id="btn-scanner-torch" onclick="toggleScannerTorch()" class="hidden py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 text-xs font-bold flex items-center justify-center gap-1.5 transition">
+            <i class="fa-solid fa-bolt"></i> <span id="lbl-scanner-torch">เปิดไฟฉาย</span>
+          </button>
+          <button type="button" id="btn-scanner-switch" onclick="switchScannerCamera()" class="hidden py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center justify-center gap-1.5 transition">
+            <i class="fa-solid fa-camera-rotate text-blue-600"></i> สลับเลนส์กล้อง
+          </button>
+        </div>
+
+        <p id="scanner-hint" class="text-xs text-center text-slate-500">
+          วางแถบบาร์โค้ด 1D (เช่น 8856846xxxxxx) ให้อยู่ในกรอบแนวนอน
+        </p>
+
+        <!-- Primary Native Camera Snap-to-Scan (Works on Android & iOS even inside WebViews!) -->
+        <label class="cursor-pointer w-full py-3 px-4 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 active:scale-[0.99] text-white text-sm font-extrabold shadow-md flex items-center justify-center gap-2 transition">
+          <i class="fa-solid fa-camera text-base"></i>
+          <span>ถ่ายรูปบาร์โค้ดด้วยกล้องมือถือ (Android / iOS)</span>
+          <input id="scanner-camera-capture" type="file" accept="image/*" capture="environment" class="hidden" onchange="scanBarcodeFromFile(event)" />
+        </label>
+
+        <!-- Secondary Actions: Gallery Photo or Demo Simulate -->
+        <div class="grid grid-cols-2 gap-2">
+          <label class="cursor-pointer py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center justify-center gap-1.5">
+            <i class="fa-solid fa-image text-blue-600"></i> เลือกรูปจากอัลบั้ม
+            <input id="scanner-file-input" type="file" accept="image/*" class="hidden" onchange="scanBarcodeFromFile(event)" />
+          </label>
+          <button type="button" onclick="simulateDemoBarcodeScan()" class="py-2.5 px-3 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold flex items-center justify-center gap-1.5">
+            <i class="fa-solid fa-wand-magic-sparkles"></i> จำลองสแกนทดสอบ
+          </button>
+        </div>
+
+        <!-- Dedicated hidden mount for file-based decoding -->
+        <div id="scanner-file-helper" class="hidden"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: NEGATIVE STOCK WARNING CONFIRMATION ==================== -->
+  <div id="modal-negative-confirm" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl w-full max-w-md overflow-hidden shadow-2xl">
+      <div class="bg-rose-600 text-white px-5 py-4 flex items-center gap-3">
+        <div class="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center shrink-0">
+          <i class="fa-solid fa-triangle-exclamation text-xl"></i>
+        </div>
+        <div>
+          <h3 class="font-extrabold text-base">แจ้งเตือน: สต็อกติดลบ!</h3>
+          <p class="text-xs text-rose-100">ระบบอนุญาตให้บันทึกได้ แต่จะเก็บ Log ไว้ตรวจสอบ</p>
+        </div>
+      </div>
+      <div class="p-5 space-y-4">
+        <div id="neg-modal-summary" class="rounded-2xl bg-rose-50 border border-rose-200 p-3.5 text-sm text-rose-900 space-y-1"></div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">ระบุเหตุผลที่จ่ายเกินสต็อก (เก็บใน Negative Log)</label>
+          <input id="neg-modal-reason" type="text" placeholder="เช่น ของเข้าแล้วแต่ยังไม่ได้คีย์รับเข้า, นับสต็อกคลาดเคลื่อน..."
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-rose-500 outline-none" />
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <button type="button" onclick="closeNegativeModal()" class="py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm">
+            ยกเลิก
+          </button>
+          <button type="button" onclick="confirmNegativeStockOut()" class="py-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-sm shadow">
+            ยืนยันบันทึก (เก็บ Log)
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: OPERATOR NAME PROMPT ==================== -->
+  <div id="modal-operator" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl w-full max-w-sm p-5 shadow-2xl space-y-4">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-2xl bg-sky-100 text-sky-600 flex items-center justify-center shrink-0">
+          <i class="fa-solid fa-id-badge text-xl"></i>
+        </div>
+        <div>
+          <h3 class="font-extrabold text-base text-slate-900">ระบุชื่อ / รหัสพนักงาน</h3>
+          <p class="text-xs text-slate-500">ใช้บันทึกผู้ทำรายการลง Google Sheets อัตโนมัติ</p>
+        </div>
+      </div>
+      <input id="modal-operator-input" type="text" placeholder="เช่น EMP012 - กิตติ"
+        class="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm focus:border-sky-500 outline-none" />
+      <div class="flex gap-2">
+        <button type="button" onclick="closeOperatorModal()" class="flex-1 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold text-sm">ปิด</button>
+        <button type="button" onclick="saveOperatorFromModal()" class="flex-1 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold text-sm">บันทึก</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: ADD / EDIT MASTER MATERIAL ==================== -->
+  <div id="modal-master-form" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="bg-white rounded-3xl w-full max-w-md max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="bg-violet-700 text-white px-5 py-3.5 flex items-center justify-between shrink-0">
+        <h3 id="master-form-title" class="font-bold text-base">เพิ่มข้อมูลสินค้าใหม่</h3>
+        <button type="button" onclick="closeMasterFormModal()" class="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <div class="p-4 overflow-y-auto space-y-3 text-sm">
+        <input id="mf-original-mat" type="hidden" />
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Material No. *</label>
+            <input id="mf-material" type="text" placeholder="8204021101" class="w-full px-3 py-2 rounded-xl border border-slate-300 font-num text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Barcode no. *</label>
+            <input id="mf-barcode" type="text" placeholder="8856846000009" class="w-full px-3 py-2 rounded-xl border border-slate-300 font-num text-sm" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">Description *</label>
+          <input id="mf-description" type="text" placeholder="ไม้ตกแต่งบันไดคอนวูด..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Rank</label>
+            <input id="mf-rank" type="text" placeholder="MTO / 31" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Color</label>
+            <input id="mf-color" type="text" placeholder="สีสัก" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Weight (kg.)</label>
+            <input id="mf-weight" type="number" step="0.01" placeholder="24.40" class="w-full px-3 py-2 rounded-xl border border-slate-300 font-num text-sm" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">Dimension</label>
+          <input id="mf-dimension" type="text" placeholder="25X250X3050 MM" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+        </div>
+        <div class="grid grid-cols-3 gap-2 bg-violet-50 p-3 rounded-2xl border border-violet-200">
+          <div>
+            <label class="block text-[11px] font-bold text-violet-900 mb-1">Ea./Pack</label>
+            <input id="mf-ea-pack" type="number" min="0" oninput="autoCalcMasterEaPallet()" placeholder="2" class="w-full px-2.5 py-2 rounded-xl border border-violet-300 bg-white font-num text-sm text-center" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-violet-900 mb-1">No. Pack/Pallet</label>
+            <input id="mf-pack-pallet" type="number" min="0" oninput="autoCalcMasterEaPallet()" placeholder="40" class="w-full px-2.5 py-2 rounded-xl border border-violet-300 bg-white font-num text-sm text-center" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-violet-900 mb-1">Ea./Pallet</label>
+            <input id="mf-ea-pallet" type="number" min="0" placeholder="80" class="w-full px-2.5 py-2 rounded-xl border border-violet-300 bg-white font-num text-sm text-center font-bold" />
+          </div>
+        </div>
+      </div>
+      <div class="p-4 border-t border-slate-100 flex gap-2 shrink-0">
+        <button type="button" onclick="closeMasterFormModal()" class="flex-1 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold text-sm">ยกเลิก</button>
+        <button type="button" onclick="saveMasterRecord()" class="flex-1 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white font-bold text-sm">บันทึกข้อมูล</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: GENERIC CONFIRM / IMPORT PREVIEW ==================== -->
+  <div id="modal-confirm" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl w-full max-w-md p-5 shadow-2xl space-y-4">
+      <h3 id="confirm-title" class="font-extrabold text-base text-slate-900"></h3>
+      <div id="confirm-body" class="text-sm text-slate-600 space-y-2 max-h-60 overflow-y-auto"></div>
+      <div id="confirm-extra-options" class="hidden"></div>
+      <div class="flex gap-2 pt-1">
+        <button type="button" onclick="closeConfirmModal()" class="flex-1 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold text-sm">ยกเลิก</button>
+        <button type="button" id="confirm-ok-btn" class="flex-1 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm">ยืนยัน</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== LOADING OVERLAY ==================== -->
+  <div id="loading-overlay" class="hidden fixed inset-0 z-[90] bg-slate-900/50 backdrop-blur-[2px] flex items-center justify-center">
+    <div class="bg-white rounded-2xl px-6 py-4 shadow-2xl flex items-center gap-3">
+      <i class="fa-solid fa-circle-notch fa-spin text-blue-600 text-xl"></i>
+      <span id="loading-text" class="font-bold text-sm text-slate-800">กำลังเชื่อมต่อข้อมูล...</span>
+    </div>
+  </div>
+
+  <!-- ==================== APPLICATION JAVASCRIPT ==================== -->
+  <script>
+    /*************************************************************************
+     * 0. SAFE STORAGE WRAPPER (Prevents crashes in restricted mobile WebViews)
+     *************************************************************************/
+    const memoryStorage = {};
+    function safeStorageGet(key) {
+      try {
+        return window.localStorage.getItem(key);
+      } catch (_) {
+        return memoryStorage[key] !== undefined ? memoryStorage[key] : null;
+      }
+    }
+    function safeStorageSet(key, val) {
+      memoryStorage[key] = val;
+      try {
+        window.localStorage.setItem(key, val);
+      } catch (_) {}
+    }
+    function safeStorageRemove(key) {
+      delete memoryStorage[key];
+      try {
+        window.localStorage.removeItem(key);
+      } catch (_) {}
+    }
+
+    /*************************************************************************
+     * 1. DEFAULT MASTER DATA (EXACTLY MATCHING Barcode Data.xlsx -> barcode)
+     *************************************************************************/
+    const DEFAULT_MASTER_DATA = [
+      {
+        rank: 'MTO',
+        barcode: '8856846000009',
+        material: '8204021101',
+        description: 'ไม้ตกแต่งบันไดคอนวูดลูกนอน10"3.05ม.Teak(',
+        dimension: '25X250X3050 MM',
+        eaPerPack: 2,
+        packPerPallet: 40,
+        eaPerPallet: 80,
+        weight: 24.40,
+        color: 'สีสัก'
+      },
+      {
+        rank: '31',
+        barcode: '8856846000016',
+        material: '8204050200',
+        description: 'ไม้ตกแต่งราวบันไดคอนวูด30มม.3.05ม.GN(4EA',
+        dimension: '30X85X3050 MM',
+        eaPerPack: 4,
+        packPerPallet: 30,
+        eaPerPallet: 120,
+        weight: 9.03,
+        color: 'สีธรรมชาติ'
+      },
+      {
+        rank: '',
+        barcode: '8856846000023',
+        material: '8204021500',
+        description: 'ไม้ตกแต่งบันไดคอนวูดลูกนอน11"1.0ม.VH(2)',
+        dimension: '25X275X1000 MM',
+        eaPerPack: 2,
+        packPerPallet: 0,
+        eaPerPallet: 0,
+        weight: 8.60,
+        color: '-'
+      },
+      {
+        rank: '',
+        barcode: '8856846000030',
+        material: '8204021501',
+        description: 'ไม้ตกแต่งบันไดคอนวูดลูกนอน11"1.5ม.VH(2)',
+        dimension: '25X275X1500 MM',
+        eaPerPack: 2,
+        packPerPallet: 0,
+        eaPerPallet: 0,
+        weight: 13.00,
+        color: '-'
+      },
+      {
+        rank: '',
+        barcode: '8856846000047',
+        material: '8204050201',
+        description: 'ไม้ตกแต่งราวบันไดคอนวูด6ซม.3.05ม.(N)(4EA',
+        dimension: '25X60X3050 MM',
+        eaPerPack: 4,
+        packPerPallet: 48,
+        eaPerPallet: 192,
+        weight: 5.05,
+        color: 'สีธรรมชาติ'
+      },
+      {
+        rank: '',
+        barcode: '8856846000054',
+        material: '8204050202',
+        description: 'ไม้ตกแต่งราวบันไดคอนวูด30มมไม่เซาะหลัง(4',
+        dimension: '30X85X3050 MM',
+        eaPerPack: 4,
+        packPerPallet: 30,
+        eaPerPallet: 120,
+        weight: 9.03,
+        color: 'สีธรรมชาติ'
+      }
+    ];
+
+    // Helper: get YYYY-MM-DD shifted by days from today (Local Timezone)
+    function getOffsetDateStr(offsetDays = 0) {
+      const d = new Date();
+      d.setDate(d.getDate() + offsetDays);
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    function getNowTimestampStr() {
+      const d = new Date();
+      const pad = (n) => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+    }
+
+    function buildDemoLotsAndTx() {
+      const d72 = getOffsetDateStr(-72);
+      const d44 = getOffsetDateStr(-44);
+      const d14 = getOffsetDateStr(-14);
+      const d3 = getOffsetDateStr(-3);
+
+      const lots = [
+        { lotId: `8204021101_${d72}`, material: '8204021101', dateReceive: d72, initialQty: 160, remainingQty: 120, lastOutDate: d14, remark: 'ล็อตตั้งต้น (ค้างนาน)' },
+        { lotId: `8204021101_${d14}`, material: '8204021101', dateReceive: d14, initialQty: 80, remainingQty: 80, lastOutDate: '', remark: 'รับเข้าใหม่' },
+        { lotId: `8204050200_${d44}`, material: '8204050200', dateReceive: d44, initialQty: 240, remainingQty: 180, lastOutDate: d3, remark: 'ล็อตเฝ้าระวัง' },
+        { lotId: `8204050201_${d3}`, material: '8204050201', dateReceive: d3, initialQty: 192, remainingQty: 192, lastOutDate: '', remark: 'รับเข้าล่าสุด' }
+      ];
+
+      const txs = [
+        { txId: 'TX-DEMO-1', timestamp: `${d72} 09:00:00`, type: 'IN', material: '8204021101', description: DEFAULT_MASTER_DATA[0].description, lotId: `8204021101_${d72}`, dateReceive: d72, dateIssue: '', holdingDays: '', pallet: 2, pack: 0, ea: 0, totalEa: 160, operator: 'DEMO-ADMIN', negativeFlag: 'NO', negativeLog: '', remark: 'รับเข้าล็อตแรก' },
+        { txId: 'TX-DEMO-2', timestamp: `${d14} 14:30:00`, type: 'OUT', material: '8204021101', description: DEFAULT_MASTER_DATA[0].description, lotId: `8204021101_${d72}`, dateReceive: d72, dateIssue: d14, holdingDays: 58, pallet: 0, pack: 20, ea: 0, totalEa: 40, operator: 'DEMO-ADMIN', negativeFlag: 'NO', negativeLog: '', remark: 'เบิกจ่ายลูกค้า A' },
+        { txId: 'TX-DEMO-3', timestamp: `${d14} 16:00:00`, type: 'IN', material: '8204021101', description: DEFAULT_MASTER_DATA[0].description, lotId: `8204021101_${d14}`, dateReceive: d14, dateIssue: '', holdingDays: '', pallet: 1, pack: 0, ea: 0, totalEa: 80, operator: 'DEMO-ADMIN', negativeFlag: 'NO', negativeLog: '', remark: 'รับเข้าเพิ่มเติม' },
+        { txId: 'TX-DEMO-4', timestamp: `${d44} 10:15:00`, type: 'IN', material: '8204050200', description: DEFAULT_MASTER_DATA[1].description, lotId: `8204050200_${d44}`, dateReceive: d44, dateIssue: '', holdingDays: '', pallet: 2, pack: 0, ea: 0, totalEa: 240, operator: 'DEMO-ADMIN', negativeFlag: 'NO', negativeLog: '', remark: 'รับเข้า' },
+        { txId: 'TX-DEMO-5', timestamp: `${d3} 11:20:00`, type: 'OUT', material: '8204050200', description: DEFAULT_MASTER_DATA[1].description, lotId: `8204050200_${d44}`, dateReceive: d44, dateIssue: d3, holdingDays: 41, pallet: 0, pack: 15, ea: 0, totalEa: 60, operator: 'DEMO-ADMIN', negativeFlag: 'NO', negativeLog: '', remark: 'จ่ายงานโครงการ' },
+        { txId: 'TX-DEMO-6', timestamp: `${d3} 15:45:00`, type: 'IN', material: '8204050201', description: DEFAULT_MASTER_DATA[4].description, lotId: `8204050201_${d3}`, dateReceive: d3, dateIssue: '', holdingDays: '', pallet: 1, pack: 0, ea: 0, totalEa: 192, operator: 'DEMO-ADMIN', negativeFlag: 'NO', negativeLog: '', remark: 'รับเข้าล่าสุด' }
+      ];
+
+      return { lots, txs };
+    }
+
+    /*************************************************************************
+     * 2. APPLICATION STATE & STORAGE KEYS
+     *************************************************************************/
+    const STORAGE_KEYS = {
+      API_URL: 'wh_api_url_v1',
+      OPERATOR: 'wh_operator_v1',
+      SYNC_SEC: 'wh_sync_sec_v1',
+      MASTER: 'wh_local_master_v1',
+      LOTS: 'wh_local_lots_v1',
+      TXS: 'wh_local_txs_v1'
+    };
+
+    let state = {
+      currentView: 'home',
+      balanceTab: 'summary',
+      apiUrl: '',
+      operator: '',
+      syncIntervalSec: 60,
+      syncTimerId: null,
+      lastSyncedAt: null,
+      master: [],
+      lots: [],
+      transactions: [],
+      selectedInMat: null,
+      selectedOutMat: null,
+      selectedOutLotId: null, // Lot ID or '__CUSTOM__'
+      pendingNegativePayload: null,
+      scannerMode: 'in', // 'in', 'out', 'config-qr'
+      html5QrCode: null,
+      scannerCameras: [],
+      scannerCameraIdx: 0,
+      scannerTorchOn: false
+    };
+
+    /*************************************************************************
+     * 3. GOOGLE APPS SCRIPT BACKEND CODE (Copyable from Settings)
+     *************************************************************************/
+    const GOOGLE_APPS_SCRIPT_CODE = `// =========================================================================
+// Smart Warehouse Backend — Google Apps Script (Code.gs)
+// รองรับการใช้งานหลายคนพร้อมกันด้วย LockService และสร้างหัวตารางอัตโนมัติ
+// =========================================================================
+
+const SHEET_MASTER = 'barcode';
+const SHEET_LOTS   = 'Stock_Lots';
+const SHEET_TX     = 'Transactions';
+
+const HEADERS = {
+  [SHEET_MASTER]: ['Rank', 'Barcode no.', 'Material', 'Description', 'Dimension', 'Ea./Pack', 'No. Pack/Pallet', 'Ea./Pallet', 'Weight(kg.)', 'Color'],
+  [SHEET_LOTS]:   ['Lot_ID', 'Material', 'Date_Receive', 'Initial_Qty', 'Remaining_Qty', 'Last_Out_Date', 'Remark'],
+  [SHEET_TX]:     ['Tx_ID', 'Timestamp', 'Type', 'Material', 'Description', 'Lot_ID', 'Date_Receive', 'Date_Issue', 'Holding_Days', 'Pallet', 'Pack', 'Ea', 'Total_Ea', 'Operator', 'Negative_Flag', 'Negative_Log', 'Remark']
+};
+
+function ensureSheets_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  Object.keys(HEADERS).forEach(function(name) {
+    let sh = ss.getSheetByName(name);
+    if (!sh) {
+      sh = ss.insertSheet(name);
+      sh.appendRow(HEADERS[name]);
+      sh.getRange(1, 1, 1, HEADERS[name].length).setFontWeight('bold').setBackground('#1e293b').setFontColor('#ffffff');
+      sh.setFrozenRows(1);
+    } else if (sh.getLastRow() === 0) {
+      sh.appendRow(HEADERS[name]);
+    }
+  });
+  return ss;
+}
+
+function fmtDateVal_(v) {
+  if (!v) return '';
+  if (Object.prototype.toString.call(v) === '[object Date]') {
+    return Utilities.formatDate(v, Session.getScriptTimeZone(), 'yyyy-MM-dd');
+  }
+  return String(v).trim();
+}
+
+function fmtTimestampVal_(v) {
+  if (!v) return '';
+  if (Object.prototype.toString.call(v) === '[object Date]') {
+    return Utilities.formatDate(v, Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm:ss');
+  }
+  return String(v).trim();
+}
+
+function readAllData_() {
+  const ss = ensureSheets_();
+  const shMaster = ss.getSheetByName(SHEET_MASTER);
+  const shLots   = ss.getSheetByName(SHEET_LOTS);
+  const shTx     = ss.getSheetByName(SHEET_TX);
+
+  const mRows = shMaster.getLastRow() > 1 ? shMaster.getRange(2, 1, shMaster.getLastRow() - 1, 10).getValues() : [];
+  const master = mRows.filter(r => String(r[2] || '').trim() !== '').map(r => ({
+    rank: String(r[0] || '').trim(),
+    barcode: String(r[1] || '').trim(),
+    material: String(r[2] || '').trim(),
+    description: String(r[3] || '').trim(),
+    dimension: String(r[4] || '').trim(),
+    eaPerPack: Number(r[5]) || 0,
+    packPerPallet: Number(r[6]) || 0,
+    eaPerPallet: Number(r[7]) || 0,
+    weight: Number(r[8]) || 0,
+    color: String(r[9] || '').trim()
+  }));
+
+  const lRows = shLots.getLastRow() > 1 ? shLots.getRange(2, 1, shLots.getLastRow() - 1, 7).getValues() : [];
+  const lots = lRows.filter(r => String(r[0] || '').trim() !== '').map(r => ({
+    lotId: String(r[0] || '').trim(),
+    material: String(r[1] || '').trim(),
+    dateReceive: fmtDateVal_(r[2]),
+    initialQty: Number(r[3]) || 0,
+    remainingQty: Number(r[4]) || 0,
+    lastOutDate: fmtDateVal_(r[5]),
+    remark: String(r[6] || '').trim()
+  }));
+
+  const tRows = shTx.getLastRow() > 1 ? shTx.getRange(2, 1, shTx.getLastRow() - 1, 17).getValues() : [];
+  const transactions = tRows.filter(r => String(r[0] || '').trim() !== '').map(r => ({
+    txId: String(r[0] || '').trim(),
+    timestamp: fmtTimestampVal_(r[1]),
+    type: String(r[2] || '').trim(),
+    material: String(r[3] || '').trim(),
+    description: String(r[4] || '').trim(),
+    lotId: String(r[5] || '').trim(),
+    dateReceive: fmtDateVal_(r[6]),
+    dateIssue: fmtDateVal_(r[7]),
+    holdingDays: r[8] === '' ? '' : Number(r[8]),
+    pallet: Number(r[9]) || 0,
+    pack: Number(r[10]) || 0,
+    ea: Number(r[11]) || 0,
+    totalEa: Number(r[12]) || 0,
+    operator: String(r[13] || '').trim(),
+    negativeFlag: String(r[14] || 'NO').trim(),
+    negativeLog: String(r[15] || '').trim(),
+    remark: String(r[16] || '').trim()
+  }));
+
+  return { ok: true, master: master, lots: lots, transactions: transactions, serverTime: new Date().toISOString() };
+}
+
+function jsonOut_(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function doGet(e) {
+  try {
+    return jsonOut_(readAllData_());
+  } catch (err) {
+    return jsonOut_({ ok: false, error: err.message });
+  }
+}
+
+function doPost(e) {
+  const lock = LockService.getScriptLock();
+  try {
+    lock.waitLock(25000);
+    const payload = JSON.parse(e.postData.contents);
+    const action = payload.action;
+    const ss = ensureSheets_();
+    const shMaster = ss.getSheetByName(SHEET_MASTER);
+    const shLots   = ss.getSheetByName(SHEET_LOTS);
+    const shTx     = ss.getSheetByName(SHEET_TX);
+
+    if (action === 'stockIn') {
+      const d = payload.data;
+      upsertLotRow_(shLots, d.lotId, d.material, d.dateReceive, d.totalEa, 0, '', d.remark);
+      shTx.appendRow([d.txId, d.timestamp, 'IN', d.material, d.description, d.lotId, d.dateReceive, '', '', d.pallet, d.pack, d.ea, d.totalEa, d.operator, 'NO', '', d.remark]);
+    }
+    else if (action === 'stockOut') {
+      const d = payload.data;
+      upsertLotRow_(shLots, d.lotId, d.material, d.dateReceive, 0, d.totalEa, d.dateIssue, d.remark);
+      shTx.appendRow([d.txId, d.timestamp, 'OUT', d.material, d.description, d.lotId, d.dateReceive, d.dateIssue, d.holdingDays, d.pallet, d.pack, d.ea, d.totalEa, d.operator, d.negativeFlag, d.negativeLog, d.remark]);
+    }
+    else if (action === 'upsertMaster') {
+      const item = payload.item;
+      const origMat = payload.originalMaterial || item.material;
+      const lastRow = shMaster.getLastRow();
+      const rowArr = [item.rank, "'" + item.barcode, "'" + item.material, item.description, item.dimension, item.eaPerPack, item.packPerPallet, item.eaPerPallet, item.weight, item.color];
+      let foundRow = -1;
+      if (lastRow > 1) {
+        const mats = shMaster.getRange(2, 3, lastRow - 1, 1).getValues();
+        for (let i = 0; i < mats.length; i++) {
+          if (String(mats[i][0]).trim() === String(origMat).trim()) { foundRow = i + 2; break; }
+        }
+      }
+      if (foundRow > 0) shMaster.getRange(foundRow, 1, 1, 10).setValues([rowArr]);
+      else shMaster.appendRow(rowArr);
+    }
+    else if (action === 'deleteMaster') {
+      const target = String(payload.material).trim();
+      const lastRow = shMaster.getLastRow();
+      if (lastRow > 1) {
+        const mats = shMaster.getRange(2, 3, lastRow - 1, 1).getValues();
+        for (let i = mats.length - 1; i >= 0; i--) {
+          if (String(mats[i][0]).trim() === target) shMaster.deleteRow(i + 2);
+        }
+      }
+    }
+    else if (action === 'bulkImportMaster') {
+      const items = payload.items || [];
+      if (payload.mode === 'replace' && shMaster.getLastRow() > 1) {
+        shMaster.deleteRows(2, shMaster.getLastRow() - 1);
+      }
+      const existingMap = {};
+      if (shMaster.getLastRow() > 1) {
+        const mats = shMaster.getRange(2, 3, shMaster.getLastRow() - 1, 1).getValues();
+        mats.forEach((r, idx) => { existingMap[String(r[0]).trim()] = idx + 2; });
+      }
+      const toAppend = [];
+      items.forEach(item => {
+        const rowArr = [item.rank || '', "'" + (item.barcode || ''), "'" + item.material, item.description || '', item.dimension || '', Number(item.eaPerPack)||0, Number(item.packPerPallet)||0, Number(item.eaPerPallet)||0, Number(item.weight)||0, item.color || ''];
+        const rowIdx = existingMap[String(item.material).trim()];
+        if (rowIdx) shMaster.getRange(rowIdx, 1, 1, 10).setValues([rowArr]);
+        else toAppend.push(rowArr);
+      });
+      if (toAppend.length > 0) {
+        shMaster.getRange(shMaster.getLastRow() + 1, 1, toAppend.length, 10).setValues(toAppend);
+      }
+    }
+    else if (action === 'bulkImportStock') {
+      const entries = payload.entries || [];
+      entries.forEach(d => {
+        if (d.type === 'OUT') {
+          upsertLotRow_(shLots, d.lotId, d.material, d.dateReceive, 0, d.totalEa, d.dateIssue, d.remark);
+        } else {
+          upsertLotRow_(shLots, d.lotId, d.material, d.dateReceive, d.totalEa, 0, '', d.remark);
+        }
+        shTx.appendRow([d.txId, d.timestamp, d.type, d.material, d.description, d.lotId, d.dateReceive, d.dateIssue || '', d.holdingDays === undefined ? '' : d.holdingDays, d.pallet||0, d.pack||0, d.ea||0, d.totalEa, d.operator, d.negativeFlag || 'NO', d.negativeLog || '', d.remark || 'Bulk Import']);
+      });
+    }
+
+    return jsonOut_(readAllData_());
+  } catch (err) {
+    return jsonOut_({ ok: false, error: err.message });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function upsertLotRow_(shLots, lotId, material, dateReceive, addQty, subQty, outDate, remark) {
+  const lastRow = shLots.getLastRow();
+  let foundRow = -1;
+  if (lastRow > 1) {
+    const ids = shLots.getRange(2, 1, lastRow - 1, 1).getValues();
+    for (let i = 0; i < ids.length; i++) {
+      if (String(ids[i][0]).trim() === String(lotId).trim()) { foundRow = i + 2; break; }
+    }
+  }
+  if (foundRow > 0) {
+    const cur = shLots.getRange(foundRow, 1, 1, 7).getValues()[0];
+    const newInit = (Number(cur[3]) || 0) + addQty;
+    const newRem  = (Number(cur[4]) || 0) + addQty - subQty;
+    const newOut  = outDate ? outDate : fmtDateVal_(cur[5]);
+    shLots.getRange(foundRow, 4, 1, 4).setValues([[newInit, newRem, newOut, remark || cur[6]]]);
+  } else {
+    shLots.appendRow([lotId, "'" + material, dateReceive, addQty, addQty - subQty, outDate || '', remark || '']);
+  }
+}`;
+
+    /*************************************************************************
+     * 4. INITIALIZATION & BOOTSTRAP (Fast DOMContentLoaded so mobile clicks work immediately)
+     *************************************************************************/
+    let appInitialized = false;
+
+    function initApp() {
+      if (appInitialized) return;
+      appInitialized = true;
+
+      try {
+        // 1. Check URL ?api=... for One-Tap Team Database Switching
+        let urlApiParam = null;
+        try {
+          const params = new URLSearchParams(window.location.search);
+          urlApiParam = params.get('api');
+        } catch (_) {}
+
+        if (urlApiParam && urlApiParam.startsWith('https://script.google.com/')) {
+          safeStorageSet(STORAGE_KEYS.API_URL, urlApiParam);
+          try {
+            window.history.replaceState({}, document.title, window.location.pathname);
+          } catch (_) {}
+          showToast('อัปเดตลิงก์ฐานข้อมูล Google Sheets ใหม่อัตโนมัติแล้ว!', 'success');
+        }
+
+        // 2. Load saved settings
+        state.apiUrl = safeStorageGet(STORAGE_KEYS.API_URL) || '';
+        state.operator = safeStorageGet(STORAGE_KEYS.OPERATOR) || '';
+        state.syncIntervalSec = Number(safeStorageGet(STORAGE_KEYS.SYNC_SEC) || '60');
+
+        // 3. Load local data (or seed default Barcode Data.xlsx sample)
+        loadLocalData();
+
+        // 4. Populate default inputs
+        const today = getOffsetDateStr(0);
+        document.getElementById('in-date-receive').value = today;
+        document.getElementById('out-date-issue').value = today;
+        document.getElementById('out-custom-receive-date').value = today;
+        document.getElementById('setting-operator').value = state.operator;
+        document.getElementById('setting-api-url').value = state.apiUrl;
+        document.getElementById('setting-sync-interval').value = String(state.syncIntervalSec);
+        document.getElementById('gas-code-preview').textContent = GOOGLE_APPS_SCRIPT_CODE;
+
+        // 5. Close autocomplete dropdowns on outside tap/click
+        document.addEventListener('click', (e) => {
+          ['in', 'out'].forEach(mode => {
+            const box = document.getElementById(`${mode}-search-results`);
+            const inp = document.getElementById(`${mode}-search`);
+            if (box && inp && !box.contains(e.target) && e.target !== inp) {
+              box.classList.add('hidden');
+            }
+          });
+        });
+
+        // 6. Render UI immediately
+        updateHeaderUI();
+        refreshAllViews();
+
+        // 7. Connect to Cloud if API URL exists
+        if (state.apiUrl) {
+          syncWithCloud(false);
+          startAutoSyncTimer();
+        }
+      } catch (err) {
+        console.error('Init error:', err);
+        showToast('เกิดข้อผิดพลาดในการเริ่มต้นระบบ: ' + err.message, 'error');
+      }
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', initApp);
+    } else {
+      initApp();
+    }
+
+    function loadLocalData() {
+      try {
+        const mRaw = safeStorageGet(STORAGE_KEYS.MASTER);
+        const lRaw = safeStorageGet(STORAGE_KEYS.LOTS);
+        const tRaw = safeStorageGet(STORAGE_KEYS.TXS);
+        if (mRaw) {
+          state.master = JSON.parse(mRaw);
+          state.lots = lRaw ? JSON.parse(lRaw) : [];
+          state.transactions = tRaw ? JSON.parse(tRaw) : [];
+        } else {
+          state.master = JSON.parse(JSON.stringify(DEFAULT_MASTER_DATA));
+          const demo = buildDemoLotsAndTx();
+          state.lots = demo.lots;
+          state.transactions = demo.txs;
+          saveLocalData();
+        }
+      } catch (_) {
+        state.master = JSON.parse(JSON.stringify(DEFAULT_MASTER_DATA));
+        const demo = buildDemoLotsAndTx();
+        state.lots = demo.lots;
+        state.transactions = demo.txs;
+      }
+    }
+
+    function saveLocalData() {
+      safeStorageSet(STORAGE_KEYS.MASTER, JSON.stringify(state.master));
+      safeStorageSet(STORAGE_KEYS.LOTS, JSON.stringify(state.lots));
+      safeStorageSet(STORAGE_KEYS.TXS, JSON.stringify(state.transactions));
+    }
+
+    /*************************************************************************
+     * 5. CLOUD SYNC (GOOGLE SHEETS APPS SCRIPT API)
+     *************************************************************************/
+    function startAutoSyncTimer() {
+      if (state.syncTimerId) clearInterval(state.syncTimerId);
+      if (state.apiUrl && state.syncIntervalSec > 0) {
+        state.syncTimerId = setInterval(() => {
+          syncWithCloud(false);
+        }, state.syncIntervalSec * 1000);
+      }
+    }
+
+    async function syncWithCloud(showFeedback = true) {
+      if (!state.apiUrl) {
+        if (showFeedback) {
+          refreshAllViews();
+          showToast('รีเฟรชข้อมูลโหมด Local แล้ว (ตั้งค่า Google Sheets ได้ที่หน้าตั้งค่า)', 'info');
+        }
+        return false;
+      }
+
+      const icon = document.getElementById('sync-icon');
+      icon.classList.add('fa-spin');
+
+      try {
+        const url = state.apiUrl + (state.apiUrl.includes('?') ? '&' : '?') + '_t=' + Date.now();
+        const res = await fetch(url, { method: 'GET', redirect: 'follow' });
+        const json = await res.json();
+        if (!json.ok) throw new Error(json.error || 'ไม่สามารถอ่านข้อมูลจาก Google Sheets ได้');
+
+        if (Array.isArray(json.master) && json.master.length > 0) {
+          state.master = json.master;
+        }
+        state.lots = Array.isArray(json.lots) ? json.lots : [];
+        state.transactions = Array.isArray(json.transactions) ? json.transactions : [];
+        state.lastSyncedAt = new Date();
+        saveLocalData();
+        updateHeaderUI();
+        refreshAllViews();
+
+        if (showFeedback) showToast('ซิงค์ข้อมูลล่าสุดจาก Google Sheets แล้ว', 'success');
+        return true;
+      } catch (err) {
+        console.error('Sync error:', err);
+        if (showFeedback) showToast('ซิงค์ไม่สำเร็จ: ' + err.message, 'error');
+        return false;
+      } finally {
+        icon.classList.remove('fa-spin');
+      }
+    }
+
+    async function postToCloud(payload, loadingMsg = 'กำลังบันทึกขึ้น Google Sheets...') {
+      if (!state.apiUrl) return true; // Local mode handled by caller
+      setLoading(true, loadingMsg);
+      try {
+        const res = await fetch(state.apiUrl, {
+          method: 'POST',
+          redirect: 'follow',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(payload)
+        });
+        const json = await res.json();
+        if (!json.ok) throw new Error(json.error || 'เกิดข้อผิดพลาดจาก Google Apps Script');
+
+        if (Array.isArray(json.master) && json.master.length > 0) state.master = json.master;
+        if (Array.isArray(json.lots)) state.lots = json.lots;
+        if (Array.isArray(json.transactions)) state.transactions = json.transactions;
+        state.lastSyncedAt = new Date();
+        saveLocalData();
+        updateHeaderUI();
+        refreshAllViews();
+        return true;
+      } catch (err) {
+        console.error('Cloud POST error:', err);
+        showToast('บันทึกขึ้น Google Sheets ไม่สำเร็จ: ' + err.message, 'error');
+        return false;
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    /*************************************************************************
+     * 6. NAVIGATION & COMMON UI HELPERS
+     *************************************************************************/
+    const VIEW_TITLES = {
+      'home': 'Smart Warehouse',
+      'stock-in': '1. Stock In (รับเข้า)',
+      'stock-balance': '2. Stock Balance',
+      'stock-out': '3. Stock Out (จ่ายออก)',
+      'master-data': 'Master Material Data',
+      'settings': 'ตั้งค่า & ฐานข้อมูล'
+    };
+
+    function navigateTo(viewName) {
+      state.currentView = viewName;
+      ['home', 'stock-in', 'stock-balance', 'stock-out', 'master-data', 'settings'].forEach(v => {
+        const el = document.getElementById(`view-${v}`);
+        if (el) el.classList.toggle('hidden', v !== viewName);
+      });
+
+      document.getElementById('header-title').textContent = VIEW_TITLES[viewName] || 'Smart Warehouse';
+      document.getElementById('btn-header-home').classList.toggle('hidden', viewName === 'home');
+
+      // Highlight Bottom Navigation
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const active = btn.getAttribute('data-nav') === viewName;
+        btn.classList.toggle('text-blue-600', active);
+        btn.classList.toggle('text-slate-400', !active);
+      });
+
+      if (viewName === 'stock-balance') {
+        renderBalanceDashboard();
+        renderBalanceContent();
+        if (state.apiUrl) syncWithCloud(false);
+      } else if (viewName === 'master-data') {
+        renderMasterList();
+      } else if (viewName === 'home') {
+        renderHomeStats();
+      } else if (viewName === 'stock-out' && state.selectedOutMat) {
+        renderOutLotList(state.selectedOutMat.material);
+      }
+
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function updateHeaderUI() {
+      const opText = state.operator ? state.operator : 'ตั้งชื่อผู้ใช้';
+      document.getElementById('header-operator').textContent = opText;
+
+      const dot = document.getElementById('sync-dot');
+      const statusText = document.getElementById('sync-status-text');
+      const dbBadge = document.getElementById('db-mode-badge');
+      const pushBtn = document.getElementById('btn-push-local-cloud');
+
+      if (state.apiUrl) {
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-400 inline-block shrink-0';
+        const timeStr = state.lastSyncedAt
+          ? state.lastSyncedAt.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })
+          : 'พร้อมใช้';
+        statusText.textContent = `Google Sheets • ${timeStr}`;
+        dbBadge.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800';
+        dbBadge.textContent = 'เชื่อมต่อแล้ว (Online)';
+        pushBtn.classList.remove('hidden');
+      } else {
+        dot.className = 'w-2 h-2 rounded-full bg-amber-400 inline-block shrink-0';
+        statusText.textContent = 'โหมดทดสอบ (Local)';
+        dbBadge.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800';
+        dbBadge.textContent = 'Local Demo';
+        pushBtn.classList.add('hidden');
+      }
+    }
+
+    function refreshAllViews() {
+      renderHomeStats();
+      if (state.currentView === 'stock-balance') {
+        renderBalanceDashboard();
+        renderBalanceContent();
+      }
+      if (state.currentView === 'master-data') {
+        renderMasterList();
+      }
+      if (state.selectedOutMat) {
+        renderOutLotList(state.selectedOutMat.material);
+        updateOutMaterialBalanceBadge();
+      }
+    }
+
+    function fmtNum(n) {
+      return Number(n || 0).toLocaleString('th-TH');
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    function calcDaysBetween(startDateStr, endDateStr = getOffsetDateStr(0)) {
+      if (!startDateStr || !endDateStr) return 0;
+      const d1 = new Date(startDateStr + 'T00:00:00');
+      const d2 = new Date(endDateStr + 'T00:00:00');
+      if (isNaN(d1.getTime()) || isNaN(d2.getTime())) return 0;
+      return Math.round((d2 - d1) / (1000 * 60 * 60 * 24));
+    }
+
+    function getAgingBadge(days) {
+      if (days <= 30) {
+        return { cls: 'bg-emerald-100 text-emerald-800 border-emerald-200', bucket: 'fresh', label: `${days} วัน` };
+      } else if (days <= 60) {
+        return { cls: 'bg-amber-100 text-amber-800 border-amber-200', bucket: 'mid', label: `${days} วัน` };
+      } else {
+        return { cls: 'bg-rose-100 text-rose-800 border-rose-200', bucket: 'old', label: `${days} วัน` };
+      }
+    }
+
+    function findMasterByMaterial(matNo) {
+      const target = String(matNo || '').trim().toLowerCase();
+      return state.master.find(m => String(m.material || '').trim().toLowerCase() === target) || null;
+    }
+
+    function findMasterByBarcode(code) {
+      const target = String(code || '').trim().toLowerCase();
+      return state.master.find(m =>
+        String(m.barcode || '').trim().toLowerCase() === target ||
+        String(m.material || '').trim().toLowerCase() === target
+      ) || null;
+    }
+
+    function getMaterialTotalRemaining(matNo) {
+      return state.lots
+        .filter(l => String(l.material) === String(matNo))
+        .reduce((sum, l) => sum + (Number(l.remainingQty) || 0), 0);
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const styles = {
+        success: 'bg-emerald-600 text-white',
+        error: 'bg-rose-600 text-white',
+        warning: 'bg-amber-500 text-slate-950',
+        info: 'bg-slate-800 text-white'
+      };
+      const icons = {
+        success: 'fa-circle-check',
+        error: 'fa-circle-exclamation',
+        warning: 'fa-triangle-exclamation',
+        info: 'fa-circle-info'
+      };
+      const toast = document.createElement('div');
+      toast.className = `toast-anim pointer-events-auto rounded-2xl px-4 py-3 shadow-xl flex items-center gap-2.5 text-xs font-bold ${styles[type] || styles.info}`;
+      toast.innerHTML = `<i class="fa-solid ${icons[type] || icons.info} text-base shrink-0"></i><span class="leading-snug">${escapeHtml(message)}</span>`;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => toast.remove(), 260);
+      }, 3200);
+    }
+
+    function setLoading(show, text = 'กำลังดำเนินการ...') {
+      document.getElementById('loading-text').textContent = text;
+      document.getElementById('loading-overlay').classList.toggle('hidden', !show);
+    }
+
+    function playBeep() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(1180, ctx.currentTime);
+        gain.gain.setValueAtTime(0.12, ctx.currentTime);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.12);
+      } catch (_) {}
+    }
+
+    function renderHomeStats() {
+      const totalSheets = state.lots.reduce((sum, l) => sum + (Number(l.remainingQty) || 0), 0);
+      const agedLots = state.lots.filter(l => Number(l.remainingQty) > 0 && calcDaysBetween(l.dateReceive) > 60).length;
+
+      document.getElementById('home-total-sheets').textContent = fmtNum(totalSheets);
+      document.getElementById('home-master-count').textContent = `${fmtNum(state.master.length)} SKU`;
+
+      const agedPill = document.getElementById('home-aged-pill');
+      if (agedLots > 0) {
+        agedPill.classList.remove('hidden');
+        document.getElementById('home-aged-count').textContent = `${agedLots} ล็อต`;
+      } else {
+        agedPill.classList.add('hidden');
+      }
+    }
+
+    /*************************************************************************
+     * 7. MATERIAL SEARCH & UNIT CALCULATION (STOCK IN & STOCK OUT)
+     *************************************************************************/
+    function handleMaterialSearch(mode, query) {
+      const q = String(query || '').trim().toLowerCase();
+      const box = document.getElementById(`${mode}-search-results`);
+      const clearBtn = document.getElementById(`${mode}-search-clear`);
+      clearBtn.classList.toggle('hidden', q.length === 0);
+
+      const matches = state.master.filter(m => {
+        if (!q) return true;
+        return (
+          String(m.material).toLowerCase().includes(q) ||
+          String(m.barcode).toLowerCase().includes(q) ||
+          String(m.description).toLowerCase().includes(q) ||
+          String(m.color).toLowerCase().includes(q)
+        );
+      }).slice(0, 20);
+
+      if (matches.length === 0) {
+        box.innerHTML = `<div class="p-3.5 text-xs text-center text-slate-500">ไม่พบสินค้าที่ตรงกับ "${escapeHtml(query)}"</div>`;
+        box.classList.remove('hidden');
+        return;
+      }
+
+      box.innerHTML = matches.map(m => {
+        const bal = getMaterialTotalRemaining(m.material);
+        const balBadge = mode === 'out'
+          ? `<span class="text-[11px] font-num font-bold px-2 py-0.5 rounded-full ${bal > 0 ? 'bg-orange-100 text-orange-800' : 'bg-slate-100 text-slate-500'}">คงเหลือ ${fmtNum(bal)}</span>`
+          : `<span class="text-[11px] font-num text-slate-400">${m.eaPerPack || 0}/Pk • ${m.eaPerPallet || '-'}/Plt</span>`;
+
+        return `
+          <button type="button" onclick="selectMaterial('${mode}', '${escapeHtml(m.material)}')"
+            class="w-full text-left px-3.5 py-2.5 hover:bg-slate-50 active:bg-slate-100 flex items-center justify-between gap-2 transition">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2">
+                <span class="font-num font-bold text-xs text-slate-900">${escapeHtml(m.material)}</span>
+                <span class="font-num text-[11px] text-slate-400">${escapeHtml(m.barcode)}</span>
+              </div>
+              <p class="text-xs text-slate-700 truncate">${escapeHtml(m.description)}</p>
+            </div>
+            <div class="shrink-0">${balBadge}</div>
+          </button>`;
+      }).join('');
+
+      box.classList.remove('hidden');
+    }
+
+    function selectMaterial(mode, matNo) {
+      const mat = findMasterByMaterial(matNo);
+      if (!mat) return;
+
+      document.getElementById(`${mode}-search-results`).classList.add('hidden');
+      document.getElementById(`${mode}-search`).value = `${mat.material} — ${mat.description}`;
+      document.getElementById(`${mode}-search-clear`).classList.remove('hidden');
+
+      if (mode === 'in') {
+        state.selectedInMat = mat;
+        document.getElementById('in-mat-card').classList.remove('hidden');
+        document.getElementById('in-mat-no').textContent = mat.material;
+        document.getElementById('in-mat-desc').textContent = mat.description;
+        document.getElementById('in-mat-barcode').textContent = mat.barcode || '-';
+        document.getElementById('in-mat-dim').textContent = mat.dimension || '-';
+        document.getElementById('in-mat-color').textContent = mat.color || '-';
+        document.getElementById('in-ratio-pack').textContent = mat.eaPerPack > 0 ? `${mat.eaPerPack} แผ่น` : '-';
+        document.getElementById('in-ratio-pallet').textContent = mat.eaPerPallet > 0 ? `${mat.eaPerPallet} แผ่น (${mat.packPerPallet} Pk)` : 'ไม่มี Pallet';
+
+        const rankEl = document.getElementById('in-mat-rank');
+        if (mat.rank) { rankEl.textContent = mat.rank; rankEl.classList.remove('hidden'); }
+        else { rankEl.classList.add('hidden'); }
+      } else {
+        state.selectedOutMat = mat;
+        document.getElementById('out-mat-card').classList.remove('hidden');
+        document.getElementById('out-mat-no').textContent = mat.material;
+        document.getElementById('out-mat-desc').textContent = mat.description;
+        document.getElementById('out-mat-barcode').textContent = mat.barcode || '-';
+        document.getElementById('out-mat-dim').textContent = mat.dimension || '-';
+        document.getElementById('out-mat-color').textContent = mat.color || '-';
+        document.getElementById('out-ratio-pack').textContent = mat.eaPerPack > 0 ? `${mat.eaPerPack} แผ่น` : '-';
+        document.getElementById('out-ratio-pallet').textContent = mat.eaPerPallet > 0 ? `${mat.eaPerPallet} แผ่น (${mat.packPerPallet} Pk)` : 'ไม่มี Pallet';
+        updateOutMaterialBalanceBadge();
+        renderOutLotList(mat.material);
+      }
+
+      // Disable Pallet / Pack fields if ratio is 0 for that SKU
+      const pltInput = document.getElementById(`${mode}-qty-pallet`);
+      const pkInput  = document.getElementById(`${mode}-qty-pack`);
+      pltInput.disabled = !(mat.eaPerPallet > 0);
+      pkInput.disabled  = !(mat.eaPerPack > 0);
+      if (pltInput.disabled) pltInput.value = '';
+      if (pkInput.disabled)  pkInput.value = '';
+
+      recalcTotal(mode);
+    }
+
+    function clearSelectedMaterial(mode) {
+      document.getElementById(`${mode}-search`).value = '';
+      document.getElementById(`${mode}-search-clear`).classList.add('hidden');
+      document.getElementById(`${mode}-search-results`).classList.add('hidden');
+      document.getElementById(`${mode}-mat-card`).classList.add('hidden');
+      document.getElementById(`${mode}-qty-pallet`).disabled = false;
+      document.getElementById(`${mode}-qty-pack`).disabled = false;
+
+      if (mode === 'in') {
+        state.selectedInMat = null;
+      } else {
+        state.selectedOutMat = null;
+        state.selectedOutLotId = null;
+        document.getElementById('out-lot-section').classList.add('hidden');
+        document.getElementById('out-negative-banner').classList.add('hidden');
+      }
+      resetQtyInputs(mode);
+    }
+
+    function resetQtyInputs(mode) {
+      document.getElementById(`${mode}-qty-pallet`).value = '';
+      document.getElementById(`${mode}-qty-pack`).value = '';
+      document.getElementById(`${mode}-qty-ea`).value = '';
+      recalcTotal(mode);
+    }
+
+    function getQtyBreakdown(mode) {
+      const mat = mode === 'in' ? state.selectedInMat : state.selectedOutMat;
+      const pallet = Math.max(0, Math.floor(Number(document.getElementById(`${mode}-qty-pallet`).value) || 0));
+      const pack   = Math.max(0, Math.floor(Number(document.getElementById(`${mode}-qty-pack`).value) || 0));
+      const ea     = Math.max(0, Math.floor(Number(document.getElementById(`${mode}-qty-ea`).value) || 0));
+
+      const eaPerPallet = mat ? (Number(mat.eaPerPallet) || 0) : 0;
+      const eaPerPack   = mat ? (Number(mat.eaPerPack) || 0) : 0;
+      const weightEach  = mat ? (Number(mat.weight) || 0) : 0;
+
+      const fromPallet = pallet * eaPerPallet;
+      const fromPack   = pack * eaPerPack;
+      const totalEa    = fromPallet + fromPack + ea;
+      const estWeight  = totalEa * weightEach;
+
+      return { pallet, pack, ea, fromPallet, fromPack, totalEa, estWeight };
+    }
+
+    function recalcTotal(mode) {
+      const q = getQtyBreakdown(mode);
+      document.getElementById(`${mode}-sub-pallet`).textContent = `= ${fmtNum(q.fromPallet)} แผ่น`;
+      document.getElementById(`${mode}-sub-pack`).textContent   = `= ${fmtNum(q.fromPack)} แผ่น`;
+      document.getElementById(`${mode}-sub-ea`).textContent     = `= ${fmtNum(q.ea)} แผ่น`;
+      document.getElementById(`${mode}-total-ea`).textContent   = fmtNum(q.totalEa);
+      document.getElementById(`${mode}-weight-est`).textContent = `น้ำหนักรวมโดยประมาณ: ${q.estWeight.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} kg`;
+
+      if (mode === 'out') {
+        checkOutNegativeWarning();
+      }
+    }
+
+    /*************************************************************************
+     * 8. STOCK IN EXECUTION
+     *************************************************************************/
+    async function submitStockIn() {
+      if (!ensureOperator()) return;
+      if (!state.selectedInMat) {
+        showToast('กรุณาสแกน Barcode หรือเลือกสินค้าก่อนบันทึก', 'warning');
+        return;
+      }
+      const q = getQtyBreakdown('in');
+      if (q.totalEa <= 0) {
+        showToast('กรุณากรอกจำนวนสินค้าอย่างน้อย 1 แผ่น/ชิ้น', 'warning');
+        return;
+      }
+      const dateReceive = document.getElementById('in-date-receive').value || getOffsetDateStr(0);
+      const remark = document.getElementById('in-remark').value.trim();
+      const mat = state.selectedInMat;
+      const lotId = `${mat.material}_${dateReceive}`;
+
+      const txObj = {
+        txId: 'IN-' + Date.now(),
+        timestamp: getNowTimestampStr(),
+        type: 'IN',
+        material: mat.material,
+        description: mat.description,
+        lotId,
+        dateReceive,
+        dateIssue: '',
+        holdingDays: '',
+        pallet: q.pallet,
+        pack: q.pack,
+        ea: q.ea,
+        totalEa: q.totalEa,
+        operator: state.operator,
+        negativeFlag: 'NO',
+        negativeLog: '',
+        remark
+      };
+
+      if (state.apiUrl) {
+        const ok = await postToCloud({ action: 'stockIn', data: txObj }, 'กำลังบันทึก Stock In ขึ้น Google Sheets...');
+        if (!ok) return;
+      } else {
+        applyLocalStockIn(txObj);
+      }
+
+      showToast(`รับเข้า ${mat.material} จำนวน ${fmtNum(q.totalEa)} แผ่น เรียบร้อย!`, 'success');
+      resetQtyInputs('in');
+      document.getElementById('in-remark').value = '';
+    }
+
+    function applyLocalStockIn(d) {
+      const existingLot = state.lots.find(l => l.lotId === d.lotId);
+      if (existingLot) {
+        existingLot.initialQty = (Number(existingLot.initialQty) || 0) + d.totalEa;
+        existingLot.remainingQty = (Number(existingLot.remainingQty) || 0) + d.totalEa;
+        if (d.remark) existingLot.remark = d.remark;
+      } else {
+        state.lots.push({
+          lotId: d.lotId,
+          material: d.material,
+          dateReceive: d.dateReceive,
+          initialQty: d.totalEa,
+          remainingQty: d.totalEa,
+          lastOutDate: '',
+          remark: d.remark
+        });
+      }
+      state.transactions.push(d);
+      saveLocalData();
+      refreshAllViews();
+    }
+
+    /*************************************************************************
+     * 9. STOCK OUT (MANUAL LOT SELECTION + NEGATIVE STOCK WARNING & LOG)
+     *************************************************************************/
+    function updateOutMaterialBalanceBadge() {
+      if (!state.selectedOutMat) return;
+      const bal = getMaterialTotalRemaining(state.selectedOutMat.material);
+      const badge = document.getElementById('out-mat-total-bal');
+      badge.textContent = `คงเหลือรวม ${fmtNum(bal)} แผ่น`;
+      badge.className = `text-xs font-bold px-2.5 py-0.5 rounded-full font-num ${bal < 0 ? 'bg-rose-200 text-rose-900' : 'bg-orange-200 text-orange-950'}`;
+    }
+
+    function renderOutLotList(matNo) {
+      const sec = document.getElementById('out-lot-section');
+      const listEl = document.getElementById('out-lot-list');
+      sec.classList.remove('hidden');
+
+      const matLots = state.lots
+        .filter(l => String(l.material) === String(matNo) && Number(l.remainingQty) !== 0)
+        .sort((a, b) => String(a.dateReceive).localeCompare(String(b.dateReceive)));
+
+      // Default selection: oldest positive lot, or '__CUSTOM__' if none
+      if (!state.selectedOutLotId || (state.selectedOutLotId !== '__CUSTOM__' && !matLots.some(l => l.lotId === state.selectedOutLotId))) {
+        const firstPos = matLots.find(l => Number(l.remainingQty) > 0);
+        state.selectedOutLotId = firstPos ? firstPos.lotId : (matLots[0] ? matLots[0].lotId : '__CUSTOM__');
+      }
+
+      let html = '';
+      if (matLots.length === 0) {
+        html += `
+          <div class="rounded-xl bg-amber-50 border border-amber-200 p-3 text-xs text-amber-800">
+            <i class="fa-solid fa-circle-info mr-1"></i> ยังไม่มียอดคงเหลือในคลังสำหรับสินค้านี้ (สามารถเลือกจ่ายออกล่วงหน้าได้ โดยระบบจะเก็บ Negative Log ไว้)
+          </div>`;
+      } else {
+        html += matLots.map((lot, idx) => {
+          const days = calcDaysBetween(lot.dateReceive);
+          const age = getAgingBadge(days);
+          const isSelected = state.selectedOutLotId === lot.lotId;
+          const isNeg = Number(lot.remainingQty) < 0;
+          return `
+            <button type="button" onclick="selectOutLot('${escapeHtml(lot.lotId)}')"
+              class="w-full text-left rounded-2xl p-3 border-2 transition flex items-center justify-between gap-2 ${isSelected ? 'border-orange-500 bg-orange-50/70 shadow-sm' : 'border-slate-200 bg-white hover:bg-slate-50'}">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 ${isSelected ? 'border-orange-600' : 'border-slate-300'}">
+                  ${isSelected ? '<div class="w-2.5 h-2.5 rounded-full bg-orange-600"></div>' : ''}
+                </div>
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <span class="font-num font-bold text-xs text-slate-900">รับเข้า: ${escapeHtml(lot.dateReceive)}</span>
+                    ${idx === 0 && !isNeg ? '<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-blue-100 text-blue-700">เก่าสุด (FIFO)</span>' : ''}
+                    <span class="text-[10px] font-bold px-1.5 py-0.5 rounded border ${age.cls}">อายุ ${age.label}</span>
+                  </div>
+                  <p class="text-[11px] text-slate-500 truncate mt-0.5">${lot.remark ? escapeHtml(lot.remark) : 'Lot: ' + escapeHtml(lot.lotId)}</p>
+                </div>
+              </div>
+              <div class="text-right shrink-0">
+                <p class="font-num font-extrabold text-sm ${isNeg ? 'text-rose-600' : 'text-slate-900'}">${fmtNum(lot.remainingQty)}</p>
+                <p class="text-[10px] text-slate-400">แผ่นคงเหลือ</p>
+              </div>
+            </button>`;
+        }).join('');
+      }
+
+      // Add custom / unreceived lot option
+      const isCustom = state.selectedOutLotId === '__CUSTOM__';
+      html += `
+        <button type="button" onclick="selectOutLot('__CUSTOM__')"
+          class="w-full text-left rounded-2xl p-3 border-2 border-dashed transition flex items-center gap-2.5 ${isCustom ? 'border-rose-500 bg-rose-50/70' : 'border-slate-300 bg-slate-50 hover:bg-slate-100'}">
+          <div class="w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 ${isCustom ? 'border-rose-600' : 'border-slate-400'}">
+            ${isCustom ? '<div class="w-2.5 h-2.5 rounded-full bg-rose-600"></div>' : ''}
+          </div>
+          <div class="text-xs">
+            <p class="font-bold text-slate-700">ระบุวันที่รับเข้าเอง / จ่ายออกกรณีของยังไม่เข้าล็อต</p>
+            <p class="text-[11px] text-slate-500">ใช้เมื่อต้องการตัดล็อตที่ยังไม่ได้บันทึก Stock In (จะบันทึกเป็นสต็อกติดลบ + Log)</p>
+          </div>
+        </button>`;
+
+      listEl.innerHTML = html;
+      document.getElementById('out-custom-lot-wrap').classList.toggle('hidden', !isCustom);
+      checkOutNegativeWarning();
+    }
+
+    function selectOutLot(lotId) {
+      state.selectedOutLotId = lotId;
+      if (state.selectedOutMat) renderOutLotList(state.selectedOutMat.material);
+    }
+
+    function getSelectedOutLotContext() {
+      if (!state.selectedOutMat) return null;
+      if (state.selectedOutLotId === '__CUSTOM__') {
+        const customDate = document.getElementById('out-custom-receive-date').value || getOffsetDateStr(0);
+        const lotId = `${state.selectedOutMat.material}_${customDate}`;
+        const existing = state.lots.find(l => l.lotId === lotId);
+        return {
+          lotId,
+          dateReceive: customDate,
+          remainingQty: existing ? Number(existing.remainingQty) : 0,
+          isCustom: true
+        };
+      }
+      const lot = state.lots.find(l => l.lotId === state.selectedOutLotId);
+      if (!lot) return null;
+      return {
+        lotId: lot.lotId,
+        dateReceive: lot.dateReceive,
+        remainingQty: Number(lot.remainingQty) || 0,
+        isCustom: false
+      };
+    }
+
+    function checkOutNegativeWarning() {
+      const banner = document.getElementById('out-negative-banner');
+      const detail = document.getElementById('out-negative-detail');
+      const ctx = getSelectedOutLotContext();
+      const q = getQtyBreakdown('out');
+
+      if (!ctx || q.totalEa <= 0) {
+        banner.classList.add('hidden');
+        return;
+      }
+
+      const afterBal = ctx.remainingQty - q.totalEa;
+      if (afterBal < 0) {
+        banner.classList.remove('hidden');
+        detail.textContent = `ล็อตวันที่ ${ctx.dateReceive} คงเหลือ ${fmtNum(ctx.remainingQty)} แผ่น หากจ่ายออก ${fmtNum(q.totalEa)} แผ่น ยอดจะติดลบเป็น ${fmtNum(afterBal)} แผ่น (สามารถกดบันทึกได้ ระบบจะบันทึก Negative Log)`;
+      } else {
+        banner.classList.add('hidden');
+      }
+    }
+
+    function initiateStockOut() {
+      if (!ensureOperator()) return;
+      if (!state.selectedOutMat) {
+        showToast('กรุณาสแกน Barcode หรือเลือกสินค้าก่อนจ่ายออก', 'warning');
+        return;
+      }
+      const ctx = getSelectedOutLotContext();
+      if (!ctx) {
+        showToast('กรุณาเลือกล็อตวันที่รับเข้าที่ต้องการตัดออก', 'warning');
+        return;
+      }
+      const q = getQtyBreakdown('out');
+      if (q.totalEa <= 0) {
+        showToast('กรุณากรอกจำนวนสินค้าที่จ่ายออกอย่างน้อย 1 แผ่น/ชิ้น', 'warning');
+        return;
+      }
+
+      const dateIssue = document.getElementById('out-date-issue').value || getOffsetDateStr(0);
+      const remark = document.getElementById('out-remark').value.trim();
+      const holdingDays = calcDaysBetween(ctx.dateReceive, dateIssue);
+      const afterBal = ctx.remainingQty - q.totalEa;
+      const mat = state.selectedOutMat;
+
+      const txObj = {
+        txId: 'OUT-' + Date.now(),
+        timestamp: getNowTimestampStr(),
+        type: 'OUT',
+        material: mat.material,
+        description: mat.description,
+        lotId: ctx.lotId,
+        dateReceive: ctx.dateReceive,
+        dateIssue,
+        holdingDays,
+        pallet: q.pallet,
+        pack: q.pack,
+        ea: q.ea,
+        totalEa: q.totalEa,
+        operator: state.operator,
+        negativeFlag: afterBal < 0 ? 'YES' : 'NO',
+        negativeLog: '',
+        remark
+      };
+
+      if (afterBal < 0) {
+        // Show warning confirmation modal & capture reason for Negative Log
+        state.pendingNegativePayload = { txObj, beforeBal: ctx.remainingQty, afterBal };
+        document.getElementById('neg-modal-summary').innerHTML = `
+          <p><strong>สินค้า:</strong> ${escapeHtml(mat.material)} — ${escapeHtml(mat.description)}</p>
+          <p><strong>ล็อตวันที่รับเข้า:</strong> ${escapeHtml(ctx.dateReceive)} (คงเหลือเดิม <span class="font-num font-bold">${fmtNum(ctx.remainingQty)}</span> แผ่น)</p>
+          <p><strong>จำนวนจ่ายออก:</strong> <span class="font-num font-bold">${fmtNum(q.totalEa)}</span> แผ่น → คงเหลือหลังตัด <span class="font-num font-extrabold text-rose-700">${fmtNum(afterBal)}</span> แผ่น</p>
+          <p><strong>ผู้ทำรายการ:</strong> ${escapeHtml(state.operator)}</p>
+        `;
+        document.getElementById('neg-modal-reason').value = '';
+        document.getElementById('modal-negative-confirm').classList.remove('hidden');
+        return;
+      }
+
+      executeStockOut(txObj);
+    }
+
+    function closeNegativeModal() {
+      document.getElementById('modal-negative-confirm').classList.add('hidden');
+      state.pendingNegativePayload = null;
+    }
+
+    function confirmNegativeStockOut() {
+      if (!state.pendingNegativePayload) return;
+      const { txObj, beforeBal, afterBal } = state.pendingNegativePayload;
+      const reason = document.getElementById('neg-modal-reason').value.trim() || 'ไม่ได้ระบุเหตุผล';
+      txObj.negativeFlag = 'YES';
+      txObj.negativeLog = `เดิม ${beforeBal} จ่าย ${txObj.totalEa} คงเหลือ ${afterBal} | เหตุผล: ${reason}`;
+      closeNegativeModal();
+      executeStockOut(txObj);
+    }
+
+    async function executeStockOut(txObj) {
+      if (state.apiUrl) {
+        const ok = await postToCloud({ action: 'stockOut', data: txObj }, 'กำลังบันทึก Stock Out ขึ้น Google Sheets...');
+        if (!ok) return;
+      } else {
+        applyLocalStockOut(txObj);
+      }
+
+      const msg = txObj.negativeFlag === 'YES'
+        ? `บันทึกจ่ายออก ${txObj.material} (${fmtNum(txObj.totalEa)} แผ่น) พร้อมเก็บ Negative Log แล้ว`
+        : `บันทึกจ่ายออก ${txObj.material} จำนวน ${fmtNum(txObj.totalEa)} แผ่น เรียบร้อย!`;
+      showToast(msg, txObj.negativeFlag === 'YES' ? 'warning' : 'success');
+
+      resetQtyInputs('out');
+      document.getElementById('out-remark').value = '';
+      if (state.selectedOutMat) {
+        updateOutMaterialBalanceBadge();
+        renderOutLotList(state.selectedOutMat.material);
+      }
+    }
+
+    function applyLocalStockOut(d) {
+      const existingLot = state.lots.find(l => l.lotId === d.lotId);
+      if (existingLot) {
+        existingLot.remainingQty = (Number(existingLot.remainingQty) || 0) - d.totalEa;
+        existingLot.lastOutDate = d.dateIssue;
+      } else {
+        state.lots.push({
+          lotId: d.lotId,
+          material: d.material,
+          dateReceive: d.dateReceive,
+          initialQty: 0,
+          remainingQty: -d.totalEa,
+          lastOutDate: d.dateIssue,
+          remark: d.negativeLog || d.remark
+        });
+      }
+      state.transactions.push(d);
+      saveLocalData();
+      refreshAllViews();
+    }
+
+    /*************************************************************************
+     * 10. STOCK BALANCE DASHBOARD, AGING REPORTS & HISTORY
+     *************************************************************************/
+    function renderBalanceDashboard() {
+      let totalEa = 0;
+      let totalWeightKg = 0;
+      let freshEa = 0, midEa = 0, oldEa = 0, oldLots = 0;
+      const activeSkus = new Set();
+      let activeLotCount = 0;
+
+      state.lots.forEach(l => {
+        const rem = Number(l.remainingQty) || 0;
+        if (rem === 0) return;
+        activeLotCount++;
+        activeSkus.add(l.material);
+        totalEa += rem;
+
+        const mat = findMasterByMaterial(l.material);
+        if (mat && mat.weight > 0) totalWeightKg += rem * mat.weight;
+
+        if (rem > 0) {
+          const days = calcDaysBetween(l.dateReceive);
+          if (days <= 30) freshEa += rem;
+          else if (days <= 60) midEa += rem;
+          else { oldEa += rem; oldLots++; }
+        }
+      });
+
+      const negLogCount = state.transactions.filter(t => t.negativeFlag === 'YES').length;
+
+      document.getElementById('kpi-total-ea').textContent = fmtNum(totalEa);
+      document.getElementById('kpi-total-weight').textContent = `${(totalWeightKg / 1000).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ตัน`;
+      document.getElementById('kpi-active-skus').textContent = `${fmtNum(activeSkus.size)} SKU`;
+      document.getElementById('kpi-active-lots').textContent = `${fmtNum(activeLotCount)} ล็อต`;
+      document.getElementById('kpi-aged-ea').textContent = fmtNum(oldEa);
+      document.getElementById('kpi-aged-lots').textContent = `${fmtNum(oldLots)} ล็อต`;
+      document.getElementById('kpi-neg-logs').textContent = fmtNum(negLogCount);
+
+      // Update Aging Distribution Bar
+      const posSum = freshEa + midEa + oldEa;
+      const pFresh = posSum > 0 ? (freshEa / posSum * 100).toFixed(1) : 0;
+      const pMid   = posSum > 0 ? (midEa / posSum * 100).toFixed(1) : 0;
+      const pOld   = posSum > 0 ? (oldEa / posSum * 100).toFixed(1) : 0;
+
+      document.getElementById('bar-age-fresh').style.width = `${pFresh}%`;
+      document.getElementById('bar-age-mid').style.width = `${pMid}%`;
+      document.getElementById('bar-age-old').style.width = `${pOld}%`;
+      document.getElementById('lbl-age-fresh').textContent = fmtNum(freshEa);
+      document.getElementById('lbl-age-mid').textContent = fmtNum(midEa);
+      document.getElementById('lbl-age-old').textContent = fmtNum(oldEa);
+    }
+
+    function switchBalanceTab(tab, filterNegOnly = false) {
+      state.balanceTab = tab;
+      ['summary', 'lots', 'history'].forEach(t => {
+        const btn = document.getElementById(`tab-btn-${t}`);
+        const active = t === tab;
+        btn.className = `py-2 rounded-xl text-xs font-bold transition ${active ? 'bg-blue-600 text-white' : 'text-slate-600 hover:bg-slate-100'}`;
+      });
+      document.getElementById('bal-history-filters').classList.toggle('hidden', tab !== 'history');
+      document.getElementById('bal-filter-aging').classList.toggle('hidden', tab === 'history');
+      if (filterNegOnly && tab === 'history') {
+        document.getElementById('bal-filter-txtype').value = 'NEG';
+      }
+      renderBalanceContent();
+    }
+
+    function quickFilterAging(bucket) {
+      switchBalanceTab('lots');
+      document.getElementById('bal-filter-aging').value = bucket;
+      renderBalanceContent();
+    }
+
+    function buildSummaryRows() {
+      const map = {};
+      state.lots.forEach(l => {
+        const rem = Number(l.remainingQty) || 0;
+        if (rem === 0) return;
+        if (!map[l.material]) {
+          const mat = findMasterByMaterial(l.material) || { material: l.material, barcode: '-', description: '(ไม่พบใน Master)', eaPerPack: 0, eaPerPallet: 0, weight: 0 };
+          map[l.material] = {
+            mat,
+            totalQty: 0,
+            lotCount: 0,
+            oldestReceive: l.dateReceive,
+            latestReceive: l.dateReceive,
+            latestOut: l.lastOutDate || ''
+          };
+        }
+        const entry = map[l.material];
+        entry.totalQty += rem;
+        entry.lotCount++;
+        if (l.dateReceive && (!entry.oldestReceive || l.dateReceive < entry.oldestReceive)) entry.oldestReceive = l.dateReceive;
+        if (l.dateReceive && (!entry.latestReceive || l.dateReceive > entry.latestReceive)) entry.latestReceive = l.dateReceive;
+        if (l.lastOutDate && (!entry.latestOut || l.lastOutDate > entry.latestOut)) entry.latestOut = l.lastOutDate;
+      });
+      return Object.values(map).sort((a, b) => a.mat.material.localeCompare(b.mat.material));
+    }
+
+    function renderBalanceContent() {
+      const container = document.getElementById('bal-content-list');
+      const q = document.getElementById('bal-search').value.trim().toLowerCase();
+      const agingFilter = document.getElementById('bal-filter-aging').value;
+
+      if (state.balanceTab === 'summary') {
+        let rows = buildSummaryRows();
+        rows = rows.filter(r => {
+          const days = calcDaysBetween(r.oldestReceive);
+          const age = getAgingBadge(days);
+          if (agingFilter === 'negative' && r.totalQty >= 0) return false;
+          if (['fresh', 'mid', 'old'].includes(agingFilter) && (r.totalQty <= 0 || age.bucket !== agingFilter)) return false;
+          if (!q) return true;
+          return (
+            String(r.mat.material).toLowerCase().includes(q) ||
+            String(r.mat.barcode).toLowerCase().includes(q) ||
+            String(r.mat.description).toLowerCase().includes(q)
+          );
+        });
+
+        if (rows.length === 0) {
+          container.innerHTML = `<div class="bg-white rounded-2xl p-8 text-center text-slate-400 text-xs border border-slate-200">ไม่พบข้อมูลสินค้าคงเหลือตามเงื่อนไขที่เลือก</div>`;
+          return;
+        }
+
+        container.innerHTML = rows.map(r => {
+          const days = calcDaysBetween(r.oldestReceive);
+          const age = getAgingBadge(days);
+          const m = r.mat;
+          const eqPallets = m.eaPerPallet > 0 ? (r.totalQty / m.eaPerPallet).toFixed(1) : '-';
+          const eqPacks = m.eaPerPack > 0 ? (r.totalQty / m.eaPerPack).toFixed(1) : '-';
+          const isNeg = r.totalQty < 0;
+
+          return `
+            <div class="bg-white rounded-2xl p-3.5 shadow-sm border ${isNeg ? 'border-rose-300 bg-rose-50/30' : 'border-slate-200'} space-y-2">
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <span class="font-num font-extrabold text-sm text-slate-900">${escapeHtml(m.material)}</span>
+                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${age.cls}">เก่าสุด ${age.label}</span>
+                    <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">${r.lotCount} ล็อต</span>
+                  </div>
+                  <p class="text-xs font-semibold text-slate-700 mt-0.5 leading-snug">${escapeHtml(m.description)}</p>
+                </div>
+                <div class="text-right shrink-0">
+                  <p class="font-num font-extrabold text-lg ${isNeg ? 'text-rose-600' : 'text-blue-700'} leading-tight">${fmtNum(r.totalQty)}</p>
+                  <p class="text-[10px] text-slate-400">แผ่น/ชิ้น</p>
+                </div>
+              </div>
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-[11px] text-slate-600 pt-2 border-t border-slate-100">
+                <div><span class="text-slate-400">เทียบหน่วย:</span> <strong class="font-num">${eqPallets} Plt / ${eqPacks} Pk</strong></div>
+                <div><span class="text-slate-400">รับเข้าเก่าสุด:</span> <strong class="font-num">${escapeHtml(r.oldestReceive || '-')}</strong></div>
+                <div><span class="text-slate-400">รับเข้าล่าสุด:</span> <strong class="font-num">${escapeHtml(r.latestReceive || '-')}</strong></div>
+                <div><span class="text-slate-400">จ่ายออกล่าสุด:</span> <strong class="font-num">${escapeHtml(r.latestOut || '-')}</strong></div>
+              </div>
+            </div>`;
+        }).join('');
+      }
+      else if (state.balanceTab === 'lots') {
+        let lots = state.lots
+          .filter(l => Number(l.remainingQty) !== 0)
+          .map(l => ({
+            lot: l,
+            mat: findMasterByMaterial(l.material) || { material: l.material, barcode: '-', description: '(ไม่พบใน Master)' },
+            days: calcDaysBetween(l.dateReceive)
+          }))
+          .sort((a, b) => b.days - a.days);
+
+        lots = lots.filter(item => {
+          const age = getAgingBadge(item.days);
+          const rem = Number(item.lot.remainingQty);
+          if (agingFilter === 'negative' && rem >= 0) return false;
+          if (['fresh', 'mid', 'old'].includes(agingFilter) && (rem <= 0 || age.bucket !== agingFilter)) return false;
+          if (!q) return true;
+          return (
+            String(item.mat.material).toLowerCase().includes(q) ||
+            String(item.mat.barcode).toLowerCase().includes(q) ||
+            String(item.mat.description).toLowerCase().includes(q) ||
+            String(item.lot.dateReceive).includes(q)
+          );
+        });
+
+        if (lots.length === 0) {
+          container.innerHTML = `<div class="bg-white rounded-2xl p-8 text-center text-slate-400 text-xs border border-slate-200">ไม่พบล็อตสินค้าตามเงื่อนไขที่เลือก</div>`;
+          return;
+        }
+
+        container.innerHTML = lots.map(({ lot, mat, days }) => {
+          const age = getAgingBadge(days);
+          const rem = Number(lot.remainingQty);
+          const isNeg = rem < 0;
+          return `
+            <div class="bg-white rounded-2xl p-3.5 shadow-sm border ${isNeg ? 'border-rose-300 bg-rose-50/40' : 'border-slate-200'} space-y-1.5">
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <span class="font-num font-extrabold text-sm text-slate-900">${escapeHtml(mat.material)}</span>
+                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${isNeg ? 'bg-rose-600 text-white border-rose-600' : age.cls}">${isNeg ? 'ยอดติดลบ' : 'อายุ ' + age.label}</span>
+                  </div>
+                  <p class="text-xs font-semibold text-slate-700 truncate mt-0.5">${escapeHtml(mat.description)}</p>
+                </div>
+                <div class="text-right shrink-0">
+                  <p class="font-num font-extrabold text-lg ${isNeg ? 'text-rose-600' : 'text-slate-900'} leading-tight">${fmtNum(rem)}</p>
+                  <p class="text-[10px] text-slate-400">จากรับเข้า ${fmtNum(lot.initialQty)}</p>
+                </div>
+              </div>
+              <div class="flex items-center justify-between text-[11px] text-slate-500 pt-1.5 border-t border-slate-100 flex-wrap gap-1">
+                <span><i class="fa-regular fa-calendar-plus text-emerald-600 mr-1"></i>รับเข้า: <strong class="font-num text-slate-800">${escapeHtml(lot.dateReceive)}</strong></span>
+                <span><i class="fa-regular fa-calendar-minus text-orange-500 mr-1"></i>จ่ายล่าสุด: <strong class="font-num text-slate-800">${escapeHtml(lot.lastOutDate || '-')}</strong></span>
+              </div>
+            </div>`;
+        }).join('');
+      }
+      else {
+        // HISTORY & NEGATIVE LOG TAB
+        const txType = document.getElementById('bal-filter-txtype').value;
+        const dateFilter = document.getElementById('bal-filter-date').value;
+
+        let txs = [...state.transactions].reverse().filter(t => {
+          if (txType === 'IN' && t.type !== 'IN') return false;
+          if (txType === 'OUT' && t.type !== 'OUT') return false;
+          if (txType === 'NEG' && t.negativeFlag !== 'YES') return false;
+          if (dateFilter && t.dateReceive !== dateFilter && t.dateIssue !== dateFilter && !String(t.timestamp).startsWith(dateFilter)) return false;
+          if (!q) return true;
+          return (
+            String(t.material).toLowerCase().includes(q) ||
+            String(t.description).toLowerCase().includes(q) ||
+            String(t.operator).toLowerCase().includes(q) ||
+            String(t.remark).toLowerCase().includes(q) ||
+            String(t.negativeLog).toLowerCase().includes(q)
+          );
+        });
+
+        if (txs.length === 0) {
+          container.innerHTML = `<div class="bg-white rounded-2xl p-8 text-center text-slate-400 text-xs border border-slate-200">ไม่พบประวัติการทำรายการ</div>`;
+          return;
+        }
+
+        container.innerHTML = txs.slice(0, 120).map(t => {
+          const isIn = t.type === 'IN';
+          const isNeg = t.negativeFlag === 'YES';
+          return `
+            <div class="bg-white rounded-2xl p-3.5 shadow-sm border ${isNeg ? 'border-rose-300 bg-rose-50/40' : 'border-slate-200'} space-y-1.5">
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full ${isIn ? 'bg-emerald-100 text-emerald-800' : 'bg-orange-100 text-orange-800'}">${isIn ? 'STOCK IN' : 'STOCK OUT'}</span>
+                    <span class="font-num font-bold text-xs text-slate-900">${escapeHtml(t.material)}</span>
+                    ${isNeg ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-600 text-white"><i class="fa-solid fa-triangle-exclamation mr-0.5"></i> NEGATIVE LOG</span>' : ''}
+                  </div>
+                  <p class="text-xs text-slate-700 truncate mt-0.5">${escapeHtml(t.description)}</p>
+                </div>
+                <div class="text-right shrink-0">
+                  <p class="font-num font-extrabold text-base ${isIn ? 'text-emerald-600' : 'text-orange-600'}">${isIn ? '+' : '-'}${fmtNum(t.totalEa)}</p>
+                  <p class="text-[10px] font-num text-slate-400">${t.pallet}P / ${t.pack}Pk / ${t.ea}Ea</p>
+                </div>
+              </div>
+              <div class="text-[11px] text-slate-500 flex flex-wrap gap-x-3 gap-y-0.5 pt-1 border-t border-slate-100">
+                <span>รับเข้า: <strong class="font-num text-slate-700">${escapeHtml(t.dateReceive || '-')}</strong></span>
+                ${!isIn ? `<span>จ่ายออก: <strong class="font-num text-slate-700">${escapeHtml(t.dateIssue || '-')}</strong> (ถือครอง ${t.holdingDays !== '' ? t.holdingDays + ' วัน' : '-'})</span>` : ''}
+                <span>โดย: <strong class="text-slate-700">${escapeHtml(t.operator || '-')}</strong></span>
+                <span class="font-num text-[10px] text-slate-400">${escapeHtml(t.timestamp || '')}</span>
+              </div>
+              ${t.remark ? `<p class="text-[11px] text-slate-600"><i class="fa-regular fa-note-sticky mr-1 text-slate-400"></i>${escapeHtml(t.remark)}</p>` : ''}
+              ${isNeg && t.negativeLog ? `<p class="text-[11px] font-semibold text-rose-700 bg-rose-100/80 px-2.5 py-1.5 rounded-xl">${escapeHtml(t.negativeLog)}</p>` : ''}
+            </div>`;
+        }).join('');
+      }
+    }
+
+    /*************************************************************************
+     * 11. EXCEL EXPORT & BULK STOCK IMPORT (SheetJS)
+     *************************************************************************/
+    function checkXlsxLoaded() {
+      if (typeof XLSX === 'undefined') {
+        showToast('ไลบรารี Excel กำลังโหลด กรุณารอสักครู่แล้วกดอีกครั้ง', 'warning');
+        return false;
+      }
+      return true;
+    }
+
+    function exportStockReportExcel() {
+      if (!checkXlsxLoaded()) return;
+      try {
+        const wb = XLSX.utils.book_new();
+        const today = getOffsetDateStr(0);
+
+        // Sheet 1: Stock Summary
+        const summaryData = buildSummaryRows().map(r => ({
+          'Material': r.mat.material,
+          'Barcode no.': r.mat.barcode,
+          'Description': r.mat.description,
+          'Color': r.mat.color || '',
+          'Remaining (Ea)': r.totalQty,
+          'Est. Pallets': r.mat.eaPerPallet > 0 ? Number((r.totalQty / r.mat.eaPerPallet).toFixed(2)) : 0,
+          'Est. Packs': r.mat.eaPerPack > 0 ? Number((r.totalQty / r.mat.eaPerPack).toFixed(2)) : 0,
+          'Est. Weight (kg)': Number((r.totalQty * (r.mat.weight || 0)).toFixed(2)),
+          'Active Lots': r.lotCount,
+          'Oldest Date Receive': r.oldestReceive,
+          'Oldest Aging (Days)': calcDaysBetween(r.oldestReceive, today),
+          'Latest Date Receive': r.latestReceive,
+          'Latest Date Issue': r.latestOut || ''
+        }));
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(summaryData.length ? summaryData : [{ Info: 'No stock data' }]), '1_Stock_Summary');
+
+        // Sheet 2: Aging by Lot
+        const lotsData = state.lots
+          .filter(l => Number(l.remainingQty) !== 0)
+          .map(l => {
+            const m = findMasterByMaterial(l.material) || {};
+            const ageDays = calcDaysBetween(l.dateReceive, today);
+            return {
+              'Lot_ID': l.lotId,
+              'Material': l.material,
+              'Barcode no.': m.barcode || '',
+              'Description': m.description || '',
+              'Date_Receive': l.dateReceive,
+              'Aging (Days)': ageDays,
+              'Aging_Group': ageDays <= 30 ? '0-30 Days' : (ageDays <= 60 ? '31-60 Days' : '>60 Days'),
+              'Initial_Qty': l.initialQty,
+              'Remaining_Qty': l.remainingQty,
+              'Last_Out_Date': l.lastOutDate || '',
+              'Remark': l.remark || ''
+            };
+          });
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(lotsData.length ? lotsData : [{ Info: 'No active lots' }]), '2_Aging_By_Lot');
+
+        // Sheet 3: Transaction History
+        const txData = state.transactions.map(t => ({
+          'Tx_ID': t.txId,
+          'Timestamp': t.timestamp,
+          'Type': t.type,
+          'Material': t.material,
+          'Description': t.description,
+          'Lot_ID': t.lotId,
+          'Date_Receive': t.dateReceive,
+          'Date_Issue': t.dateIssue,
+          'Holding_Days': t.holdingDays,
+          'Pallet': t.pallet,
+          'Pack': t.pack,
+          'Ea': t.ea,
+          'Total_Ea': t.totalEa,
+          'Operator': t.operator,
+          'Negative_Flag': t.negativeFlag,
+          'Negative_Log': t.negativeLog,
+          'Remark': t.remark
+        }));
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(txData.length ? txData : [{ Info: 'No transactions' }]), '3_Transactions');
+
+        // Sheet 4: Negative Stock Logs
+        const negData = txData.filter(t => t['Negative_Flag'] === 'YES');
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(negData.length ? negData : [{ Info: 'No negative stock logs' }]), '4_Negative_Logs');
+
+        XLSX.writeFile(wb, `Warehouse_Stock_Report_${today}.xlsx`);
+        showToast('ส่งออกรายงาน Excel (4 ชีต) สำเร็จ!', 'success');
+      } catch (err) {
+        showToast('Export ไม่สำเร็จ: ' + err.message, 'error');
+      }
+    }
+
+    function downloadStockTemplate() {
+      if (!checkXlsxLoaded()) return;
+      const today = getOffsetDateStr(0);
+      const sample = [
+        {
+          'Type (IN/OUT)': 'IN',
+          'Material': '8204021101',
+          'Date_Receive (YYYY-MM-DD)': today,
+          'Date_Issue (YYYY-MM-DD)': '',
+          'Pallet': 1,
+          'Pack': 0,
+          'Ea': 0,
+          'Total_Ea (Optional)': '',
+          'Remark': 'ตัวอย่างรับเข้า 1 Pallet'
+        },
+        {
+          'Type (IN/OUT)': 'OUT',
+          'Material': '8204050200',
+          'Date_Receive (YYYY-MM-DD)': today,
+          'Date_Issue (YYYY-MM-DD)': today,
+          'Pallet': 0,
+          'Pack': 5,
+          'Ea': 2,
+          'Total_Ea (Optional)': '',
+          'Remark': 'ตัวอย่างจ่ายออก 5 Pack + 2 แผ่น'
+        }
+      ];
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(sample), 'Stock_Import_Template');
+      XLSX.writeFile(wb, 'Template_Bulk_Stock_Import.xlsx');
+      showToast('ดาวน์โหลด Template สำหรับ Import Stock แล้ว', 'success');
+    }
+
+    function handleImportStockFile(event) {
+      const file = event.target.files[0];
+      event.target.value = '';
+      if (!file || !checkXlsxLoaded()) return;
+      if (!ensureOperator()) return;
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const wb = XLSX.read(e.target.result, { type: 'array' });
+          const sheet = wb.Sheets[wb.SheetNames[0]];
+          const rows = XLSX.utils.sheet_to_json(sheet, { defval: '' });
+          if (rows.length === 0) {
+            showToast('ไม่พบข้อมูลในไฟล์ Excel', 'warning');
+            return;
+          }
+
+          const parsedEntries = [];
+          const today = getOffsetDateStr(0);
+          rows.forEach((row, idx) => {
+            const getVal = (keys) => {
+              for (const k of Object.keys(row)) {
+                const nk = k.toLowerCase().replace(/[^a-z0-9]/g, '');
+                if (keys.some(t => nk.includes(t))) return row[k];
+              }
+              return '';
+            };
+
+            const typeRaw = String(getVal(['type']) || 'IN').trim().toUpperCase();
+            const type = typeRaw === 'OUT' ? 'OUT' : 'IN';
+            const matNo = String(getVal(['material']) || '').trim();
+            if (!matNo) return;
+
+            const mat = findMasterByMaterial(matNo) || { material: matNo, description: '(นำเข้าจาก Excel)', eaPerPack: 0, eaPerPallet: 0 };
+            const dateReceive = normalizeExcelDate(getVal(['datereceive', 'receive'])) || today;
+            const dateIssue = type === 'OUT' ? (normalizeExcelDate(getVal(['dateissue', 'issue'])) || today) : '';
+            const pallet = Math.max(0, Number(getVal(['pallet'])) || 0);
+            const pack = Math.max(0, Number(getVal(['pack'])) || 0);
+            const ea = Math.max(0, Number(getVal(['ea'])) || 0);
+            const explicitTotal = Number(getVal(['totalea'])) || 0;
+            const totalEa = explicitTotal > 0 ? explicitTotal : (pallet * (mat.eaPerPallet || 0) + pack * (mat.eaPerPack || 0) + ea);
+            if (totalEa <= 0) return;
+
+            const lotId = `${matNo}_${dateReceive}`;
+            const remark = String(getVal(['remark', 'note']) || 'Bulk Import').trim();
+            parsedEntries.push({
+              txId: `IMP-${Date.now()}-${idx}`,
+              timestamp: getNowTimestampStr(),
+              type,
+              material: matNo,
+              description: mat.description,
+              lotId,
+              dateReceive,
+              dateIssue,
+              holdingDays: type === 'OUT' ? calcDaysBetween(dateReceive, dateIssue) : '',
+              pallet,
+              pack,
+              ea,
+              totalEa,
+              operator: state.operator,
+              negativeFlag: 'NO',
+              negativeLog: '',
+              remark
+            });
+          });
+
+          if (parsedEntries.length === 0) {
+            showToast('ไม่พบแถวข้อมูลที่ถูกต้อง (ตรวจสอบคอลัมน์ Material และจำนวน)', 'error');
+            return;
+          }
+
+          openConfirmModal(
+            'ยืนยันการ Import ข้อมูล Stock',
+            `<p>พบรายการที่พร้อมนำเข้าจำนวน <strong>${fmtNum(parsedEntries.length)} รายการ</strong></p>
+             <p class="text-xs text-slate-500">ตัวอย่างแถวแรก: ${escapeHtml(parsedEntries[0].type)} • ${escapeHtml(parsedEntries[0].material)} จำนวน ${fmtNum(parsedEntries[0].totalEa)} แผ่น</p>`,
+            async () => {
+              if (state.apiUrl) {
+                const ok = await postToCloud({ action: 'bulkImportStock', entries: parsedEntries }, 'กำลังนำเข้าข้อมูล Stock ขึ้น Google Sheets...');
+                if (ok) showToast(`นำเข้าข้อมูล Stock จำนวน ${parsedEntries.length} รายการ สำเร็จ!`, 'success');
+              } else {
+                parsedEntries.forEach(d => {
+                  if (d.type === 'OUT') applyLocalStockOut(d);
+                  else applyLocalStockIn(d);
+                });
+                showToast(`นำเข้าข้อมูล Stock (Local) จำนวน ${parsedEntries.length} รายการ สำเร็จ!`, 'success');
+              }
+            }
+          );
+        } catch (err) {
+          showToast('อ่านไฟล์ Excel ไม่สำเร็จ: ' + err.message, 'error');
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function normalizeExcelDate(val) {
+      if (!val) return '';
+      if (typeof val === 'number') {
+        const d = new Date(Math.round((val - 25569) * 86400 * 1000));
+        if (!isNaN(d.getTime())) {
+          return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
+        }
+      }
+      const s = String(val).trim();
+      if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+      const m = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+      if (m) {
+        let y = Number(m[3]);
+        if (y > 2400) y -= 543;
+        return `${y}-${String(m[2]).padStart(2, '0')}-${String(m[1]).padStart(2, '0')}`;
+      }
+      return '';
+    }
+
+    /*************************************************************************
+     * 12. MASTER MATERIAL MANAGEMENT (CRUD + Barcode Data.xlsx IMPORT)
+     *************************************************************************/
+    function renderMasterList() {
+      const container = document.getElementById('master-list-container');
+      const q = document.getElementById('master-search').value.trim().toLowerCase();
+      document.getElementById('master-count-badge').textContent = `${fmtNum(state.master.length)} รายการ`;
+
+      const filtered = state.master.filter(m => {
+        if (!q) return true;
+        return (
+          String(m.material).toLowerCase().includes(q) ||
+          String(m.barcode).toLowerCase().includes(q) ||
+          String(m.description).toLowerCase().includes(q) ||
+          String(m.color).toLowerCase().includes(q) ||
+          String(m.rank).toLowerCase().includes(q)
+        );
+      });
+
+      if (filtered.length === 0) {
+        container.innerHTML = `<div class="bg-white rounded-2xl p-8 text-center text-slate-400 text-xs border border-slate-200">ไม่พบข้อมูล Master Material</div>`;
+        return;
+      }
+
+      container.innerHTML = filtered.slice(0, 100).map(m => `
+        <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200 space-y-2">
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="font-num font-extrabold text-sm text-slate-900">${escapeHtml(m.material)}</span>
+                <span class="font-num text-[11px] px-2 py-0.5 rounded-lg bg-slate-100 text-slate-600"><i class="fa-solid fa-barcode mr-1"></i>${escapeHtml(m.barcode || '-')}</span>
+                ${m.rank ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-violet-100 text-violet-800">${escapeHtml(m.rank)}</span>` : ''}
+              </div>
+              <p class="text-xs font-semibold text-slate-700 mt-1">${escapeHtml(m.description)}</p>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <button type="button" onclick="openMasterFormModal('${escapeHtml(m.material)}')" class="w-8 h-8 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-600 flex items-center justify-center">
+                <i class="fa-solid fa-pen text-xs"></i>
+              </button>
+              <button type="button" onclick="deleteMasterRecord('${escapeHtml(m.material)}')" class="w-8 h-8 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 flex items-center justify-center">
+                <i class="fa-solid fa-trash text-xs"></i>
+              </button>
+            </div>
+          </div>
+          <div class="grid grid-cols-3 sm:grid-cols-5 gap-1.5 text-[11px] text-slate-600 pt-1.5 border-t border-slate-100">
+            <div><span class="text-slate-400">Ea/Pk:</span> <strong class="font-num">${m.eaPerPack || '-'}</strong></div>
+            <div><span class="text-slate-400">Pk/Plt:</span> <strong class="font-num">${m.packPerPallet || '-'}</strong></div>
+            <div><span class="text-slate-400">Ea/Plt:</span> <strong class="font-num text-violet-700">${m.eaPerPallet || '-'}</strong></div>
+            <div><span class="text-slate-400">Wt:</span> <strong class="font-num">${m.weight ? m.weight + ' kg' : '-'}</strong></div>
+            <div><span class="text-slate-400">สี:</span> <strong>${escapeHtml(m.color || '-')}</strong></div>
+          </div>
+        </div>
+      `).join('');
+
+      if (filtered.length > 100) {
+        container.innerHTML += `<p class="text-center text-xs text-slate-500 py-2">แสดง 100 รายการแรกจาก ${fmtNum(filtered.length)} รายการ — พิมพ์ค้นหาเพื่อกรองให้แคบลง</p>`;
+      }
+    }
+
+    function openMasterFormModal(editMatNo = null) {
+      const isEdit = !!editMatNo;
+      const item = isEdit ? findMasterByMaterial(editMatNo) : null;
+
+      document.getElementById('master-form-title').textContent = isEdit ? `แก้ไขสินค้า ${editMatNo}` : 'เพิ่มข้อมูลสินค้าใหม่';
+      document.getElementById('mf-original-mat').value = isEdit ? editMatNo : '';
+      document.getElementById('mf-material').value = item ? item.material : '';
+      document.getElementById('mf-barcode').value = item ? item.barcode : '';
+      document.getElementById('mf-description').value = item ? item.description : '';
+      document.getElementById('mf-rank').value = item ? item.rank : '';
+      document.getElementById('mf-color').value = item ? item.color : '';
+      document.getElementById('mf-weight').value = item ? (item.weight || '') : '';
+      document.getElementById('mf-dimension').value = item ? item.dimension : '';
+      document.getElementById('mf-ea-pack').value = item ? (item.eaPerPack || '') : '';
+      document.getElementById('mf-pack-pallet').value = item ? (item.packPerPallet || '') : '';
+      document.getElementById('mf-ea-pallet').value = item ? (item.eaPerPallet || '') : '';
+
+      document.getElementById('modal-master-form').classList.remove('hidden');
+    }
+
+    function closeMasterFormModal() {
+      document.getElementById('modal-master-form').classList.add('hidden');
+    }
+
+    function autoCalcMasterEaPallet() {
+      const ep = Number(document.getElementById('mf-ea-pack').value) || 0;
+      const pp = Number(document.getElementById('mf-pack-pallet').value) || 0;
+      if (ep > 0 && pp > 0) {
+        document.getElementById('mf-ea-pallet').value = ep * pp;
+      }
+    }
+
+    async function saveMasterRecord() {
+      const originalMaterial = document.getElementById('mf-original-mat').value.trim();
+      const material = document.getElementById('mf-material').value.trim();
+      const barcode = document.getElementById('mf-barcode').value.trim();
+      const description = document.getElementById('mf-description').value.trim();
+
+      if (!material || !description) {
+        showToast('กรุณากรอก Material No. และ Description', 'warning');
+        return;
+      }
+
+      const eaPerPack = Number(document.getElementById('mf-ea-pack').value) || 0;
+      const packPerPallet = Number(document.getElementById('mf-pack-pallet').value) || 0;
+      const eaPerPallet = Number(document.getElementById('mf-ea-pallet').value) || (eaPerPack * packPerPallet);
+
+      const item = {
+        rank: document.getElementById('mf-rank').value.trim(),
+        barcode,
+        material,
+        description,
+        dimension: document.getElementById('mf-dimension').value.trim(),
+        eaPerPack,
+        packPerPallet,
+        eaPerPallet,
+        weight: Number(document.getElementById('mf-weight').value) || 0,
+        color: document.getElementById('mf-color').value.trim()
+      };
+
+      closeMasterFormModal();
+
+      if (state.apiUrl) {
+        const ok = await postToCloud({ action: 'upsertMaster', item, originalMaterial: originalMaterial || material }, 'กำลังบันทึก Master Material...');
+        if (ok) showToast(`บันทึกสินค้า ${material} เรียบร้อย!`, 'success');
+      } else {
+        const idx = state.master.findIndex(m => m.material === (originalMaterial || material));
+        if (idx >= 0) state.master[idx] = item;
+        else state.master.unshift(item);
+        saveLocalData();
+        refreshAllViews();
+        showToast(`บันทึกสินค้า ${material} เรียบร้อย!`, 'success');
+      }
+    }
+
+    function deleteMasterRecord(matNo) {
+      openConfirmModal(
+        'ยืนยันลบข้อมูลสินค้า Master',
+        `<p>ต้องการลบ Material <strong>${escapeHtml(matNo)}</strong> ออกจากตาราง Master ใช่หรือไม่? (ประวัติรับ-จ่ายเก่าจะยังคงอยู่)</p>`,
+        async () => {
+          if (state.apiUrl) {
+            const ok = await postToCloud({ action: 'deleteMaster', material: matNo }, 'กำลังลบข้อมูล Master...');
+            if (ok) showToast(`ลบสินค้า ${matNo} แล้ว`, 'info');
+          } else {
+            state.master = state.master.filter(m => m.material !== matNo);
+            saveLocalData();
+            refreshAllViews();
+            showToast(`ลบสินค้า ${matNo} แล้ว`, 'info');
+          }
+        }
+      );
+    }
+
+    function downloadMasterTemplate() {
+      if (!checkXlsxLoaded()) return;
+      const rows = DEFAULT_MASTER_DATA.slice(0, 3).map(m => ({
+        'Rank': m.rank,
+        'Barcode no.': m.barcode,
+        'Material': m.material,
+        'Description': m.description,
+        'Dimension': m.dimension,
+        'Ea./Pack': m.eaPerPack,
+        'No. Pack/Pallet': m.packPerPallet || '-',
+        'Ea./Pallet': m.eaPerPallet || '-',
+        'Weight(kg.)': m.weight,
+        'Color': m.color
+      }));
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'barcode');
+      XLSX.writeFile(wb, 'Template_Barcode_Master_Data.xlsx');
+      showToast('ดาวน์โหลด Template Master (ชีต barcode) แล้ว', 'success');
+    }
+
+    function exportCurrentMasterExcel() {
+      if (!checkXlsxLoaded()) return;
+      const rows = state.master.map(m => ({
+        'Rank': m.rank,
+        'Barcode no.': m.barcode,
+        'Material': m.material,
+        'Description': m.description,
+        'Dimension': m.dimension,
+        'Ea./Pack': m.eaPerPack,
+        'No. Pack/Pallet': m.packPerPallet,
+        'Ea./Pallet': m.eaPerPallet,
+        'Weight(kg.)': m.weight,
+        'Color': m.color
+      }));
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'barcode');
+      XLSX.writeFile(wb, `Master_Barcode_Data_${getOffsetDateStr(0)}.xlsx`);
+      showToast('Export ตาราง Master เรียบร้อย!', 'success');
+    }
+
+    function handleImportMasterFile(event) {
+      const file = event.target.files[0];
+      event.target.value = '';
+      if (!file || !checkXlsxLoaded()) return;
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const wb = XLSX.read(e.target.result, { type: 'array' });
+          // Prefer sheet named "barcode" (case-insensitive) as requested
+          const targetSheetName = wb.SheetNames.find(n => n.toLowerCase().trim() === 'barcode') || wb.SheetNames[0];
+          const sheet = wb.Sheets[targetSheetName];
+          const rows = XLSX.utils.sheet_to_json(sheet, { defval: '' });
+
+          const cleanNum = (v) => {
+            if (v === '-' || v === '' || v === null || v === undefined) return 0;
+            const n = Number(String(v).replace(/,/g, '').trim());
+            return isNaN(n) ? 0 : n;
+          };
+
+          const parsed = [];
+          rows.forEach(row => {
+            const findCol = (preds) => {
+              for (const k of Object.keys(row)) {
+                const nk = k.toLowerCase().replace(/[^a-z0-9]/g, '');
+                if (preds.some(p => nk === p || nk.includes(p))) return row[k];
+              }
+              return '';
+            };
+
+            const material = String(findCol(['material']) || '').trim();
+            if (!material) return;
+            const eaPerPack = cleanNum(findCol(['eapack']));
+            const packPerPallet = cleanNum(findCol(['nopackpallet', 'packpallet']));
+            let eaPerPallet = cleanNum(findCol(['eapallet']));
+            if (!eaPerPallet && eaPerPack > 0 && packPerPallet > 0) eaPerPallet = eaPerPack * packPerPallet;
+
+            parsed.push({
+              rank: String(findCol(['rank']) || '').trim(),
+              barcode: String(findCol(['barcodeno', 'barcode']) || '').trim(),
+              material,
+              description: String(findCol(['description', 'desc']) || '').trim(),
+              dimension: String(findCol(['dimension', 'dim']) || '').trim(),
+              eaPerPack,
+              packPerPallet,
+              eaPerPallet,
+              weight: cleanNum(findCol(['weight'])),
+              color: String(findCol(['color']) || '').trim()
+            });
+          });
+
+          if (parsed.length === 0) {
+            showToast(`ไม่พบข้อมูล Material ในชีต "${targetSheetName}"`, 'error');
+            return;
+          }
+
+          const extraEl = document.getElementById('confirm-extra-options');
+          extraEl.classList.remove('hidden');
+          extraEl.innerHTML = `
+            <div class="bg-slate-50 rounded-xl p-3 border border-slate-200 space-y-1.5 text-xs">
+              <p class="font-bold text-slate-700">รูปแบบการอัปเดตข้อมูล:</p>
+              <label class="flex items-center gap-2 cursor-pointer">
+                <input type="radio" name="master-import-mode" value="merge" checked />
+                <span><strong>เพิ่มใหม่ &amp; อัปเดตตัวเดิม (Merge)</strong> — แนะนำ</span>
+              </label>
+              <label class="flex items-center gap-2 cursor-pointer">
+                <input type="radio" name="master-import-mode" value="replace" />
+                <span><strong>ล้างตารางเดิมแล้วแทนที่ทั้งหมด (Replace All)</strong></span>
+              </label>
+            </div>`;
+
+          openConfirmModal(
+            'ยืนยันนำเข้าตาราง Master Material',
+            `<p>อ่านข้อมูลจากชีต <strong>${escapeHtml(targetSheetName)}</strong> พบทั้งหมด <strong>${fmtNum(parsed.length)} รายการ</strong></p>
+             <p class="text-xs text-slate-500">ตัวอย่าง: ${escapeHtml(parsed[0].material)} (${escapeHtml(parsed[0].barcode)}) — ${escapeHtml(parsed[0].description)}</p>`,
+            async () => {
+              const checked = document.querySelector('input[name="master-import-mode"]:checked');
+              const mode = checked ? checked.value : 'merge';
+
+              if (state.apiUrl) {
+                const ok = await postToCloud({ action: 'bulkImportMaster', items: parsed, mode }, `กำลังอัปโหลด Master ${parsed.length} รายการ...`);
+                if (ok) showToast(`นำเข้า Master จำนวน ${fmtNum(parsed.length)} รายการ สำเร็จ!`, 'success');
+              } else {
+                if (mode === 'replace') {
+                  state.master = parsed;
+                } else {
+                  const map = new Map(state.master.map(m => [m.material, m]));
+                  parsed.forEach(item => map.set(item.material, item));
+                  state.master = Array.from(map.values());
+                }
+                saveLocalData();
+                refreshAllViews();
+                showToast(`นำเข้า Master (Local) จำนวน ${fmtNum(parsed.length)} รายการ สำเร็จ!`, 'success');
+              }
+            }
+          );
+        } catch (err) {
+          showToast('อ่านไฟล์ Excel ไม่สำเร็จ: ' + err.message, 'error');
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    /*************************************************************************
+     * 14. MOBILE CAMERA BARCODE SCANNER (ANDROID & iOS OPTIMIZED: 1D + QR)
+     *************************************************************************/
+    function getSupportedBarcodeFormats() {
+      if (typeof Html5QrcodeSupportedFormats === 'undefined') return undefined;
+      if (state.scannerMode === 'config-qr') {
+        return [Html5QrcodeSupportedFormats.QR_CODE];
+      }
+      return [
+        Html5QrcodeSupportedFormats.EAN_13,
+        Html5QrcodeSupportedFormats.EAN_8,
+        Html5QrcodeSupportedFormats.CODE_128,
+        Html5QrcodeSupportedFormats.CODE_39,
+        Html5QrcodeSupportedFormats.ITF,
+        Html5QrcodeSupportedFormats.UPC_A,
+        Html5QrcodeSupportedFormats.UPC_E,
+        Html5QrcodeSupportedFormats.QR_CODE
+      ];
+    }
+
+    function openScanner(mode) {
+      state.scannerMode = mode;
+      state.scannerTorchOn = false;
+      document.getElementById('modal-scanner').classList.remove('hidden');
+      document.getElementById('scanner-title').innerHTML = mode === 'config-qr'
+        ? '<i class="fa-solid fa-qrcode text-sky-400"></i> สแกน QR ตั้งค่าฐานข้อมูล'
+        : '<i class="fa-solid fa-barcode text-emerald-400"></i> สแกน Barcode สินค้า';
+      document.getElementById('scanner-hint').textContent = mode === 'config-qr'
+        ? 'ส่องกล้องไปที่ QR Code ตั้งค่าฐานข้อมูลที่หัวหน้างานแชร์ให้'
+        : 'วางแถบบาร์โค้ด 1D (เช่น 8856846xxxxxx) ให้คมชัดในกรอบแนวนอน';
+
+      startCameraScanner();
+    }
+
+    function renderCameraFallbackNotice(err) {
+      const readerEl = document.getElementById('scanner-reader');
+      document.getElementById('scanner-laser-overlay').classList.add('hidden');
+      document.getElementById('scanner-live-controls').classList.add('hidden');
+
+      const inIframe = window.self !== window.top;
+      const isHttps = window.isSecureContext;
+      const errName = (err && (err.name || String(err))) || '';
+
+      let reasonTitle = 'ไม่สามารถเปิดกล้อง Live ในหน้านี้ได้';
+      let reasonDetail = '';
+
+      if (inIframe) {
+        reasonTitle = 'หน้า Preview นี้ล็อกสิทธิ์กล้อง Live Stream';
+        reasonDetail = 'คุณกำลังเปิดแอปในกรอบ Preview (iFrame) ซึ่งปิดสิทธิ์กล้องสดไว้ • <strong>วิธีใช้งานจริง:</strong> ให้นำไฟล์ <code>index.html</code> ขึ้น <strong>GitHub Pages</strong> แล้วเปิดผ่าน Chrome (Android) หรือ Safari (iOS)<br/><span class="text-emerald-300 font-semibold">ระหว่างนี้กดปุ่มสีเขียว "ถ่ายรูปบาร์โค้ดด้วยกล้องมือถือ" ด้านล่างเพื่อสแกนของจริงได้ทันที!</span>';
+      } else if (!isHttps) {
+        reasonTitle = 'ต้องเปิดผ่าน HTTPS เท่านั้น';
+        reasonDetail = 'เบราว์เซอร์ Android และ iOS อนุญาตให้เปิดกล้อง Live เฉพาะเว็บที่เป็น <strong>https://</strong> (เช่น GitHub Pages) เท่านั้น';
+      } else if (/NotAllowed|Permission/i.test(errName)) {
+        reasonTitle = 'ยังไม่ได้อนุญาตสิทธิ์การใช้กล้อง';
+        reasonDetail = 'กรุณากดอนุญาตกล้องที่แถบที่อยู่เว็บ (Chrome/Safari) หรือตั้งค่าสิทธิ์เบราว์เซอร์ แล้วกด "ลองเปิดกล้องอีกครั้ง"';
+      } else {
+        reasonTitle = 'เปิดกล้องสดไม่สำเร็จในเบราว์เซอร์นี้';
+        reasonDetail = 'หากเปิดผ่านแอป LINE / Facebook ให้กดปุ่มเมนูแล้วเลือก <strong>"เปิดใน Safari / Chrome"</strong> หรือใช้ปุ่มถ่ายรูปสแกนด้านล่างแทนได้ทันที';
+      }
+
+      readerEl.innerHTML = `
+        <div class="p-5 text-center space-y-2.5 text-slate-300">
+          <i class="fa-solid fa-video-slash text-3xl text-amber-400"></i>
+          <p class="font-bold text-white text-sm">${reasonTitle}</p>
+          <p class="text-xs leading-relaxed">${reasonDetail}</p>
+          <button type="button" onclick="startCameraScanner()" class="mt-1 px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold border border-slate-600 inline-flex items-center gap-1.5">
+            <i class="fa-solid fa-rotate-right text-emerald-400"></i> ลองเปิดกล้อง Live อีกครั้ง
+          </button>
+        </div>`;
+    }
+
+    function applyIosVideoAttributes() {
+      const vid = document.querySelector('#scanner-reader video');
+      if (vid) {
+        vid.setAttribute('playsinline', 'true');
+        vid.setAttribute('webkit-playsinline', 'true');
+        vid.setAttribute('muted', 'true');
+        vid.setAttribute('autoplay', 'true');
+        vid.muted = true;
+      }
+    }
+
+    async function setupLiveCameraControls() {
+      const controlsWrap = document.getElementById('scanner-live-controls');
+      const torchBtn = document.getElementById('btn-scanner-torch');
+      const switchBtn = document.getElementById('btn-scanner-switch');
+      let anyControl = false;
+
+      try {
+        const caps = state.html5QrCode.getRunningTrackCameraCapabilities();
+        if (caps && caps.torchFeature && caps.torchFeature().isSupported()) {
+          torchBtn.classList.remove('hidden');
+          anyControl = true;
+        } else {
+          torchBtn.classList.add('hidden');
+        }
+      } catch (_) {
+        torchBtn.classList.add('hidden');
+      }
+
+      try {
+        if (state.scannerCameras.length === 0) {
+          const cams = await Html5Qrcode.getCameras();
+          if (Array.isArray(cams)) {
+            const backCams = cams.filter(c => /back|rear|environment|กล้องหลัง/i.test(c.label || ''));
+            state.scannerCameras = backCams.length >= 2 ? backCams : cams;
+          }
+        }
+        if (state.scannerCameras.length > 1) {
+          switchBtn.classList.remove('hidden');
+          anyControl = true;
+        } else {
+          switchBtn.classList.add('hidden');
+        }
+      } catch (_) {
+        switchBtn.classList.add('hidden');
+      }
+
+      controlsWrap.classList.toggle('hidden', !anyControl);
+    }
+
+    async function startCameraScanner(explicitDeviceId = null) {
+      const readerEl = document.getElementById('scanner-reader');
+      document.getElementById('scanner-laser-overlay').classList.add('hidden');
+      document.getElementById('scanner-live-controls').classList.add('hidden');
+
+      await stopActiveScannerInstance();
+      readerEl.innerHTML = '<div class="p-6 text-slate-300 text-xs flex items-center gap-2"><i class="fa-solid fa-circle-notch fa-spin text-emerald-400"></i> กำลังเปิดกล้องความละเอียดสูง...</div>';
+
+      if (typeof Html5Qrcode === 'undefined') {
+        readerEl.innerHTML = '<p class="p-4 text-center text-rose-400 text-xs">ไม่สามารถโหลดไลบรารีสแกนบาร์โค้ดได้ (กรุณาเชื่อมต่ออินเทอร์เน็ต)</p>';
+        return;
+      }
+
+      if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        renderCameraFallbackNotice(new Error('SecureContextRequired'));
+        return;
+      }
+
+      const formats = getSupportedBarcodeFormats();
+      const responsiveQrBox = (vw, vh) => {
+        if (state.scannerMode === 'config-qr') {
+          const size = Math.max(160, Math.min(240, Math.floor(Math.min(vw, vh) * 0.72)));
+          return { width: size, height: size };
+        }
+        return {
+          width: Math.max(200, Math.floor(vw * 0.86)),
+          height: Math.max(100, Math.min(155, Math.floor(vh * 0.42)))
+        };
+      };
+
+      const scanConfig = {
+        fps: 15,
+        qrbox: responsiveQrBox,
+        disableFlip: false,
+        videoConstraints: explicitDeviceId
+          ? { deviceId: { exact: explicitDeviceId }, width: { ideal: 1280 }, height: { ideal: 720 } }
+          : { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }
+      };
+
+      const onDecoded = (decodedText) => handleScanSuccess(decodedText);
+
+      try {
+        readerEl.innerHTML = '';
+        state.html5QrCode = new Html5Qrcode('scanner-reader', {
+          formatsToSupport: formats,
+          experimentalFeatures: { useBarCodeDetectorIfSupported: true },
+          verbose: false
+        });
+
+        const cameraParam = explicitDeviceId ? explicitDeviceId : { facingMode: 'environment' };
+        await state.html5QrCode.start(cameraParam, scanConfig, onDecoded, () => {});
+        applyIosVideoAttributes();
+        document.getElementById('scanner-laser-overlay').classList.remove('hidden');
+        await setupLiveCameraControls();
+      } catch (firstErr) {
+        try {
+          await stopActiveScannerInstance();
+          readerEl.innerHTML = '';
+          state.html5QrCode = new Html5Qrcode('scanner-reader', {
+            formatsToSupport: formats,
+            experimentalFeatures: { useBarCodeDetectorIfSupported: true },
+            verbose: false
+          });
+          await state.html5QrCode.start(
+            { facingMode: 'environment' },
+            { fps: 12, qrbox: responsiveQrBox },
+            onDecoded,
+            () => {}
+          );
+          applyIosVideoAttributes();
+          document.getElementById('scanner-laser-overlay').classList.remove('hidden');
+          await setupLiveCameraControls();
+        } catch (finalErr) {
+          console.warn('Camera start error:', firstErr, finalErr);
+          renderCameraFallbackNotice(finalErr);
+        }
+      }
+    }
+
+    async function toggleScannerTorch() {
+      if (!state.html5QrCode) return;
+      try {
+        const caps = state.html5QrCode.getRunningTrackCameraCapabilities();
+        if (caps && caps.torchFeature && caps.torchFeature().isSupported()) {
+          state.scannerTorchOn = !state.scannerTorchOn;
+          await caps.torchFeature().apply(state.scannerTorchOn);
+          document.getElementById('lbl-scanner-torch').textContent = state.scannerTorchOn ? 'ปิดไฟฉาย' : 'เปิดไฟฉาย';
+        }
+      } catch (err) {
+        showToast('อุปกรณ์นี้ไม่รองรับการเปิดไฟฉายผ่านเบราว์เซอร์', 'info');
+      }
+    }
+
+    async function switchScannerCamera() {
+      if (state.scannerCameras.length < 2) return;
+      state.scannerCameraIdx = (state.scannerCameraIdx + 1) % state.scannerCameras.length;
+      const nextCam = state.scannerCameras[state.scannerCameraIdx];
+      showToast(`สลับกล้อง: ${nextCam.label || ('กล้อง ' + (state.scannerCameraIdx + 1))}`, 'info');
+      await startCameraScanner(nextCam.id);
+    }
+
+    async function stopActiveScannerInstance() {
+      if (state.html5QrCode) {
+        try {
+          if (state.html5QrCode.isScanning) {
+            await state.html5QrCode.stop();
+          }
+          state.html5QrCode.clear();
+        } catch (_) {}
+        state.html5QrCode = null;
+      }
+    }
+
+    async function closeScanner() {
+      document.getElementById('modal-scanner').classList.add('hidden');
+      document.getElementById('scanner-laser-overlay').classList.add('hidden');
+      document.getElementById('scanner-live-controls').classList.add('hidden');
+      state.scannerTorchOn = false;
+      await stopActiveScannerInstance();
+    }
+
+    async function handleScanSuccess(decodedText) {
+      playBeep();
+      const code = String(decodedText || '').trim();
+      await closeScanner();
+
+      if (state.scannerMode === 'config-qr') {
+        let extractedUrl = code;
+        try {
+          const u = new URL(code);
+          const apiParam = u.searchParams.get('api');
+          if (apiParam) extractedUrl = decodeURIComponent(apiParam);
+        } catch (_) {}
+        if (extractedUrl.startsWith('https://script.google.com/')) {
+          document.getElementById('setting-api-url').value = extractedUrl;
+          saveAndTestApiUrl();
+        } else {
+          showToast('QR Code นี้ไม่ใช่ลิงก์ตั้งค่า Google Apps Script', 'error');
+        }
+        return;
+      }
+
+      const mat = findMasterByBarcode(code);
+      if (mat) {
+        selectMaterial(state.scannerMode, mat.material);
+        showToast(`สแกนพบ: ${mat.material} (${mat.barcode})`, 'success');
+      } else {
+        document.getElementById(`${state.scannerMode}-search`).value = code;
+        showToast(`ไม่พบบาร์โค้ด "${code}" ในตาราง Master Material`, 'error');
+      }
+    }
+
+    function prepareImageVariant(img, maxDim, cropCenterBand = false, boostContrast = false) {
+      return new Promise((resolve) => {
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('2d');
+
+        let sx = 0, sy = 0, sw = img.naturalWidth, sh = img.naturalHeight;
+        if (cropCenterBand) {
+          sy = Math.floor(sh * 0.2);
+          sh = Math.floor(sh * 0.6);
+        }
+
+        const scale = Math.min(1, maxDim / Math.max(sw, sh));
+        canvas.width = Math.max(1, Math.round(sw * scale));
+        canvas.height = Math.max(1, Math.round(sh * scale));
+
+        if (boostContrast) {
+          ctx.filter = 'grayscale(100%) contrast(165%)';
+        }
+        ctx.drawImage(img, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+
+        canvas.toBlob((blob) => {
+          resolve({ canvas, file: blob ? new File([blob], 'scan.jpg', { type: 'image/jpeg' }) : null });
+        }, 'image/jpeg', 0.92);
+      });
+    }
+
+    function loadFileAsImage(file) {
+      return new Promise((resolve, reject) => {
+        const url = URL.createObjectURL(file);
+        const img = new Image();
+        img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+        img.onerror = (e) => { URL.revokeObjectURL(url); reject(e); };
+        img.src = url;
+      });
+    }
+
+    async function tryNativeBarcodeDetector(canvasOrImg) {
+      if (typeof window.BarcodeDetector === 'undefined') return null;
+      try {
+        const detector = new window.BarcodeDetector({
+          formats: ['ean_13', 'ean_8', 'code_128', 'code_39', 'itf', 'upc_a', 'upc_e', 'qr_code']
+        });
+        const results = await detector.detect(canvasOrImg);
+        if (results && results.length > 0 && results[0].rawValue) {
+          return results[0].rawValue;
+        }
+      } catch (_) {}
+      return null;
+    }
+
+    async function scanBarcodeFromFile(event) {
+      const file = event.target.files[0];
+      event.target.value = '';
+      if (!file) return;
+
+      if (typeof Html5Qrcode === 'undefined') {
+        showToast('ไลบรารีสแกนบาร์โค้ดยังโหลดไม่เสร็จ กรุณาลองใหม่อีกครั้ง', 'warning');
+        return;
+      }
+
+      setLoading(true, 'กำลังอ่านบาร์โค้ดจากภาพ...');
+      const fileDecoder = new Html5Qrcode('scanner-file-helper', {
+        formatsToSupport: getSupportedBarcodeFormats(),
+        experimentalFeatures: { useBarCodeDetectorIfSupported: true },
+        verbose: false
+      });
+
+      try {
+        const img = await loadFileAsImage(file);
+
+        // Pass 1: Fast native BarcodeDetector on resized image (Android Chrome)
+        const v1 = await prepareImageVariant(img, 1280, false, false);
+        const nativeRes = await tryNativeBarcodeDetector(v1.canvas);
+        if (nativeRes) {
+          setLoading(false);
+          fileDecoder.clear();
+          return handleScanSuccess(nativeRes);
+        }
+
+        // Pass 2: html5-qrcode on resized image
+        if (v1.file) {
+          try {
+            const r1 = await fileDecoder.scanFile(v1.file, false);
+            if (r1) { setLoading(false); fileDecoder.clear(); return handleScanSuccess(r1); }
+          } catch (_) {}
+        }
+
+        // Pass 3: Center-cropped + High-contrast strip (great for 1D EAN-13 on iOS Safari)
+        const v2 = await prepareImageVariant(img, 1280, true, true);
+        if (v2.file) {
+          try {
+            const r2 = await fileDecoder.scanFile(v2.file, false);
+            if (r2) { setLoading(false); fileDecoder.clear(); return handleScanSuccess(r2); }
+          } catch (_) {}
+        }
+
+        // Pass 4: Original file fallback
+        const rOrig = await fileDecoder.scanFile(file, false);
+        setLoading(false);
+        fileDecoder.clear();
+        return handleScanSuccess(rOrig);
+      } catch (err) {
+        setLoading(false);
+        try { fileDecoder.clear(); } catch (_) {}
+        showToast('อ่านบาร์โค้ดจากภาพไม่สำเร็จ กรุณาถ่ายให้ใกล้และคมชัดในแนวนอนอีกครั้ง', 'error');
+      }
+    }
+
+    function simulateDemoBarcodeScan() {
+      if (state.scannerMode === 'config-qr') {
+        showToast('โหมดจำลองใช้ได้เฉพาะการสแกนบาร์โค้ดสินค้าครับ', 'info');
+        return;
+      }
+      if (state.master.length === 0) return;
+      const randomMat = state.master[Math.floor(Math.random() * Math.min(state.master.length, 6))];
+      handleScanSuccess(randomMat.barcode || randomMat.material);
+    }
+
+    /*************************************************************************
+     * 15. OPERATOR, SETTINGS, SHARE CONFIG QR & CLIPBOARD
+     *************************************************************************/
+    function ensureOperator() {
+      if (!state.operator) {
+        showToast('กรุณาระบุชื่อ/รหัสพนักงานผู้ทำรายการก่อนครับ', 'warning');
+        openOperatorModal();
+        return false;
+      }
+      return true;
+    }
+
+    function openOperatorModal() {
+      document.getElementById('modal-operator-input').value = state.operator;
+      document.getElementById('modal-operator').classList.remove('hidden');
+      setTimeout(() => document.getElementById('modal-operator-input').focus(), 100);
+    }
+
+    function closeOperatorModal() {
+      document.getElementById('modal-operator').classList.add('hidden');
+    }
+
+    function saveOperatorFromModal() {
+      const val = document.getElementById('modal-operator-input').value.trim();
+      if (!val) {
+        showToast('กรุณากรอกชื่อหรือรหัสพนักงาน', 'warning');
+        return;
+      }
+      state.operator = val;
+      safeStorageSet(STORAGE_KEYS.OPERATOR, val);
+      document.getElementById('setting-operator').value = val;
+      updateHeaderUI();
+      closeOperatorModal();
+      showToast(`ตั้งชื่อผู้ทำรายการเป็น "${val}" แล้ว`, 'success');
+    }
+
+    function saveOperatorFromSettings() {
+      const val = document.getElementById('setting-operator').value.trim();
+      state.operator = val;
+      safeStorageSet(STORAGE_KEYS.OPERATOR, val);
+      updateHeaderUI();
+      showToast('บันทึกชื่อพนักงานแล้ว', 'success');
+    }
+
+    async function saveAndTestApiUrl() {
+      const url = document.getElementById('setting-api-url').value.trim();
+      if (!url || !url.startsWith('https://script.google.com/')) {
+        showToast('กรุณาวางลิงก์ Google Apps Script Web App URL ที่ขึ้นต้นด้วย https://script.google.com/', 'warning');
+        return;
+      }
+      state.apiUrl = url;
+      safeStorageSet(STORAGE_KEYS.API_URL, url);
+      updateHeaderUI();
+      setLoading(true, 'กำลังทดสอบการเชื่อมต่อ Google Sheets...');
+      const ok = await syncWithCloud(false);
+      setLoading(false);
+      if (ok) {
+        startAutoSyncTimer();
+        showToast('เชื่อมต่อฐานข้อมูล Google Sheets สำเร็จ! พร้อมใช้งานแบบทีมแล้ว', 'success');
+      } else {
+        showToast('เชื่อมต่อไม่สำเร็จ กรุณาตรวจสอบว่า Deploy แบบ Anyone แล้ว', 'error');
+      }
+    }
+
+    function disconnectApiUrl() {
+      state.apiUrl = '';
+      safeStorageRemove(STORAGE_KEYS.API_URL);
+      document.getElementById('setting-api-url').value = '';
+      if (state.syncTimerId) clearInterval(state.syncTimerId);
+      updateHeaderUI();
+      showToast('สลับกลับมาใช้โหมดทดสอบ Local แล้ว', 'info');
+    }
+
+    function saveSyncInterval() {
+      state.syncIntervalSec = Number(document.getElementById('setting-sync-interval').value) || 0;
+      safeStorageSet(STORAGE_KEYS.SYNC_SEC, String(state.syncIntervalSec));
+      startAutoSyncTimer();
+      showToast(state.syncIntervalSec > 0 ? `ตั้งค่า Auto-Sync ทุก ${state.syncIntervalSec} วินาที` : 'ปิด Auto-Sync แล้ว', 'info');
+    }
+
+    async function pushLocalMasterToCloud() {
+      if (!state.apiUrl) return;
+      openConfirmModal(
+        'ส่งข้อมูล Master ในเครื่องขึ้น Google Sheet',
+        `<p>ต้องการส่งข้อมูล Master Material จำนวน <strong>${fmtNum(state.master.length)} รายการ</strong> ขึ้นไปเก็บไว้ใน Google Sheet ปัจจุบันใช่หรือไม่?</p>`,
+        async () => {
+          const ok = await postToCloud({ action: 'bulkImportMaster', items: state.master, mode: 'merge' }, 'กำลังอัปโหลด Master ขึ้น Google Sheets...');
+          if (ok) showToast('ส่งข้อมูล Master ขึ้น Google Sheets เรียบร้อย!', 'success');
+        }
+      );
+    }
+
+    function getShareConfigUrl() {
+      const api = document.getElementById('setting-api-url').value.trim() || state.apiUrl;
+      if (!api) return null;
+      const base = window.location.origin + window.location.pathname;
+      return `${base}?api=${encodeURIComponent(api)}`;
+    }
+
+    function generateShareConfigQR() {
+      const shareUrl = getShareConfigUrl();
+      if (!shareUrl) {
+        showToast('กรุณากรอก Google Apps Script Web App URL ก่อนสร้าง QR Code', 'warning');
+        return;
+      }
+      if (typeof QRCode === 'undefined') {
+        showToast('ไลบรารีสร้าง QR กำลังโหลด กรุณาลองอีกครั้ง', 'warning');
+        return;
+      }
+      const box = document.getElementById('share-qr-box');
+      const canvasEl = document.getElementById('share-qr-canvas');
+      canvasEl.innerHTML = '';
+      box.classList.remove('hidden');
+      try {
+        new QRCode(canvasEl, {
+          text: shareUrl,
+          width: 190,
+          height: 190,
+          colorDark: '#0f172a',
+          colorLight: '#ffffff',
+          correctLevel: QRCode.CorrectLevel.M
+        });
+      } catch (err) {
+        showToast('สร้าง QR Code ไม่สำเร็จ', 'error');
+      }
+    }
+
+    function copyShareConfigLink() {
+      const shareUrl = getShareConfigUrl();
+      if (!shareUrl) {
+        showToast('กรุณากรอก Google Apps Script Web App URL ก่อนคัดลอกลิงก์', 'warning');
+        return;
+      }
+      copyTextSafe(shareUrl, 'คัดลอกลิงก์ตั้งค่าฐานข้อมูลแล้ว! ส่งให้ทีมงานเปิดได้เลย');
+    }
+
+    function copyAppsScriptCode() {
+      copyTextSafe(GOOGLE_APPS_SCRIPT_CODE, 'คัดลอกโค้ด Code.gs เรียบร้อย! นำไปวางใน Google Apps Script ได้เลย');
+    }
+
+    function toggleGasPreview() {
+      document.getElementById('gas-code-preview').classList.toggle('hidden');
+    }
+
+    function copyTextSafe(text, successMsg) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        ta.setSelectionRange(0, 999999);
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        showToast(successMsg, 'success');
+      } catch (err) {
+        showToast('ไม่สามารถคัดลอกได้ กรุณาคัดลอกด้วยตนเอง', 'error');
+      }
+    }
+
+    function resetLocalDemoData() {
+      openConfirmModal(
+        'ยืนยันรีเซ็ตข้อมูลทดสอบ Local',
+        '<p>ข้อมูลทดสอบในเครื่องจะถูกคืนค่าเป็นตัวอย่างสินค้า 6 รายการจากไฟล์ Barcode Data.xlsx (ไม่กระทบข้อมูลใน Google Sheets)</p>',
+        () => {
+          state.master = JSON.parse(JSON.stringify(DEFAULT_MASTER_DATA));
+          const demo = buildDemoLotsAndTx();
+          state.lots = demo.lots;
+          state.transactions = demo.txs;
+          saveLocalData();
+          refreshAllViews();
+          showToast('รีเซ็ตข้อมูลทดสอบ Local เรียบร้อย', 'success');
+        }
+      );
+    }
+
+    /*************************************************************************
+     * 16. GENERIC CONFIRMATION MODAL
+     *************************************************************************/
+    let confirmCallback = null;
+
+    function openConfirmModal(title, htmlBody, onConfirm) {
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-body').innerHTML = htmlBody;
+      confirmCallback = onConfirm;
+      document.getElementById('confirm-ok-btn').onclick = () => {
+        const cb = confirmCallback;
+        closeConfirmModal();
+        if (cb) cb();
+      };
+      document.getElementById('modal-confirm').classList.remove('hidden');
+    }
+
+    function closeConfirmModal() {
+      document.getElementById('modal-confirm').classList.add('hidden');
+      const extraEl = document.getElementById('confirm-extra-options');
+      extraEl.classList.add('hidden');
+      extraEl.innerHTML = '';
+      confirmCallback = null;
+    }
+  </script>
+</body>
+</html>
