@@ -602,7 +602,7 @@
         <label class="cursor-pointer bg-blue-600 hover:bg-blue-700 active:scale-95 text-white rounded-xl py-2.5 px-2 text-xs font-bold shadow-sm flex flex-col items-center justify-center gap-1 transition">
           <i class="fa-solid fa-file-import text-base"></i>
           <span>Import Stock</span>
-          <input id="input-import-stock" type="file" accept=".xlsx,.xls,.csv" class="hidden" onchange="handleImportStockFile(event)" />
+          <input id="input-import-stock" type="file" accept=".xlsx,.xls,.xlsm,.xlsb,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv" class="hidden" onchange="handleImportStockFile(event)" />
         </label>
       </div>
 
@@ -681,7 +681,7 @@
           <label class="cursor-pointer py-2.5 px-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold flex flex-col items-center gap-1">
             <i class="fa-solid fa-file-arrow-up text-sm"></i>
             <span>อัปโหลด Excel</span>
-            <input id="input-import-master" type="file" accept=".xlsx,.xls,.csv" class="hidden" onchange="handleImportMasterFile(event)" />
+            <input id="input-import-master" type="file" accept=".xlsx,.xls,.xlsm,.xlsb,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv" class="hidden" onchange="handleImportMasterFile(event)" />
           </label>
           <button type="button" onclick="exportCurrentMasterExcel()" class="py-2.5 px-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex flex-col items-center gap-1">
             <i class="fa-solid fa-file-excel text-sm"></i>
@@ -1407,31 +1407,86 @@ function doPost(e) {
       const target = String(payload.material).trim();
       const lastRow = shMaster.getLastRow();
       if (lastRow > 1) {
-        const mats = shMaster.getRange(2, 3, lastRow - 1, 1).getValues();
-        for (let i = mats.length - 1; i >= 0; i--) {
-          if (String(mats[i][0]).trim() === target) shMaster.deleteRow(i + 2);
+        const allRows = shMaster.getRange(2, 1, lastRow - 1, 10).getValues();
+        const kept = allRows.filter(function(r) {
+          return String(r[2] || '').trim() !== target;
+        });
+        // ใช้ clearContent แทน deleteRow เพื่อป้องกัน error "Cannot delete all non-frozen rows"
+        shMaster.getRange(2, 1, lastRow - 1, 10).clearContent();
+        if (kept.length > 0) {
+          const formatted = kept.map(function(r) {
+            return [
+              String(r[0] || '').trim(),
+              "'" + String(r[1] || '').trim(),
+              "'" + String(r[2] || '').trim(),
+              String(r[3] || '').trim(),
+              String(r[4] || '').trim(),
+              Number(r[5]) || 0,
+              Number(r[6]) || 0,
+              Number(r[7]) || 0,
+              Number(r[8]) || 0,
+              String(r[9] || '').trim()
+            ];
+          });
+          shMaster.getRange(2, 1, formatted.length, 10).setValues(formatted);
         }
       }
     }
     else if (action === 'bulkImportMaster') {
       const items = payload.items || [];
-      if (payload.mode === 'replace' && shMaster.getLastRow() > 1) {
-        shMaster.deleteRows(2, shMaster.getLastRow() - 1);
+      const mode = payload.mode || 'merge';
+      const lastRow = shMaster.getLastRow();
+
+      // รวมข้อมูลในหน่วยความจำก่อน แล้วเขียนลง Google Sheets รอบเดียว (เร็วขึ้นมากและไม่ Timeout)
+      const finalMap = {};
+      if (mode !== 'replace' && lastRow > 1) {
+        const existing = shMaster.getRange(2, 1, lastRow - 1, 10).getValues();
+        existing.forEach(function(r) {
+          const matKey = String(r[2] || '').trim();
+          const key = matKey || String(r[1] || '').trim();
+          if (key) {
+            finalMap[key] = [
+              String(r[0] || '').trim(),
+              "'" + String(r[1] || '').trim(),
+              "'" + matKey,
+              String(r[3] || '').trim(),
+              String(r[4] || '').trim(),
+              Number(r[5]) || 0,
+              Number(r[6]) || 0,
+              Number(r[7]) || 0,
+              Number(r[8]) || 0,
+              String(r[9] || '').trim()
+            ];
+          }
+        });
       }
-      const existingMap = {};
-      if (shMaster.getLastRow() > 1) {
-        const mats = shMaster.getRange(2, 3, shMaster.getLastRow() - 1, 1).getValues();
-        mats.forEach((r, idx) => { existingMap[String(r[0]).trim()] = idx + 2; });
-      }
-      const toAppend = [];
-      items.forEach(item => {
-        const rowArr = [item.rank || '', "'" + (item.barcode || ''), "'" + item.material, item.description || '', item.dimension || '', Number(item.eaPerPack)||0, Number(item.packPerPallet)||0, Number(item.eaPerPallet)||0, Number(item.weight)||0, item.color || ''];
-        const rowIdx = existingMap[String(item.material).trim()];
-        if (rowIdx) shMaster.getRange(rowIdx, 1, 1, 10).setValues([rowArr]);
-        else toAppend.push(rowArr);
+
+      items.forEach(function(item) {
+        const matKey = String(item.material || '').trim();
+        const key = matKey || String(item.barcode || '').trim();
+        if (!key) return;
+        finalMap[key] = [
+          String(item.rank || '').trim(),
+          "'" + String(item.barcode || '').trim(),
+          "'" + matKey,
+          String(item.description || '').trim(),
+          String(item.dimension || '').trim(),
+          Number(item.eaPerPack) || 0,
+          Number(item.packPerPallet) || 0,
+          Number(item.eaPerPallet) || 0,
+          Number(item.weight) || 0,
+          String(item.color || '').trim()
+        ];
       });
-      if (toAppend.length > 0) {
-        shMaster.getRange(shMaster.getLastRow() + 1, 1, toAppend.length, 10).setValues(toAppend);
+
+      const outRows = Object.keys(finalMap).map(function(k) { return finalMap[k]; });
+
+      // ใช้ clearContent แทน deleteRows เพื่อป้องกัน error "Cannot delete all non-frozen rows"
+      if (lastRow > 1) {
+        shMaster.getRange(2, 1, lastRow - 1, 10).clearContent();
+      }
+      if (outRows.length > 0) {
+        shMaster.getRange(2, 1, outRows.length, 10).setValues(outRows);
       }
     }
     else if (action === 'bulkImportStock') {
@@ -1640,7 +1695,13 @@ function upsertLotRow_(shLots, lotId, material, dateReceive, addQty, subQty, out
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           body: JSON.stringify(payload)
         });
-        const json = await res.json();
+        const rawText = await res.text();
+        let json;
+        try {
+          json = JSON.parse(rawText);
+        } catch (_) {
+          throw new Error('Google Apps Script ไม่ได้ส่งค่า JSON กลับมา (กรุณาเช็กว่า Deploy ตั้งค่า Who has access = Anyone และอัปเดตเวอร์ชันใหม่แล้ว)');
+        }
         if (!json.ok) throw new Error(json.error || 'เกิดข้อผิดพลาดจาก Google Apps Script');
 
         if (Array.isArray(json.master) && json.master.length > 0) state.master = json.master;
@@ -2721,15 +2782,22 @@ function upsertLotRow_(shLots, lotId, material, dateReceive, addQty, subQty, out
     }
 
     function handleImportStockFile(event) {
-      const file = event.target.files[0];
-      event.target.value = '';
-      if (!file || !checkXlsxLoaded()) return;
-      if (!ensureOperator()) return;
+      const inputEl = event.target;
+      const file = inputEl.files && inputEl.files[0];
+      if (!file || !checkXlsxLoaded()) {
+        inputEl.value = '';
+        return;
+      }
+      if (!ensureOperator()) {
+        inputEl.value = '';
+        return;
+      }
 
       const reader = new FileReader();
+      reader.onloadend = () => { inputEl.value = ''; };
       reader.onload = (e) => {
         try {
-          const wb = XLSX.read(e.target.result, { type: 'array' });
+          const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
           const sheet = wb.Sheets[wb.SheetNames[0]];
           const rows = XLSX.utils.sheet_to_json(sheet, { defval: '' });
           if (rows.length === 0) {
@@ -2765,6 +2833,7 @@ function upsertLotRow_(shLots, lotId, material, dateReceive, addQty, subQty, out
 
             const lotId = `${matNo}_${dateReceive}`;
             const remark = String(getVal(['remark', 'note']) || 'Bulk Import').trim();
+            const holdingDays = type === 'OUT' ? calcDaysBetween(dateReceive, dateIssue) : '';
             parsedEntries.push({
               txId: `IMP-${Date.now()}-${idx}`,
               timestamp: getNowTimestampStr(),
@@ -2774,7 +2843,7 @@ function upsertLotRow_(shLots, lotId, material, dateReceive, addQty, subQty, out
               lotId,
               dateReceive,
               dateIssue,
-              holdingDays: type === 'OUT' ? calcDaysBetween(dateReceive, dateIssue) : '',
+              holdingDays,
               pallet,
               pack,
               ea,
@@ -2787,14 +2856,14 @@ function upsertLotRow_(shLots, lotId, material, dateReceive, addQty, subQty, out
           });
 
           if (parsedEntries.length === 0) {
-            showToast('ไม่พบแถวข้อมูลที่ถูกต้อง (ตรวจสอบคอลัมน์ Material และจำนวน)', 'error');
+            showToast('ไม่พบรายการที่มีรหัส Material และจำนวนมากกว่า 0 ในไฟล์ Excel', 'warning');
             return;
           }
 
           openConfirmModal(
-            'ยืนยันการ Import ข้อมูล Stock',
-            `<p>พบรายการที่พร้อมนำเข้าจำนวน <strong>${fmtNum(parsedEntries.length)} รายการ</strong></p>
-             <p class="text-xs text-slate-500">ตัวอย่างแถวแรก: ${escapeHtml(parsedEntries[0].type)} • ${escapeHtml(parsedEntries[0].material)} จำนวน ${fmtNum(parsedEntries[0].totalEa)} แผ่น</p>`,
+            'ยืนยันนำเข้าข้อมูล Stock จำนวนมาก',
+            `<p>พบรายการที่พร้อมนำเข้าทั้งหมด <strong>${fmtNum(parsedEntries.length)} รายการ</strong> (IN: ${parsedEntries.filter(x => x.type === 'IN').length}, OUT: ${parsedEntries.filter(x => x.type === 'OUT').length})</p>
+             <p class="text-xs text-slate-500">ตัวอย่าง: [${escapeHtml(parsedEntries[0].type)}] ${escapeHtml(parsedEntries[0].material)} จำนวน ${fmtNum(parsedEntries[0].totalEa)} แผ่น</p>`,
             async () => {
               if (state.apiUrl) {
                 const ok = await postToCloud({ action: 'bulkImportStock', entries: parsedEntries }, 'กำลังนำเข้าข้อมูล Stock ขึ้น Google Sheets...');
@@ -3027,18 +3096,91 @@ function upsertLotRow_(shLots, lotId, material, dateReceive, addQty, subQty, out
     }
 
     function handleImportMasterFile(event) {
-      const file = event.target.files[0];
-      event.target.value = '';
-      if (!file || !checkXlsxLoaded()) return;
+      const inputEl = event.target;
+      const file = inputEl.files && inputEl.files[0];
+      if (!file || !checkXlsxLoaded()) {
+        inputEl.value = '';
+        return;
+      }
 
+      setLoading(true, 'กำลังอ่านไฟล์ Excel...');
       const reader = new FileReader();
+      reader.onloadend = () => { inputEl.value = ''; };
+      reader.onerror = () => {
+        setLoading(false);
+        showToast('ไม่สามารถเปิดอ่านไฟล์จากเครื่องได้ กรุณาลองเลือกไฟล์ใหม่อีกครั้ง', 'error');
+      };
       reader.onload = (e) => {
         try {
-          const wb = XLSX.read(e.target.result, { type: 'array' });
-          // Prefer sheet named "barcode" (case-insensitive) as requested
-          const targetSheetName = wb.SheetNames.find(n => n.toLowerCase().trim() === 'barcode') || wb.SheetNames[0];
-          const sheet = wb.Sheets[targetSheetName];
-          const rows = XLSX.utils.sheet_to_json(sheet, { defval: '' });
+          const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+
+          // จัดลำดับชีตที่จะค้นหา: ชื่อตรงว่า "barcode" ก่อน -> มีคำว่า "barcode" -> ชีตอื่นๆ ทั้งหมด
+          const exactBarcode = wb.SheetNames.filter(n => n.toLowerCase().trim() === 'barcode');
+          const partialBarcode = wb.SheetNames.filter(n => n.toLowerCase().includes('barcode') && !exactBarcode.includes(n));
+          const otherSheets = wb.SheetNames.filter(n => !exactBarcode.includes(n) && !partialBarcode.includes(n));
+          const orderedSheets = [...exactBarcode, ...partialBarcode, ...otherSheets];
+
+          const normHeader = (h) => String(h || '').toLowerCase().replace(/[^a-z0-9ก-๙]/g, '');
+
+          // ค้นหาแถวหัวตารางอัตโนมัติ (รองรับกรณีหัวตารางไม่ได้อยู่แถวที่ 1 เช่น มีหัวเรื่องหรือแถวว่างด้านบน)
+          let detectedSheetName = orderedSheets[0];
+          let detectedMatrix = [];
+          let headerRowIdx = -1;
+          let colMap = null;
+
+          function buildColMap(headerCells) {
+            const norms = headerCells.map(normHeader);
+            const findIdx = (exactList, partialList, excludeList = []) => {
+              for (const ex of exactList) {
+                const i = norms.findIndex(h => h === ex);
+                if (i >= 0) return i;
+              }
+              for (const pt of partialList) {
+                const i = norms.findIndex(h => h.includes(pt) && !excludeList.some(x => h.includes(x)));
+                if (i >= 0) return i;
+              }
+              return -1;
+            };
+
+            const map = {
+              rank: findIdx(['rank'], ['rank']),
+              barcode: findIdx(['barcodeno', 'barcode', 'ean13', 'ean'], ['barcode', 'บาร์โค้ด']),
+              material: findIdx(['material', 'materialno', 'materialcode', 'matno', 'matcode', 'mat'], ['material', 'รหัสสินค้า'], ['desc', 'description', 'name', 'group', 'type']),
+              description: findIdx(['description', 'materialdescription', 'desc'], ['description', 'desc', 'ชื่อสินค้า', 'รายละเอียด']),
+              dimension: findIdx(['dimension', 'dim', 'size'], ['dimension', 'ขนาด']),
+              eaPerPack: findIdx(['eapack', 'pcspack', 'sheetpack'], ['eapack', 'pcspack', 'แผ่นpack'], ['pallet']),
+              packPerPallet: findIdx(['nopackpallet', 'packpallet', 'packplt'], ['packpallet', 'packplt']),
+              eaPerPallet: findIdx(['eapallet', 'pcspallet', 'sheetpallet', 'eaplt'], ['eapallet', 'pcspallet', 'eaplt']),
+              weight: findIdx(['weightkg', 'weight', 'wt'], ['weight', 'น้ำหนัก']),
+              color: findIdx(['color', 'colour'], ['color', 'colour', 'สี'])
+            };
+
+            return (map.material >= 0 || map.barcode >= 0) ? map : null;
+          }
+
+          for (const sName of orderedSheets) {
+            const sh = wb.Sheets[sName];
+            const matrix = XLSX.utils.sheet_to_json(sh, { header: 1, defval: '', raw: false });
+            const maxScan = Math.min(matrix.length, 20);
+            for (let r = 0; r < maxScan; r++) {
+              const candidateMap = buildColMap(matrix[r] || []);
+              if (candidateMap && (candidateMap.material >= 0 || (candidateMap.barcode >= 0 && candidateMap.description >= 0))) {
+                detectedSheetName = sName;
+                detectedMatrix = matrix;
+                headerRowIdx = r;
+                colMap = candidateMap;
+                break;
+              }
+            }
+            if (headerRowIdx >= 0) break;
+          }
+
+          setLoading(false);
+
+          if (headerRowIdx < 0 || !colMap) {
+            showToast(`ไม่พบหัวตาราง Material / Barcode ในไฟล์ (พบชีต: ${wb.SheetNames.join(', ')})`, 'error');
+            return;
+          }
 
           const cleanNum = (v) => {
             if (v === '-' || v === '' || v === null || v === undefined) return 0;
@@ -3046,42 +3188,43 @@ function upsertLotRow_(shLots, lotId, material, dateReceive, addQty, subQty, out
             return isNaN(n) ? 0 : n;
           };
 
-          const parsed = [];
-          rows.forEach(row => {
-            const findCol = (preds) => {
-              for (const k of Object.keys(row)) {
-                const nk = k.toLowerCase().replace(/[^a-z0-9]/g, '');
-                if (preds.some(p => nk === p || nk.includes(p))) return row[k];
-              }
-              return '';
-            };
+          const getCell = (row, idx) => (idx >= 0 && idx < row.length) ? String(row[idx] ?? '').trim() : '';
 
-            const material = String(findCol(['material']) || '').trim();
-            if (!material) return;
-            const eaPerPack = cleanNum(findCol(['eapack']));
-            const packPerPallet = cleanNum(findCol(['nopackpallet', 'packpallet']));
-            let eaPerPallet = cleanNum(findCol(['eapallet']));
+          const parsed = [];
+          for (let r = headerRowIdx + 1; r < detectedMatrix.length; r++) {
+            const row = detectedMatrix[r];
+            if (!row || row.length === 0) continue;
+
+            const material = getCell(row, colMap.material);
+            const barcode = getCell(row, colMap.barcode).replace(/\.0+$/, '');
+            // ข้ามแถวว่างหรือแถวหัวตารางซ้ำ
+            if ((!material && !barcode) || normHeader(material) === 'material') continue;
+
+            const eaPerPack = cleanNum(getCell(row, colMap.eaPerPack));
+            const packPerPallet = cleanNum(getCell(row, colMap.packPerPallet));
+            let eaPerPallet = cleanNum(getCell(row, colMap.eaPerPallet));
             if (!eaPerPallet && eaPerPack > 0 && packPerPallet > 0) eaPerPallet = eaPerPack * packPerPallet;
 
             parsed.push({
-              rank: String(findCol(['rank']) || '').trim(),
-              barcode: String(findCol(['barcodeno', 'barcode']) || '').trim(),
-              material,
-              description: String(findCol(['description', 'desc']) || '').trim(),
-              dimension: String(findCol(['dimension', 'dim']) || '').trim(),
+              rank: getCell(row, colMap.rank),
+              barcode,
+              material: material || barcode,
+              description: getCell(row, colMap.description),
+              dimension: getCell(row, colMap.dimension),
               eaPerPack,
               packPerPallet,
               eaPerPallet,
-              weight: cleanNum(findCol(['weight'])),
-              color: String(findCol(['color']) || '').trim()
+              weight: cleanNum(getCell(row, colMap.weight)),
+              color: getCell(row, colMap.color)
             });
-          });
+          }
 
           if (parsed.length === 0) {
-            showToast(`ไม่พบข้อมูล Material ในชีต "${targetSheetName}"`, 'error');
+            showToast(`พบหัวตารางในชีต "${detectedSheetName}" แถวที่ ${headerRowIdx + 1} แต่ไม่พบแถวข้อมูลสินค้า`, 'error');
             return;
           }
 
+          let selectedImportMode = 'merge';
           const extraEl = document.getElementById('confirm-extra-options');
           extraEl.classList.remove('hidden');
           extraEl.innerHTML = `
@@ -3096,17 +3239,20 @@ function upsertLotRow_(shLots, lotId, material, dateReceive, addQty, subQty, out
                 <span><strong>ล้างตารางเดิมแล้วแทนที่ทั้งหมด (Replace All)</strong></span>
               </label>
             </div>`;
+          extraEl.querySelectorAll('input[name="master-import-mode"]').forEach(radio => {
+            radio.addEventListener('change', (ev) => {
+              selectedImportMode = ev.target.value;
+            });
+          });
 
           openConfirmModal(
             'ยืนยันนำเข้าตาราง Master Material',
-            `<p>อ่านข้อมูลจากชีต <strong>${escapeHtml(targetSheetName)}</strong> พบทั้งหมด <strong>${fmtNum(parsed.length)} รายการ</strong></p>
+            `<p>อ่านข้อมูลจากชีต <strong>${escapeHtml(detectedSheetName)}</strong> (หัวตารางแถวที่ ${headerRowIdx + 1}) พบทั้งหมด <strong>${fmtNum(parsed.length)} รายการ</strong></p>
              <p class="text-xs text-slate-500">ตัวอย่าง: ${escapeHtml(parsed[0].material)} (${escapeHtml(parsed[0].barcode)}) — ${escapeHtml(parsed[0].description)}</p>`,
             async () => {
-              const checked = document.querySelector('input[name="master-import-mode"]:checked');
-              const mode = checked ? checked.value : 'merge';
-
+              const mode = selectedImportMode;
               if (state.apiUrl) {
-                const ok = await postToCloud({ action: 'bulkImportMaster', items: parsed, mode }, `กำลังอัปโหลด Master ${parsed.length} รายการ...`);
+                const ok = await postToCloud({ action: 'bulkImportMaster', items: parsed, mode }, `กำลังอัปโหลด Master ${fmtNum(parsed.length)} รายการ...`);
                 if (ok) showToast(`นำเข้า Master จำนวน ${fmtNum(parsed.length)} รายการ สำเร็จ!`, 'success');
               } else {
                 if (mode === 'replace') {
@@ -3123,6 +3269,7 @@ function upsertLotRow_(shLots, lotId, material, dateReceive, addQty, subQty, out
             }
           );
         } catch (err) {
+          setLoading(false);
           showToast('อ่านไฟล์ Excel ไม่สำเร็จ: ' + err.message, 'error');
         }
       };
