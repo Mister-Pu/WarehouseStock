@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Smart Warehouse v2.2.4 — Mobile Stock System</title>
+  <title>Smart Warehouse v2.2.5 — Mobile Stock System</title>
 
   <!-- PWA / Add to Home Screen Support (Android & iOS Standalone App Mode) -->
   <meta name="theme-color" content="#0f172a" />
@@ -160,7 +160,7 @@
           <div class="min-w-0">
             <div class="flex items-center gap-1.5">
               <h1 id="header-title" class="font-extrabold text-[15px] leading-tight truncate tracking-tight">Smart Warehouse</h1>
-              <span class="app-version-text font-num text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-sky-500/20 text-sky-300 border border-sky-400/30 shrink-0">v2.2.4</span>
+              <span class="app-version-text font-num text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-sky-500/20 text-sky-300 border border-sky-400/30 shrink-0">v2.2.5</span>
             </div>
             <div class="flex items-center gap-1.5 text-[11px] text-slate-300 mt-0.5">
               <span id="sync-dot" class="w-2 h-2 rounded-full bg-amber-400 inline-block shrink-0"></span>
@@ -260,7 +260,7 @@
             <span class="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
               <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> ระบบคลังสินค้าอัจฉริยะ
             </span>
-            <span class="app-version-text font-num text-[11px] font-bold px-2 py-0.5 rounded-full bg-white/15 text-sky-200 border border-white/20">v2.2.4</span>
+            <span class="app-version-text font-num text-[11px] font-bold px-2 py-0.5 rounded-full bg-white/15 text-sky-200 border border-white/20">v2.2.5</span>
           </div>
 
           <div>
@@ -449,7 +449,7 @@
       <div class="bg-white/75 rounded-2xl px-4 py-2.5 border border-slate-200/80 flex items-center justify-between text-[11px] text-slate-500">
         <span class="flex items-center gap-1.5 font-medium">
           <i class="fa-solid fa-shield-halved text-blue-500"></i>
-          Smart Warehouse App <strong class="app-version-text font-num text-slate-800">v2.2.4</strong>
+          Smart Warehouse App <strong class="app-version-text font-num text-slate-800">v2.2.5</strong>
         </span>
         <span class="font-num text-slate-400">DB Script: <strong id="home-backend-ver" class="text-slate-600">Local Mode</strong></span>
       </div>
@@ -867,7 +867,7 @@
             <p class="text-xs text-slate-300 truncate">สลับฐานข้อมูล Google Sheets ได้ทันทีโดยไม่ต้องแก้ไขโค้ด</p>
           </div>
         </div>
-        <span class="app-version-text font-num text-xs font-extrabold px-2.5 py-1 rounded-xl bg-sky-500/20 text-sky-300 border border-sky-400/30 shrink-0">v2.2.4</span>
+        <span class="app-version-text font-num text-xs font-extrabold px-2.5 py-1 rounded-xl bg-sky-500/20 text-sky-300 border border-sky-400/30 shrink-0">v2.2.5</span>
       </div>
 
       <!-- 0. Application Version & Build Info Card -->
@@ -878,7 +878,7 @@
         <div class="grid grid-cols-2 gap-2.5 text-xs">
           <div class="rounded-xl bg-indigo-50/80 border border-indigo-200/80 p-3">
             <p class="text-[11px] text-indigo-600 font-semibold">Web App Version (หน้าเว็บ)</p>
-            <p class="app-version-text font-num font-extrabold text-base text-indigo-950 mt-0.5">v2.2.4</p>
+            <p class="app-version-text font-num font-extrabold text-base text-indigo-950 mt-0.5">v2.2.5</p>
             <p class="text-[10px] text-indigo-500 font-num mt-0.5">อัปเดต: <span id="setting-build-date">2026-12-14</span></p>
           </div>
           <div class="rounded-xl bg-slate-50 border border-slate-200 p-3">
@@ -1278,7 +1278,7 @@
      * (ถ้าต้องการฝัง URL ฐานข้อมูลไว้ตั้งแต่แรก ให้วางลิงก์ /exec ในช่องด้านล่าง)
      *************************************************************************/
     const DEFAULT_API_URL = '';
-    const APP_VERSION = 'v2.2.4';
+    const APP_VERSION = 'v2.2.5';
     const APP_BUILD_DATE = '2026-12-14';
 
     const STORAGE_KEYS = {
@@ -1822,7 +1822,11 @@
         const text = await res.text();
         let json;
         try { json = JSON.parse(text); } catch (e) { throw new Error('คำตอบไม่ใช่ JSON (ตรวจสอบสิทธิ์ Anyone)'); }
-        if (json.status !== 'ok') throw new Error(json.message || 'โหลดข้อมูลไม่สำเร็จ');
+        const isValidPayload = json && (json.status === 'ok' || json.success === true || Array.isArray(json.master));
+        if (!isValidPayload) {
+          const detail = (json && (json.message || json.error)) || JSON.stringify(json).slice(0, 120);
+          throw new Error(detail || 'รูปแบบข้อมูลไม่ตรง (โปรด Deploy Code.gs v2.3 เป็น New version)');
+        }
 
         if (Array.isArray(json.master)) state.master = json.master;
         if (Array.isArray(json.lots)) state.lots = json.lots;
@@ -3480,7 +3484,11 @@
       try {
         const res = await fetch(url + '?action=all&_t=' + Date.now(), { redirect: 'follow' });
         const json = JSON.parse(await res.text());
-        if (json.status !== 'ok') throw new Error(json.message || 'Status not ok');
+        const isValid = json && (json.status === 'ok' || json.success === true || Array.isArray(json.master));
+        if (!isValid) {
+          const detail = (json && (json.message || json.error)) || JSON.stringify(json).slice(0, 120);
+          throw new Error(detail || 'Code.gs ยังไม่เป็นเวอร์ชันล่าสุด');
+        }
         const ver = json.scriptVersion || '1.x (รุ่นเก่า)';
         steps[1] = { ok: true, text: `อ่านข้อมูลสำเร็จ! (Code.gs v${ver} • Master ${json.master ? json.master.length : 0} รายการ)` };
       } catch (e) {
