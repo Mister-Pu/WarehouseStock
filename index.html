@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Smart Warehouse v2.2.5 — Mobile Stock System</title>
+  <title>Smart Warehouse v2.2.6 — Mobile Stock System</title>
 
   <!-- PWA / Add to Home Screen Support (Android & iOS Standalone App Mode) -->
   <meta name="theme-color" content="#0f172a" />
@@ -160,7 +160,7 @@
           <div class="min-w-0">
             <div class="flex items-center gap-1.5">
               <h1 id="header-title" class="font-extrabold text-[15px] leading-tight truncate tracking-tight">Smart Warehouse</h1>
-              <span class="app-version-text font-num text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-sky-500/20 text-sky-300 border border-sky-400/30 shrink-0">v2.2.5</span>
+              <span class="app-version-text font-num text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-sky-500/20 text-sky-300 border border-sky-400/30 shrink-0">v2.2.6</span>
             </div>
             <div class="flex items-center gap-1.5 text-[11px] text-slate-300 mt-0.5">
               <span id="sync-dot" class="w-2 h-2 rounded-full bg-amber-400 inline-block shrink-0"></span>
@@ -260,7 +260,7 @@
             <span class="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
               <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> ระบบคลังสินค้าอัจฉริยะ
             </span>
-            <span class="app-version-text font-num text-[11px] font-bold px-2 py-0.5 rounded-full bg-white/15 text-sky-200 border border-white/20">v2.2.5</span>
+            <span class="app-version-text font-num text-[11px] font-bold px-2 py-0.5 rounded-full bg-white/15 text-sky-200 border border-white/20">v2.2.6</span>
           </div>
 
           <div>
@@ -449,7 +449,7 @@
       <div class="bg-white/75 rounded-2xl px-4 py-2.5 border border-slate-200/80 flex items-center justify-between text-[11px] text-slate-500">
         <span class="flex items-center gap-1.5 font-medium">
           <i class="fa-solid fa-shield-halved text-blue-500"></i>
-          Smart Warehouse App <strong class="app-version-text font-num text-slate-800">v2.2.5</strong>
+          Smart Warehouse App <strong class="app-version-text font-num text-slate-800">v2.2.6</strong>
         </span>
         <span class="font-num text-slate-400">DB Script: <strong id="home-backend-ver" class="text-slate-600">Local Mode</strong></span>
       </div>
@@ -564,6 +564,19 @@
         <button type="button" id="btn-submit-in" onclick="submitStockIn()" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 active:scale-[0.99] text-white font-extrabold text-base shadow-lg shadow-emerald-600/25 flex items-center justify-center gap-2 transition">
           <i class="fa-solid fa-circle-check"></i> บันทึกรับสินค้าเข้าคลัง (Stock In)
         </button>
+
+        <!-- Last Recorded Stock In Banner -->
+        <div id="in-last-saved-box" class="hidden rounded-2xl bg-emerald-50 border border-emerald-300 p-3 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <p class="text-[11px] font-extrabold text-emerald-800 flex items-center gap-1">
+              <i class="fa-solid fa-check-double text-emerald-600"></i> บันทึกรับเข้าล่าสุดเรียบร้อย
+            </p>
+            <p id="in-last-saved-text" class="text-xs text-emerald-900 truncate mt-0.5">-</p>
+          </div>
+          <button type="button" onclick="navigateTo('stock-balance')" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shrink-0 shadow-xs">
+            ดู Balance &rarr;
+          </button>
+        </div>
       </div>
     </section>
 
@@ -686,6 +699,19 @@
         <button type="button" id="btn-submit-out" onclick="submitStockOut()" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-orange-500 to-rose-600 hover:from-orange-600 hover:to-rose-700 active:scale-[0.99] text-white font-extrabold text-base shadow-lg shadow-orange-600/25 flex items-center justify-center gap-2 transition">
           <i class="fa-solid fa-dolly"></i> บันทึกจ่ายสินค้าออก (Stock Out)
         </button>
+
+        <!-- Last Recorded Stock Out Banner -->
+        <div id="out-last-saved-box" class="hidden rounded-2xl bg-orange-50 border border-orange-300 p-3 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <p class="text-[11px] font-extrabold text-orange-800 flex items-center gap-1">
+              <i class="fa-solid fa-check-double text-orange-600"></i> บันทึกจ่ายออกล่าสุดเรียบร้อย
+            </p>
+            <p id="out-last-saved-text" class="text-xs text-orange-900 truncate mt-0.5">-</p>
+          </div>
+          <button type="button" onclick="navigateTo('stock-balance')" class="px-3 py-2 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-bold text-xs shrink-0 shadow-xs">
+            ดู Balance &rarr;
+          </button>
+        </div>
       </div>
     </section>
 
@@ -867,7 +893,7 @@
             <p class="text-xs text-slate-300 truncate">สลับฐานข้อมูล Google Sheets ได้ทันทีโดยไม่ต้องแก้ไขโค้ด</p>
           </div>
         </div>
-        <span class="app-version-text font-num text-xs font-extrabold px-2.5 py-1 rounded-xl bg-sky-500/20 text-sky-300 border border-sky-400/30 shrink-0">v2.2.5</span>
+        <span class="app-version-text font-num text-xs font-extrabold px-2.5 py-1 rounded-xl bg-sky-500/20 text-sky-300 border border-sky-400/30 shrink-0">v2.2.6</span>
       </div>
 
       <!-- 0. Application Version & Build Info Card -->
@@ -878,13 +904,13 @@
         <div class="grid grid-cols-2 gap-2.5 text-xs">
           <div class="rounded-xl bg-indigo-50/80 border border-indigo-200/80 p-3">
             <p class="text-[11px] text-indigo-600 font-semibold">Web App Version (หน้าเว็บ)</p>
-            <p class="app-version-text font-num font-extrabold text-base text-indigo-950 mt-0.5">v2.2.5</p>
+            <p class="app-version-text font-num font-extrabold text-base text-indigo-950 mt-0.5">v2.2.6</p>
             <p class="text-[10px] text-indigo-500 font-num mt-0.5">อัปเดต: <span id="setting-build-date">2026-12-14</span></p>
           </div>
           <div class="rounded-xl bg-slate-50 border border-slate-200 p-3">
             <p class="text-[11px] text-slate-500 font-semibold">Code.gs Version (ฐานข้อมูล)</p>
             <p id="setting-backend-ver" class="font-num font-extrabold text-base text-slate-800 mt-0.5">Local Mode</p>
-            <p class="text-[10px] text-slate-400 mt-0.5">แนะนำเวอร์ชันล่าสุด: v2.3</p>
+            <p class="text-[10px] text-slate-400 mt-0.5">แนะนำเวอร์ชันล่าสุด: v2.4</p>
           </div>
         </div>
       </div>
@@ -980,7 +1006,7 @@
       <!-- 4. Code.gs Backend Script & Local Reset -->
       <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3">
         <h3 class="font-bold text-sm text-slate-800 flex items-center gap-2">
-          <i class="fa-solid fa-code text-purple-600"></i> โค้ด Google Apps Script (Code.gs v2.3)
+          <i class="fa-solid fa-code text-purple-600"></i> โค้ด Google Apps Script (Code.gs v2.4)
         </h3>
         <p class="text-xs text-slate-500">นำไปวางใน Google Sheets &gt; ส่วนขยาย &gt; Apps Script แล้วกด Deploy เป็น Web app (สิทธิ์: ทุกคน / Anyone)</p>
         <div class="grid grid-cols-2 gap-2">
@@ -1228,7 +1254,7 @@
   <div id="modal-codegs" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden shadow-2xl">
       <div class="bg-slate-900 text-white px-4 py-3 flex items-center justify-between">
-        <h3 class="font-bold text-sm">Google Apps Script (Code.gs v2.3)</h3>
+        <h3 class="font-bold text-sm">Google Apps Script (Code.gs v2.4)</h3>
         <div class="flex items-center gap-2">
           <button type="button" onclick="copyCodeGs()" class="px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-700 text-xs font-bold">
             <i class="fa-regular fa-copy mr-1"></i> คัดลอก
@@ -1278,7 +1304,7 @@
      * (ถ้าต้องการฝัง URL ฐานข้อมูลไว้ตั้งแต่แรก ให้วางลิงก์ /exec ในช่องด้านล่าง)
      *************************************************************************/
     const DEFAULT_API_URL = '';
-    const APP_VERSION = 'v2.2.5';
+    const APP_VERSION = 'v2.2.6';
     const APP_BUILD_DATE = '2026-12-14';
 
     const STORAGE_KEYS = {
@@ -1861,13 +1887,23 @@
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const text = await res.text();
       let json;
-      try { json = JSON.parse(text); } catch (e) { throw new Error('เซิร์ฟเวอร์ตอบกลับผิดรูปแบบ (โปรด Deploy Code.gs ใหม่แบบ New version และสิทธิ์ Anyone)'); }
+      try { json = JSON.parse(text); } catch (e) { throw new Error('เซิร์ฟเวอร์ตอบกลับผิดรูปแบบ (โปรด Deploy Code.gs v2.4 ใหม่แบบ New version และสิทธิ์ Anyone)'); }
       if (json.status !== 'ok') throw new Error(json.message || 'บันทึกข้อมูลไม่สำเร็จ');
+
+      // Verify transaction actually persisted in Google Sheets
+      if (payload.txId && Array.isArray(json.transactions)) {
+        const foundTx = json.transactions.some(t => String(t.txId) === String(payload.txId));
+        if (!foundTx) {
+          throw new Error('Google Sheets ยังไม่ได้บันทึกรายการ (กรุณาอัปเดต Code.gs เป็น v2.4 และเลือก New version ตอน Deploy)');
+        }
+      }
+
       if (Array.isArray(json.master)) state.master = json.master;
       if (Array.isArray(json.lots)) state.lots = json.lots;
       if (Array.isArray(json.transactions)) state.transactions = json.transactions;
       if (json.scriptVersion) state.backendVersion = 'v' + String(json.scriptVersion).replace(/^v/i, '');
       state.lastSyncedAt = new Date();
+      state.syncError = '';
       saveLocalData();
       updateHeaderUI();
       refreshAllViews();
@@ -2154,6 +2190,12 @@
         }
 
         showToast(`รับเข้า ${mat.material} จำนวน ${formatNum(totalEa)} แผ่น สำเร็จ!`, 'success');
+        const savedBox = document.getElementById('in-last-saved-box');
+        const savedTxt = document.getElementById('in-last-saved-text');
+        if (savedBox && savedTxt) {
+          savedTxt.textContent = `${mat.material} (+${formatNum(totalEa)} แผ่น • รับเข้า ${dateReceive})`;
+          savedBox.classList.remove('hidden');
+        }
         document.getElementById('in-qty-pallet').value = '';
         document.getElementById('in-qty-pack').value = '';
         document.getElementById('in-qty-ea').value = '';
@@ -2347,6 +2389,12 @@
             : `จ่ายออก ${mat.material} จำนวน ${formatNum(totalEa)} แผ่น สำเร็จ!`,
           isNegative ? 'warn' : 'success'
         );
+        const savedBox = document.getElementById('out-last-saved-box');
+        const savedTxt = document.getElementById('out-last-saved-text');
+        if (savedBox && savedTxt) {
+          savedTxt.textContent = `${mat.material} (-${formatNum(totalEa)} แผ่น • จ่ายออก ${dateIssue})`;
+          savedBox.classList.remove('hidden');
+        }
         document.getElementById('out-qty-pallet').value = '';
         document.getElementById('out-qty-pack').value = '';
         document.getElementById('out-qty-ea').value = '';
@@ -3622,13 +3670,13 @@
     }
 
     /*************************************************************************
-     * 19. EMBEDDED GOOGLE APPS SCRIPT (Code.gs v2.3)
+     * 19. EMBEDDED GOOGLE APPS SCRIPT (Code.gs v2.4)
      *************************************************************************/
     const CODE_GS_TEMPLATE = `/**
- * Smart Warehouse Backend — Google Apps Script (Code.gs v2.3)
- * Auto-detects Master sheet (barcode / Barcode Data) + Fixes 8.86E+12 scientific notation
+ * Smart Warehouse Backend — Google Apps Script (Code.gs v2.4)
+ * Flushes writes immediately so Stock_Lots & Transactions update in real time
  */
-const SCRIPT_VERSION = '2.3';
+const SCRIPT_VERSION = '2.4';
 const SHEET_LOTS = 'Stock_Lots';
 const SHEET_TX = 'Transactions';
 
@@ -3684,9 +3732,13 @@ function doPost(e) {
       throw new Error('Unknown action: ' + action);
     }
 
+    // Force Google Sheets to commit all appended/updated rows before reading back
+    SpreadsheetApp.flush();
+
     return jsonResponse({
       status: 'ok',
       scriptVersion: SCRIPT_VERSION,
+      savedTxId: body.txId || '',
       master: readMaster(ss),
       lots: readLots(ss),
       transactions: readTransactions(ss)
@@ -3702,13 +3754,20 @@ function jsonResponse(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
 }
 
-function getMasterSheet(ss) {
+function findSheetInsensitive(ss, name) {
+  const target = String(name).toLowerCase().trim();
   const sheets = ss.getSheets();
-  // 1. Exact sheet name 'barcode' (case-insensitive)
   for (var i = 0; i < sheets.length; i++) {
-    if (sheets[i].getName().toLowerCase().trim() === 'barcode') return sheets[i];
+    if (sheets[i].getName().toLowerCase().trim() === target) return sheets[i];
   }
-  // 2. Auto-detect any sheet containing both 'barcode' and 'material' headers
+  return null;
+}
+
+function getMasterSheet(ss) {
+  const exact = findSheetInsensitive(ss, 'barcode');
+  if (exact) return exact;
+  const sheets = ss.getSheets();
+  // Auto-detect any sheet containing both 'barcode' and 'material' headers
   for (var j = 0; j < sheets.length; j++) {
     var nameLow = sheets[j].getName().toLowerCase().trim();
     if (nameLow === SHEET_LOTS.toLowerCase() || nameLow === SHEET_TX.toLowerCase()) continue;
@@ -3724,27 +3783,42 @@ function getMasterSheet(ss) {
       }
     }
   }
-  // 3. Otherwise create new 'barcode' sheet
   const sh = ss.insertSheet('barcode');
   sh.appendRow(MASTER_HEADERS);
   sh.setFrozenRows(1);
   return sh;
 }
 
+function getLotsSheet(ss) {
+  var sh = findSheetInsensitive(ss, SHEET_LOTS);
+  if (!sh) {
+    sh = ss.insertSheet(SHEET_LOTS);
+    sh.appendRow(LOTS_HEADERS);
+    sh.setFrozenRows(1);
+  } else if (sh.getLastRow() === 0) {
+    sh.appendRow(LOTS_HEADERS);
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+
+function getTxSheet(ss) {
+  var sh = findSheetInsensitive(ss, SHEET_TX);
+  if (!sh) {
+    sh = ss.insertSheet(SHEET_TX);
+    sh.appendRow(TX_HEADERS);
+    sh.setFrozenRows(1);
+  } else if (sh.getLastRow() === 0) {
+    sh.appendRow(TX_HEADERS);
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+
 function ensureSheets(ss) {
   getMasterSheet(ss);
-  var lotsSh = ss.getSheetByName(SHEET_LOTS);
-  if (!lotsSh) {
-    lotsSh = ss.insertSheet(SHEET_LOTS);
-    lotsSh.appendRow(LOTS_HEADERS);
-    lotsSh.setFrozenRows(1);
-  }
-  var txSh = ss.getSheetByName(SHEET_TX);
-  if (!txSh) {
-    txSh = ss.insertSheet(SHEET_TX);
-    txSh.appendRow(TX_HEADERS);
-    txSh.setFrozenRows(1);
-  }
+  getLotsSheet(ss);
+  getTxSheet(ss);
 }
 
 function toTextCell(val) {
@@ -3842,7 +3916,7 @@ function readMaster(ss) {
 }
 
 function readLots(ss) {
-  const sh = ss.getSheetByName(SHEET_LOTS);
+  const sh = getLotsSheet(ss);
   const lastRow = sh.getLastRow();
   if (lastRow < 2) return [];
   const data = sh.getRange(2, 1, lastRow - 1, 7).getValues();
@@ -3864,7 +3938,7 @@ function readLots(ss) {
 }
 
 function readTransactions(ss) {
-  const sh = ss.getSheetByName(SHEET_TX);
+  const sh = getTxSheet(ss);
   const lastRow = sh.getLastRow();
   if (lastRow < 2) return [];
   const startRow = Math.max(2, lastRow - 499);
@@ -3898,8 +3972,8 @@ function readTransactions(ss) {
 }
 
 function handleStockIn(ss, b) {
-  const lotsSh = ss.getSheetByName(SHEET_LOTS);
-  const txSh = ss.getSheetByName(SHEET_TX);
+  const lotsSh = getLotsSheet(ss);
+  const txSh = getTxSheet(ss);
   const lastRow = lotsSh.getLastRow();
   var foundRow = -1;
   var lotId = b.lotId || ('LOT-' + Date.now());
@@ -3925,8 +3999,8 @@ function handleStockIn(ss, b) {
 }
 
 function handleStockOut(ss, b) {
-  const lotsSh = ss.getSheetByName(SHEET_LOTS);
-  const txSh = ss.getSheetByName(SHEET_TX);
+  const lotsSh = getLotsSheet(ss);
+  const txSh = getTxSheet(ss);
   const lastRow = lotsSh.getLastRow();
   var foundRow = -1;
   var lotId = b.lotId || ('LOT-NEG-' + Date.now());
@@ -4017,7 +4091,7 @@ function handleImportMaster(ss, mode, items) {
 
     function copyCodeGs() {
       copyTextFallback(CODE_GS_TEMPLATE);
-      showToast('คัดลอกโค้ด Code.gs v2.3 เรียบร้อย นำไปวางใน Apps Script ได้เลย!', 'success');
+      showToast('คัดลอกโค้ด Code.gs v2.4 เรียบร้อย นำไปวางใน Apps Script ได้เลย!', 'success');
     }
 
     function openCodeGsModal() {
