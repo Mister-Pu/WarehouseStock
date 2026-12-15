@@ -321,8 +321,8 @@
 
         <!-- PART 1: STOCK IN (MULTI-ITEM RECEIVE) -->
         <button type="button" id="home-card-in" onclick="navigateTo('stock-in')" class="home-hero-card card-3d-sheen group w-full text-left bg-gradient-to-br from-emerald-500 via-emerald-600 to-teal-800 hover:from-emerald-600 hover:to-teal-900 active:scale-[0.99] text-white rounded-3xl p-5 sm:p-6 shadow-xl shadow-emerald-700/25 relative overflow-hidden border border-emerald-300/35 flex flex-col justify-center">
-          <!-- Custom Banner Photo (Loads automatically when banner-in.jpg is uploaded to GitHub) -->
-          <img src="./banner-in.jpg" alt="" class="hidden absolute inset-0 w-full h-full object-cover object-right transition-transform duration-500 group-hover:scale-105 pointer-events-none" onload="this.classList.remove('hidden'); this.nextElementSibling.classList.remove('hidden'); const art=this.parentElement.querySelector('.bg-3d-art'); if(art) art.classList.add('hidden');" onerror="this.remove();" />
+          <!-- Custom Banner Photo (Loads automatically when banner-in.jpeg / banner-in.jpg is uploaded to GitHub) -->
+          <img src="./banner-in.jpeg" alt="" class="hidden absolute inset-0 w-full h-full object-cover object-right transition-transform duration-500 group-hover:scale-105 pointer-events-none" onload="this.classList.remove('hidden'); this.nextElementSibling.classList.remove('hidden'); const art=this.parentElement.querySelector('.bg-3d-art'); if(art) art.classList.add('hidden');" onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='./banner-in.jpg';}else{this.remove();}" />
           <div class="hidden absolute inset-0 bg-gradient-to-r from-emerald-950/90 via-emerald-900/60 to-transparent pointer-events-none"></div>
           <!-- Ambient Glow & 3D Isometric Warehouse Receiving Dock Artwork (Fallback) -->
           <div class="absolute -right-8 -top-8 w-44 h-44 rounded-full bg-emerald-300/20 blur-2xl pointer-events-none"></div>
@@ -387,8 +387,8 @@
 
         <!-- PART 2: STOCK BALANCE (LIVE SUMMARY + 3D ANALYTICS ARTWORK) -->
         <button type="button" id="home-card-balance" onclick="navigateTo('stock-balance')" class="home-hero-card card-3d-sheen group w-full text-left bg-gradient-to-br from-blue-600 via-indigo-600 to-slate-900 hover:from-blue-700 hover:to-slate-950 active:scale-[0.99] text-white rounded-3xl p-5 sm:p-6 shadow-xl shadow-indigo-800/25 relative overflow-hidden border border-sky-300/30 flex flex-col justify-center">
-          <!-- Custom Banner Photo (Loads automatically when banner-balance.jpg is uploaded to GitHub) -->
-          <img src="./banner-balance.jpg" alt="" class="hidden absolute inset-0 w-full h-full object-cover object-right transition-transform duration-500 group-hover:scale-105 pointer-events-none" onload="this.classList.remove('hidden'); this.nextElementSibling.classList.remove('hidden'); const art=this.parentElement.querySelector('.bg-3d-art'); if(art) art.classList.add('hidden');" onerror="this.remove();" />
+          <!-- Custom Banner Photo (Loads automatically when banner-balance.jpeg / banner-balance.jpg is uploaded to GitHub) -->
+          <img src="./banner-balance.jpeg" alt="" class="hidden absolute inset-0 w-full h-full object-cover object-right transition-transform duration-500 group-hover:scale-105 pointer-events-none" onload="this.classList.remove('hidden'); this.nextElementSibling.classList.remove('hidden'); const art=this.parentElement.querySelector('.bg-3d-art'); if(art) art.classList.add('hidden');" onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='./banner-balance.jpg';}else{this.remove();}" />
           <div class="hidden absolute inset-0 bg-gradient-to-r from-slate-950/90 via-indigo-950/60 to-transparent pointer-events-none"></div>
           <!-- Ambient Glow & 3D Isometric Analytics & Storage Cubes Artwork (Fallback) -->
           <div class="absolute -right-8 -top-8 w-44 h-44 rounded-full bg-sky-400/20 blur-2xl pointer-events-none"></div>
@@ -465,8 +465,8 @@
 
         <!-- PART 3: STOCK OUT (MULTI-ITEM DISPATCH + STORE/CUSTOMER TRACKING) -->
         <button type="button" id="home-card-out" onclick="navigateTo('stock-out')" class="home-hero-card card-3d-sheen group w-full text-left bg-gradient-to-br from-orange-500 via-orange-600 to-rose-700 hover:from-orange-600 hover:to-rose-800 active:scale-[0.99] text-white rounded-3xl p-5 sm:p-6 shadow-xl shadow-rose-700/25 relative overflow-hidden border border-orange-300/35 flex flex-col justify-center">
-          <!-- Custom Banner Photo (Loads automatically when banner-out.jpg is uploaded to GitHub) -->
-          <img src="./banner-out.jpg" alt="" class="hidden absolute inset-0 w-full h-full object-cover object-right transition-transform duration-500 group-hover:scale-105 pointer-events-none" onload="this.classList.remove('hidden'); this.nextElementSibling.classList.remove('hidden'); const art=this.parentElement.querySelector('.bg-3d-art'); if(art) art.classList.add('hidden');" onerror="this.remove();" />
+          <!-- Custom Banner Photo (Loads automatically when banner-out.jpeg / banner-out.jpg is uploaded to GitHub) -->
+          <img src="./banner-out.jpeg" alt="" class="hidden absolute inset-0 w-full h-full object-cover object-right transition-transform duration-500 group-hover:scale-105 pointer-events-none" onload="this.classList.remove('hidden'); this.nextElementSibling.classList.remove('hidden'); const art=this.parentElement.querySelector('.bg-3d-art'); if(art) art.classList.add('hidden');" onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='./banner-out.jpg';}else{this.remove();}" />
           <div class="hidden absolute inset-0 bg-gradient-to-r from-slate-950/90 via-orange-950/60 to-transparent pointer-events-none"></div>
           <!-- Ambient Glow & 3D Isometric Outbound Truck & Multi-Box Dispatch Artwork (Fallback) -->
           <div class="absolute -right-8 -top-8 w-44 h-44 rounded-full bg-amber-300/20 blur-2xl pointer-events-none"></div>
