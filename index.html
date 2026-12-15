@@ -3,13 +3,141 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Smart Warehouse v2.6.1 — Mobile Stock System</title>
+  <title>Smart Warehouse v2.6.2 — Mobile Stock System</title>
 
   <meta name="theme-color" content="#0f172a" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Warehouse" />
+
+  <!-- PWA Icons & Dynamic Web App Manifest (populated synchronously below) -->
+  <link id="pwa-icon" rel="icon" type="image/png" sizes="192x192" />
+  <link id="pwa-apple-icon" rel="apple-touch-icon" sizes="192x192" />
+  <link id="pwa-manifest" rel="manifest" />
+
+  <script>
+    // Build crisp 192x192 & 512x512 PNG icons and register PWA Manifest immediately during <head> parse
+    (function setupPwaManifest() {
+      try {
+        function drawAppIcon(size) {
+          var c = document.createElement('canvas');
+          c.width = size;
+          c.height = size;
+          var ctx = c.getContext('2d');
+          var r = size * 0.2;
+
+          // Rounded dark navy background
+          ctx.fillStyle = '#0f172a';
+          ctx.fillRect(0, 0, size, size);
+          var grad = ctx.createLinearGradient(0, 0, size, size);
+          grad.addColorStop(0, '#0f172a');
+          grad.addColorStop(0.55, '#1e293b');
+          grad.addColorStop(1, '#1e3a8a');
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.moveTo(r, 0);
+          ctx.lineTo(size - r, 0);
+          ctx.quadraticCurveTo(size, 0, size, r);
+          ctx.lineTo(size, size - r);
+          ctx.quadraticCurveTo(size, size, size - r, size);
+          ctx.lineTo(r, size);
+          ctx.quadraticCurveTo(0, size, 0, size - r);
+          ctx.lineTo(0, r);
+          ctx.quadraticCurveTo(0, 0, r, 0);
+          ctx.closePath();
+          ctx.fill();
+
+          // Subtle inner border
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
+          ctx.lineWidth = Math.max(2, size * 0.025);
+          ctx.stroke();
+
+          // Glowing green barcode strips at top
+          var barY = size * 0.16;
+          var barH = size * 0.16;
+          var bars = [3, 1.5, 4, 2, 1.5, 3.5, 2, 4, 1.5, 2.5, 3.5, 1.5, 3];
+          var totalUnits = bars.reduce(function (a, b) { return a + b + 1.4; }, 0);
+          var barStartX = size * 0.18;
+          var barAreaW = size * 0.64;
+          var unitW = barAreaW / totalUnits;
+          var curX = barStartX;
+          ctx.fillStyle = '#22c55e';
+          for (var i = 0; i < bars.length; i++) {
+            var w = bars[i] * unitW;
+            ctx.fillRect(curX, barY, w, barH);
+            curX += (bars[i] + 1.4) * unitW;
+          }
+
+          // Stylized warehouse roof
+          ctx.fillStyle = '#38bdf8';
+          ctx.beginPath();
+          ctx.moveTo(size * 0.16, size * 0.54);
+          ctx.lineTo(size * 0.50, size * 0.37);
+          ctx.lineTo(size * 0.84, size * 0.54);
+          ctx.lineTo(size * 0.78, size * 0.54);
+          ctx.lineTo(size * 0.50, size * 0.415);
+          ctx.lineTo(size * 0.22, size * 0.54);
+          ctx.closePath();
+          ctx.fill();
+
+          // Warehouse body
+          ctx.fillStyle = '#e2e8f0';
+          ctx.fillRect(size * 0.22, size * 0.53, size * 0.56, size * 0.30);
+
+          // Door bay
+          ctx.fillStyle = '#0f172a';
+          ctx.fillRect(size * 0.32, size * 0.60, size * 0.36, size * 0.23);
+
+          // Stacked cargo boxes inside bay
+          ctx.fillStyle = '#f59e0b';
+          ctx.fillRect(size * 0.36, size * 0.69, size * 0.13, size * 0.13);
+          ctx.fillStyle = '#fb923c';
+          ctx.fillRect(size * 0.51, size * 0.69, size * 0.13, size * 0.13);
+          ctx.fillStyle = '#fbbf24';
+          ctx.fillRect(size * 0.43, size * 0.58, size * 0.14, size * 0.10);
+
+          return c.toDataURL('image/png');
+        }
+
+        var icon192 = drawAppIcon(192);
+        var icon512 = drawAppIcon(512);
+
+        var fav = document.getElementById('pwa-icon');
+        var apple = document.getElementById('pwa-apple-icon');
+        if (fav) fav.href = icon192;
+        if (apple) apple.href = icon192;
+
+        var startUrl = window.location.origin + window.location.pathname;
+        var scopeUrl = window.location.origin + window.location.pathname.replace(/[^/]*$/, '');
+        var manifestObj = {
+          id: scopeUrl,
+          name: 'Smart Warehouse — ระบบคลังสินค้า',
+          short_name: 'Warehouse',
+          description: 'ระบบจัดการสต็อกสินค้า Stock In / Balance / Out / Report',
+          start_url: startUrl,
+          scope: scopeUrl,
+          display: 'standalone',
+          orientation: 'portrait',
+          background_color: '#0f172a',
+          theme_color: '#0f172a',
+          icons: [
+            { src: icon192, sizes: '192x192', type: 'image/png', purpose: 'any' },
+            { src: icon512, sizes: '512x512', type: 'image/png', purpose: 'any' },
+            { src: icon512, sizes: '512x512', type: 'image/png', purpose: 'maskable' }
+          ]
+        };
+
+        var manifestBlob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
+        var manifestLink = document.getElementById('pwa-manifest');
+        if (manifestLink) {
+          manifestLink.setAttribute('href', URL.createObjectURL(manifestBlob));
+        }
+      } catch (e) {
+        // Fallback silently if canvas/blob is blocked
+      }
+    })();
+  </script>
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -102,7 +230,7 @@
         <div>
           <h1 class="text-2xl font-extrabold tracking-tight">Smart Warehouse</h1>
           <div class="flex items-center justify-center gap-2 mt-1">
-            <span class="app-version-text font-num text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-sky-500/25 text-sky-200 border border-sky-400/30">v2.6.1</span>
+            <span class="app-version-text font-num text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-sky-500/25 text-sky-200 border border-sky-400/30">v2.6.2</span>
             <span id="login-mode-badge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-500/25 text-amber-200 border border-amber-400/30">โหมดทดสอบ (Local)</span>
           </div>
         </div>
@@ -165,7 +293,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-1.5 flex-wrap">
             <span class="font-extrabold text-sm tracking-tight truncate">Smart Warehouse</span>
-            <span class="app-version-text font-num text-[10px] font-bold px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-400/30">v2.6.1</span>
+            <span class="app-version-text font-num text-[10px] font-bold px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-400/30">v2.6.2</span>
             <span id="header-gs-badge" class="hidden font-num text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">GS</span>
           </div>
           <div class="flex items-center gap-1.5 text-[11px] text-slate-400 truncate">
@@ -176,6 +304,9 @@
       </button>
 
       <div class="flex items-center gap-1.5 shrink-0">
+        <button id="header-install-btn" onclick="triggerInstallPwa()" title="ติดตั้งแอปลงมือถือ" class="hidden px-2.5 h-9 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs items-center gap-1.5 shadow">
+          <i class="fa-solid fa-download text-xs"></i><span class="hidden xs:inline">ติดตั้ง</span>
+        </button>
         <button onclick="switchView('settings')" class="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-slate-800 border border-slate-700 text-xs font-semibold text-slate-200 hover:bg-slate-700 max-w-[150px]">
           <span class="w-2 h-2 rounded-full bg-purple-400 shrink-0"></span>
           <span id="header-user-name" class="truncate">Admin</span>
@@ -794,6 +925,17 @@
         </button>
       </div>
 
+      <!-- Install PWA App Card -->
+      <div class="bg-white rounded-xl p-4 shadow-sm border border-slate-200 flex items-center justify-between gap-3">
+        <div>
+          <h3 class="font-extrabold text-sm text-slate-800"><i class="fa-solid fa-mobile-screen-button text-sky-600 mr-1.5"></i>ติดตั้งแอปลงหน้าจอมือถือ (PWA)</h3>
+          <p id="pwa-install-status" class="text-[11px] text-slate-500 mt-0.5">เปิดใช้งานเต็มหน้าจอเหมือนแอปจริงโดยไม่มีแถบเบราว์เซอร์</p>
+        </div>
+        <button id="settings-install-btn" onclick="triggerInstallPwa()" class="px-3.5 py-2 rounded-lg bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs shrink-0 flex items-center gap-1.5">
+          <i class="fa-solid fa-download"></i> ติดตั้งแอป
+        </button>
+      </div>
+
       <!-- Google Sheets Database Connection -->
       <div class="bg-white rounded-xl p-4 shadow-sm border border-slate-200 space-y-3">
         <h3 class="font-extrabold text-sm text-slate-800"><i class="fa-solid fa-database text-sky-600 mr-1.5"></i>เชื่อมต่อฐานข้อมูล Google Sheets (Apps Script URL)</h3>
@@ -862,6 +1004,48 @@
   </div>
 
   <!-- ==================== API CONFIG MODAL (FROM LOGIN) ==================== -->
+  <div id="api-modal" class="hidden fixed inset-0 z-[90] bg-slate-900/60 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 space-y-3 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="font-extrabold text-base text-slate-800"><i class="fa-solid fa-database text-sky-600 mr-1.5"></i>ตั้งค่าลิงก์ Google Sheets</h3>
+        <button onclick="closeModal('api-modal')" class="w-8 h-8 rounded-lg bg-slate-100 text-slate-500 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <p class="text-xs text-slate-500">วาง Web App URL จาก Google Apps Script (เว้นว่างเพื่อใช้โหมดทดสอบ Local)</p>
+      <input id="modal-api-url" type="url" placeholder="https://script.google.com/macros/s/.../exec"
+        class="w-full px-3 py-2.5 rounded-lg bg-slate-50 border border-slate-200 text-xs font-num" />
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeModal('api-modal')" class="px-4 py-2 rounded-lg bg-slate-100 text-slate-600 font-bold text-xs">ยกเลิก</button>
+        <button onclick="saveApiUrlFromModal()" class="px-4 py-2 rounded-lg bg-blue-600 text-white font-bold text-xs">บันทึก</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MASTER SKU EDIT MODAL ==================== -->
+  <div id="master-modal" class="hidden fixed inset-0 z-[90] bg-slate-900/60 flex items-center justify-center p-3 overflow-y-auto">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 space-y-3 shadow-2xl my-auto">
+      <div class="flex items-center justify-between">
+        <h3 class="font-extrabold text-base text-slate-800">เพิ่ม / แก้ไขข้อมูลสินค้า (SKU)</h3>
+        <button onclick="closeModal('master-modal')" class="w-8 h-8 rounded-lg bg-slate-100 text-slate-500 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <input id="mm-orig" type="hidden" />
+      <div class="grid grid-cols-2 gap-2.5 text-xs">
+        <div><label class="font-bold text-slate-600">Material *</label><input id="mm-mat" class="w-full mt-1 px-2.5 py-2 rounded-lg border bg-slate-50 font-num" /></div>
+        <div><label class="font-bold text-slate-600">Barcode no.</label><input id="mm-bar" class="w-full mt-1 px-2.5 py-2 rounded-lg border bg-slate-50 font-num" /></div>
+        <div class="col-span-2"><label class="font-bold text-slate-600">Description</label><input id="mm-desc" class="w-full mt-1 px-2.5 py-2 rounded-lg border bg-slate-50" /></div>
+        <div><label class="font-bold text-slate-600">Dimension</label><input id="mm-dim" class="w-full mt-1 px-2.5 py-2 rounded-lg border bg-slate-50 font-num" /></div>
+        <div><label class="font-bold text-slate-600">Color</label><input id="mm-color" class="w-full mt-1 px-2.5 py-2 rounded-lg border bg-slate-50" /></div>
+        <div><label class="font-bold text-slate-600">Ea./Pack</label><input id="mm-eapk" type="number" class="w-full mt-1 px-2.5 py-2 rounded-lg border bg-slate-50 font-num" /></div>
+        <div><label class="font-bold text-slate-600">Pack/Pallet</label><input id="mm-pkpal" type="number" class="w-full mt-1 px-2.5 py-2 rounded-lg border bg-slate-50 font-num" /></div>
+        <div><label class="font-bold text-slate-600">Ea./Pallet</label><input id="mm-eapal" type="number" class="w-full mt-1 px-2.5 py-2 rounded-lg border bg-slate-50 font-num" /></div>
+        <div><label class="font-bold text-slate-600">Weight (kg.)</label><input id="mm-weight" type="number" step="0.01" class="w-full mt-1 px-2.5 py-2 rounded-lg border bg-slate-50 font-num" /></div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeModal('master-modal')" class="px-4 py-2 rounded-lg bg-slate-100 text-slate-600 font-bold text-xs">ยกเลิก</button>
+        <button onclick="saveMasterItem()" class="px-4 py-2 rounded-lg bg-purple-600 text-white font-bold text-xs">บันทึก</button>
+      </div>
+    </div>
+  </div>
+
   <!-- ==================== CUSTOMER EDIT MODAL (23 COLUMNS) ==================== -->
   <div id="customer-modal" class="hidden fixed inset-0 z-[90] bg-slate-900/60 flex items-center justify-center p-3 overflow-y-auto">
     <div class="bg-white rounded-2xl max-w-2xl w-full p-5 space-y-3 shadow-2xl my-auto max-h-[92vh] overflow-y-auto">
@@ -975,7 +1159,7 @@
 
   <!-- ==================== APPLICATION SCRIPT ==================== -->
   <script>
-    const APP_VERSION = 'v2.6.1';
+    const APP_VERSION = 'v2.6.2';
     const LS_API = 'wh_api_url';
     const LS_SESSION = 'wh_session_v2';
     const LS_LOCAL_DATA = 'wh_local_db_v2';
@@ -1025,8 +1209,45 @@
       selected: { in: null, out: null },
       cart: { in: [], out: [] },
       scannerTarget: null,
-      codeReader: null
+      codeReader: null,
+      deferredInstallPrompt: null
     };
+
+    /* ==================== PWA INSTALL HANDLERS ==================== */
+    window.addEventListener('beforeinstallprompt', e => {
+      e.preventDefault();
+      state.deferredInstallPrompt = e;
+      const hBtn = $('header-install-btn');
+      if (hBtn) { hBtn.classList.remove('hidden'); hBtn.classList.add('flex'); }
+      const st = $('pwa-install-status');
+      if (st) st.textContent = 'พร้อมติดตั้งแอปลงหน้าจอมือถือแล้ว กดปุ่มติดตั้งได้เลย';
+    });
+
+    window.addEventListener('appinstalled', () => {
+      state.deferredInstallPrompt = null;
+      const hBtn = $('header-install-btn');
+      if (hBtn) { hBtn.classList.add('hidden'); hBtn.classList.remove('flex'); }
+      const st = $('pwa-install-status');
+      if (st) st.textContent = 'ติดตั้งแอปเรียบร้อยแล้ว';
+      showToast('ติดตั้งแอปลงหน้าจอมือถือสำเร็จ!', 'success');
+    });
+
+    async function triggerInstallPwa() {
+      if (state.deferredInstallPrompt) {
+        state.deferredInstallPrompt.prompt();
+        const choice = await state.deferredInstallPrompt.userChoice;
+        if (choice && choice.outcome === 'accepted') {
+          state.deferredInstallPrompt = null;
+        }
+        return;
+      }
+      const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+      if (isIos) {
+        showToast('บน iPhone/iPad: กดปุ่มแชร์ (Share) ด้านล่าง → เลือก "เพิ่มไปยังหน้าจอโฮม"', 'info');
+      } else {
+        showToast('กดเมนู ⋮ มุมขวาบนของ Chrome → "เพิ่มลงในหน้าจอหลัก" → เลือก "ติดตั้ง" (หากยังไม่ขึ้นให้รีเฟรชหน้า 1 ครั้ง)', 'info');
+      }
+    }
 
     /* ==================== INIT & HELPERS ==================== */
     const $ = id => document.getElementById(id);
