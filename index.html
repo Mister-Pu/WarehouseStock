@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Smart Warehouse v2.6.0 — Mobile Stock System</title>
+  <title>Smart Warehouse v2.6.1 — Mobile Stock System</title>
 
   <meta name="theme-color" content="#0f172a" />
   <meta name="mobile-web-app-capable" content="yes" />
@@ -102,7 +102,7 @@
         <div>
           <h1 class="text-2xl font-extrabold tracking-tight">Smart Warehouse</h1>
           <div class="flex items-center justify-center gap-2 mt-1">
-            <span class="app-version-text font-num text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-sky-500/25 text-sky-200 border border-sky-400/30">v2.6.0</span>
+            <span class="app-version-text font-num text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-sky-500/25 text-sky-200 border border-sky-400/30">v2.6.1</span>
             <span id="login-mode-badge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-500/25 text-amber-200 border border-amber-400/30">โหมดทดสอบ (Local)</span>
           </div>
         </div>
@@ -165,7 +165,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-1.5 flex-wrap">
             <span class="font-extrabold text-sm tracking-tight truncate">Smart Warehouse</span>
-            <span class="app-version-text font-num text-[10px] font-bold px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-400/30">v2.6.0</span>
+            <span class="app-version-text font-num text-[10px] font-bold px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-400/30">v2.6.1</span>
             <span id="header-gs-badge" class="hidden font-num text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">GS</span>
           </div>
           <div class="flex items-center gap-1.5 text-[11px] text-slate-400 truncate">
@@ -747,15 +747,24 @@
       <!-- Pane 2: Customers Database -->
       <div id="master-pane-cust" class="hidden space-y-3">
         <div class="bg-white rounded-xl p-3.5 shadow-sm border border-slate-200 space-y-3">
-          <div class="flex gap-2">
-            <input id="cust-search" type="text" oninput="renderCustomers()" placeholder="ค้นหารหัสลูกค้า / ชื่อภาษาไทย / ชื่อภาษาอังกฤษ..."
-              class="flex-1 px-3 py-2 rounded-lg bg-slate-50 border border-slate-200 text-sm font-semibold" />
-            <label class="admin-only cursor-pointer px-3 py-2 rounded-lg bg-emerald-600 text-white font-bold text-xs flex items-center gap-1.5 shrink-0">
+          <div class="flex flex-wrap gap-2">
+            <input id="cust-search" type="text" oninput="renderCustomers()" placeholder="ค้นหารหัส / ชื่อไทย / ชื่ออังกฤษ / จังหวัด / เซลล์ / เบอร์โทร..."
+              class="flex-1 min-w-[200px] px-3 py-2 rounded-lg bg-slate-50 border border-slate-200 text-sm font-semibold" />
+            <label class="admin-only cursor-pointer px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-1.5 shrink-0">
               <i class="fa-solid fa-file-import"></i> Import Customers.xlsx
               <input type="file" accept=".xlsx,.xls,.csv" class="hidden" onchange="handleImportCustomersExcel(event)" />
             </label>
+            <button onclick="exportCustomersExcel()" class="px-3 py-2 rounded-lg bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs flex items-center gap-1.5 shrink-0">
+              <i class="fa-solid fa-file-excel"></i> Export
+            </button>
           </div>
-          <p id="cust-count-label" class="text-xs text-slate-500 font-semibold"></p>
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <p id="cust-count-label" class="text-xs text-slate-500 font-semibold"></p>
+            <div class="inline-flex rounded-lg bg-slate-100 p-0.5 text-[11px] font-bold">
+              <button id="cust-mode-table" onclick="setCustomerViewMode('table')" class="px-2.5 py-1 rounded-md bg-white text-purple-700 shadow-xs"><i class="fa-solid fa-table mr-1"></i>ตาราง 23 คอลัมน์</button>
+              <button id="cust-mode-card" onclick="setCustomerViewMode('card')" class="px-2.5 py-1 rounded-md text-slate-500"><i class="fa-solid fa-id-card mr-1"></i>การ์ด</button>
+            </div>
+          </div>
         </div>
         <div id="cust-list" class="space-y-2"></div>
       </div>
@@ -853,53 +862,53 @@
   </div>
 
   <!-- ==================== API CONFIG MODAL (FROM LOGIN) ==================== -->
-  <div id="api-modal" class="hidden fixed inset-0 z-[90] bg-slate-900/60 flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl max-w-md w-full p-5 space-y-3 shadow-2xl">
-      <h3 class="font-extrabold text-base text-slate-800">ตั้งค่าลิงก์ Google Sheets</h3>
-      <p class="text-xs text-slate-500">วาง Web App URL จาก Google Apps Script (ปล่อยว่างเพื่อใช้โหมดทดสอบ Local)</p>
-      <input id="modal-api-url" type="url" placeholder="https://script.google.com/macros/s/.../exec"
-        class="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-num" />
-      <div class="flex justify-end gap-2 pt-1">
-        <button onclick="closeModal('api-modal')" class="px-4 py-2 rounded-lg bg-slate-100 text-slate-600 font-bold text-xs">ยกเลิก</button>
-        <button onclick="saveApiUrlFromModal()" class="px-4 py-2 rounded-lg bg-blue-600 text-white font-bold text-xs">บันทึก</button>
+  <!-- ==================== CUSTOMER EDIT MODAL (23 COLUMNS) ==================== -->
+  <div id="customer-modal" class="hidden fixed inset-0 z-[90] bg-slate-900/60 flex items-center justify-center p-3 overflow-y-auto">
+    <div class="bg-white rounded-2xl max-w-2xl w-full p-5 space-y-3 shadow-2xl my-auto max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+        <h3 class="font-extrabold text-base text-slate-800">เพิ่ม / แก้ไขข้อมูลลูกค้า (23 Columns)</h3>
+        <button onclick="closeModal('customer-modal')" class="w-8 h-8 rounded-lg bg-slate-100 text-slate-500 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
       </div>
-    </div>
-  </div>
-
-  <!-- ==================== MASTER EDIT MODAL ==================== -->
-  <div id="master-modal" class="hidden fixed inset-0 z-[90] bg-slate-900/60 flex items-center justify-center p-4 overflow-y-auto">
-    <div class="bg-white rounded-2xl max-w-md w-full p-5 space-y-3 shadow-2xl my-auto">
-      <h3 id="master-modal-title" class="font-extrabold text-base text-slate-800">เพิ่ม/แก้ไข Master Material</h3>
-      <input id="mm-orig" type="hidden" />
-      <div class="grid grid-cols-2 gap-2.5 text-xs">
-        <div><label class="font-bold text-slate-600">Material *</label><input id="mm-mat" class="w-full mt-1 px-2.5 py-2 rounded-lg border bg-slate-50 font-num" /></div>
-        <div><label class="font-bold text-slate-600">Barcode</label><input id="mm-bar" class="w-full mt-1 px-2.5 py-2 rounded-lg border bg-slate-50 font-num" /></div>
-        <div class="col-span-2"><label class="font-bold text-slate-600">รายละเอียดสินค้า (Description)</label><input id="mm-desc" class="w-full mt-1 px-2.5 py-2 rounded-lg border bg-slate-50" /></div>
-        <div><label class="font-bold text-slate-600">ขนาด (Dimension)</label><input id="mm-dim" class="w-full mt-1 px-2.5 py-2 rounded-lg border bg-slate-50 font-num" /></div>
-        <div><label class="font-bold text-slate-600">สี (Color)</label><input id="mm-color" class="w-full mt-1 px-2.5 py-2 rounded-lg border bg-slate-50" /></div>
-        <div><label class="font-bold text-slate-600">Ea./Pack</label><input id="mm-eapk" type="number" class="w-full mt-1 px-2.5 py-2 rounded-lg border bg-slate-50 font-num" /></div>
-        <div><label class="font-bold text-slate-600">Pack/Pallet</label><input id="mm-pkpal" type="number" class="w-full mt-1 px-2.5 py-2 rounded-lg border bg-slate-50 font-num" /></div>
-        <div><label class="font-bold text-slate-600">Ea./Pallet</label><input id="mm-eapal" type="number" class="w-full mt-1 px-2.5 py-2 rounded-lg border bg-slate-50 font-num" /></div>
-        <div><label class="font-bold text-slate-600">Weight (kg./แผ่น)</label><input id="mm-weight" type="number" step="0.01" class="w-full mt-1 px-2.5 py-2 rounded-lg border bg-slate-50 font-num" /></div>
-      </div>
-      <div class="flex justify-end gap-2 pt-2">
-        <button onclick="closeModal('master-modal')" class="px-4 py-2 rounded-lg bg-slate-100 text-slate-600 font-bold text-xs">ยกเลิก</button>
-        <button onclick="saveMasterItem()" class="px-4 py-2 rounded-lg bg-purple-600 text-white font-bold text-xs">บันทึก</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- ==================== CUSTOMER EDIT MODAL ==================== -->
-  <div id="customer-modal" class="hidden fixed inset-0 z-[90] bg-slate-900/60 flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl max-w-md w-full p-5 space-y-3 shadow-2xl">
-      <h3 class="font-extrabold text-base text-slate-800">เพิ่ม / แก้ไขข้อมูลลูกค้า (Customer)</h3>
       <input id="cm-orig" type="hidden" />
-      <div class="space-y-2.5 text-xs">
-        <div><label class="font-bold text-slate-600">รหัสลูกค้า (Customer Code) *</label><input id="cm-code" placeholder="เช่น C0001" class="w-full mt-1 px-2.5 py-2 rounded-lg border bg-slate-50 font-num" /></div>
-        <div><label class="font-bold text-slate-600">ชื่อภาษาไทย (Name TH)</label><input id="cm-th" placeholder="เช่น บจก. ไทยวัสดุ..." class="w-full mt-1 px-2.5 py-2 rounded-lg border bg-slate-50" /></div>
-        <div><label class="font-bold text-slate-600">ชื่อภาษาอังกฤษ (Name EN)</label><input id="cm-en" placeholder="e.g. Thai Watsadu Co., Ltd." class="w-full mt-1 px-2.5 py-2 rounded-lg border bg-slate-50" /></div>
+
+      <div class="space-y-3 text-xs">
+        <p class="font-extrabold text-purple-700 text-[11px] uppercase tracking-wider">1. ข้อมูลหลักลูกค้า</p>
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+          <div><label class="font-bold text-slate-600">Distribution Channel</label><input id="cm-dist-ch" placeholder="เช่น HD" class="w-full mt-1 px-2.5 py-1.5 rounded-lg border bg-slate-50 font-num" /></div>
+          <div><label class="font-bold text-slate-600">Customer Code *</label><input id="cm-code" placeholder="เช่น 11000001" class="w-full mt-1 px-2.5 py-1.5 rounded-lg border bg-slate-50 font-num" /></div>
+          <div class="col-span-2 sm:col-span-1"><label class="font-bold text-slate-600">Name 3</label><input id="cm-name3" class="w-full mt-1 px-2.5 py-1.5 rounded-lg border bg-slate-50" /></div>
+          <div class="col-span-2 sm:col-span-3"><label class="font-bold text-slate-600">Name (EN)</label><input id="cm-en" class="w-full mt-1 px-2.5 py-1.5 rounded-lg border bg-slate-50" /></div>
+          <div class="col-span-2 sm:col-span-3"><label class="font-bold text-slate-600">Name (TH)</label><input id="cm-th" class="w-full mt-1 px-2.5 py-1.5 rounded-lg border bg-slate-50" /></div>
+        </div>
+
+        <p class="font-extrabold text-purple-700 text-[11px] uppercase tracking-wider pt-1">2. ที่อยู่และข้อมูลติดต่อ</p>
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+          <div><label class="font-bold text-slate-600">Street</label><input id="cm-street" class="w-full mt-1 px-2.5 py-1.5 rounded-lg border bg-slate-50" /></div>
+          <div><label class="font-bold text-slate-600">Street 4</label><input id="cm-street4" class="w-full mt-1 px-2.5 py-1.5 rounded-lg border bg-slate-50" /></div>
+          <div><label class="font-bold text-slate-600">Street 5</label><input id="cm-street5" class="w-full mt-1 px-2.5 py-1.5 rounded-lg border bg-slate-50" /></div>
+          <div><label class="font-bold text-slate-600">City</label><input id="cm-city" class="w-full mt-1 px-2.5 py-1.5 rounded-lg border bg-slate-50" /></div>
+          <div><label class="font-bold text-slate-600">Region Description</label><input id="cm-reg-desc" class="w-full mt-1 px-2.5 py-1.5 rounded-lg border bg-slate-50" /></div>
+          <div><label class="font-bold text-slate-600">Postal Code</label><input id="cm-postal" class="w-full mt-1 px-2.5 py-1.5 rounded-lg border bg-slate-50 font-num" /></div>
+          <div><label class="font-bold text-slate-600">Telephone 1</label><input id="cm-tel" class="w-full mt-1 px-2.5 py-1.5 rounded-lg border bg-slate-50 font-num" /></div>
+          <div><label class="font-bold text-slate-600">Fax Number</label><input id="cm-fax" class="w-full mt-1 px-2.5 py-1.5 rounded-lg border bg-slate-50 font-num" /></div>
+          <div><label class="font-bold text-slate-600">Region</label><input id="cm-region" class="w-full mt-1 px-2.5 py-1.5 rounded-lg border bg-slate-50 font-num" /></div>
+        </div>
+
+        <p class="font-extrabold text-purple-700 text-[11px] uppercase tracking-wider pt-1">3. เขตการขาย จัดส่ง และการชำระเงิน</p>
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+          <div><label class="font-bold text-slate-600">Sales District</label><input id="cm-sales-dist" class="w-full mt-1 px-2.5 py-1.5 rounded-lg border bg-slate-50 font-num" /></div>
+          <div><label class="font-bold text-slate-600">Sales district description</label><input id="cm-sales-dist-desc" class="w-full mt-1 px-2.5 py-1.5 rounded-lg border bg-slate-50" /></div>
+          <div><label class="font-bold text-slate-600">Sales group description</label><input id="cm-sales-grp-desc" class="w-full mt-1 px-2.5 py-1.5 rounded-lg border bg-slate-50" /></div>
+          <div><label class="font-bold text-slate-600">Sales Employee Name</label><input id="cm-sales-emp" class="w-full mt-1 px-2.5 py-1.5 rounded-lg border bg-slate-50" /></div>
+          <div><label class="font-bold text-slate-600">Transport zone description</label><input id="cm-trans-zone-desc" class="w-full mt-1 px-2.5 py-1.5 rounded-lg border bg-slate-50" /></div>
+          <div><label class="font-bold text-slate-600">Transportation Zone</label><input id="cm-trans-zone" class="w-full mt-1 px-2.5 py-1.5 rounded-lg border bg-slate-50 font-num" /></div>
+          <div><label class="font-bold text-slate-600">Sales Group</label><input id="cm-sales-grp" class="w-full mt-1 px-2.5 py-1.5 rounded-lg border bg-slate-50 font-num" /></div>
+          <div><label class="font-bold text-slate-600">Terms of Payment</label><input id="cm-pay-terms" class="w-full mt-1 px-2.5 py-1.5 rounded-lg border bg-slate-50 font-num" /></div>
+          <div class="col-span-2 sm:col-span-1"><label class="font-bold text-slate-600">Terms description</label><input id="cm-terms-desc" class="w-full mt-1 px-2.5 py-1.5 rounded-lg border bg-slate-50" /></div>
+        </div>
       </div>
-      <div class="flex justify-end gap-2 pt-2">
+
+      <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
         <button onclick="closeModal('customer-modal')" class="px-4 py-2 rounded-lg bg-slate-100 text-slate-600 font-bold text-xs">ยกเลิก</button>
         <button onclick="saveCustomerItem()" class="px-4 py-2 rounded-lg bg-purple-600 text-white font-bold text-xs">บันทึก</button>
       </div>
@@ -966,10 +975,36 @@
 
   <!-- ==================== APPLICATION SCRIPT ==================== -->
   <script>
-    const APP_VERSION = 'v2.6.0';
+    const APP_VERSION = 'v2.6.1';
     const LS_API = 'wh_api_url';
     const LS_SESSION = 'wh_session_v2';
     const LS_LOCAL_DATA = 'wh_local_db_v2';
+
+    const CUSTOMER_COLUMNS = [
+      ['distChannel', 'Distribution Channel'],
+      ['code', 'Customer Code'],
+      ['nameEn', 'Name (EN)'],
+      ['nameTh', 'Name (TH)'],
+      ['name3', 'Name 3'],
+      ['street', 'Street'],
+      ['street4', 'Street 4'],
+      ['street5', 'Street 5'],
+      ['city', 'City'],
+      ['regionDesc', 'Region Description'],
+      ['postalCode', 'Postal Code'],
+      ['telephone', 'Telephone 1'],
+      ['fax', 'Fax Number'],
+      ['salesDistrict', 'Sales District'],
+      ['salesDistrictDesc', 'Sales district description'],
+      ['salesGroupDesc', 'Sales group description'],
+      ['salesEmpName', 'Sales Employee Name'],
+      ['region', 'Region'],
+      ['transportZoneDesc', 'Transport zone description'],
+      ['transportZone', 'Transportation Zone'],
+      ['salesGroup', 'Sales Group'],
+      ['paymentTerms', 'Terms of Payment'],
+      ['termsDesc', 'Terms description']
+    ];
 
     const state = {
       apiUrl: localStorage.getItem(LS_API) || '',
@@ -985,6 +1020,7 @@
       balanceTab: 'material',
       reportTab: 'tx',
       masterTab: 'sku',
+      custViewMode: 'table',
       reportSelectedMat: '',
       selected: { in: null, out: null },
       cart: { in: [], out: [] },
@@ -1063,9 +1099,20 @@
         { rank: '3', barcode: '8851234560035', material: 'CW-LATH-03', description: 'ไม้ระแนง CONWOOD 3"x305cm', dimension: '11x75x3050', eaPerPack: 10, packPerPallet: 35, eaPerPallet: 350, weight: 2.1, color: 'เทา' }
       ];
       state.customers = [
-        { code: '100001', nameTh: 'บจก. สยามโกลบอลเฮ้าส์', nameEn: 'Siam Global House PCL' },
-        { code: '100002', nameTh: 'บจก. ซีอาร์ซี ไทวัสดุ', nameEn: 'CRC Thai Watsadu Co., Ltd.' },
-        { code: '100003', nameTh: 'บจก. ดูโฮม', nameEn: 'Dohome Public Company Limited' }
+        {
+          distChannel: 'HD', code: '11000001', nameEn: 'POON & TANSALUK (CHONBURI) CO.,LTD.', nameTh: 'บจก.ปูนและตันสกุล (ชลบุรี) (1975)', name3: '',
+          street: '23/3 ม.1', street4: 'ถ.สุขุมวิท-ชลบุรี', street5: 'ต.บ้านสวน', city: 'อ.เมืองชลบุรี', regionDesc: 'ชลบุรี', postalCode: '20000',
+          telephone: '038-275000', fax: '038-275001', salesDistrict: 'CW-ET00', salesDistrictDesc: 'Conv-Eastern', salesGroupDesc: 'East1',
+          salesEmpName: 'Mr. Sawarat W.', region: '20', transportZoneDesc: 'Muang,CHONBURI', transportZone: '2001', salesGroup: 'W51',
+          paymentTerms: 'Z042', termsDesc: 'Credit/5-15-25/30D/T03 every10'
+        },
+        {
+          distChannel: 'HD', code: '11000033', nameEn: 'THAI WATSADU CO.,LTD.', nameTh: 'บจก. ซีอาร์ซี ไทวัสดุ', name3: '',
+          street: '2 ม.11', street4: '', street5: 'ต.เวียงชัย', city: 'อ.เวียงชัย', regionDesc: 'เชียงราย', postalCode: '57000',
+          telephone: '053-600000', fax: '', salesDistrict: 'CW-NT00', salesDistrictDesc: 'Conv-Northern', salesGroupDesc: 'North2',
+          salesEmpName: 'Mr. Nattapong S.', region: '57', transportZoneDesc: 'Wiang Chai,CHIANGRAI', transportZone: '5702', salesGroup: 'W52',
+          paymentTerms: 'Z031', termsDesc: 'Credit/5-15-25/30D/T03 every10'
+        }
       ];
       state.lots = [
         { lotId: 'LOT-DEMO-1', material: 'CW-PLANK-01', barcode: '8851234560011', description: 'ไม้ฝา CONWOOD 6"x305cm สีธรรมชาติ', dateReceive: '2026-11-10', qtyBalance: 450, lastIssueDate: '2026-12-01' },
@@ -1329,12 +1376,13 @@
 
       const matches = combined.filter(c => {
         if (!terms.length) return true;
-        const hay = `${c.code || ''} ${c.nameTh || ''} ${c.nameEn || ''}`.toLowerCase();
+        const hay = `${c.code || ''} ${c.nameTh || ''} ${c.nameEn || ''} ${c.name3 || ''} ${c.city || ''} ${c.regionDesc || ''} ${c.telephone || ''} ${c.salesEmpName || ''} ${c.transportZoneDesc || ''}`.toLowerCase();
         return terms.every(t => hay.includes(t));
       }).slice(0, 30);
 
       let html = matches.map(c => {
         const label = formatCustomerLabel(c);
+        const subMeta = [c.city, c.regionDesc, c.telephone ? `โทร ${c.telephone}` : ''].filter(Boolean).join(' • ');
         return `
           <button type="button" onclick="selectCustomer('${mode}','${esc(label)}')" class="w-full text-left px-3 py-2.5 hover:bg-orange-50 flex flex-col">
             <div class="flex items-center justify-between gap-2">
@@ -1342,6 +1390,7 @@
               ${c.code ? `<span class="font-num text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 shrink-0">${esc(c.code)}</span>` : '<span class="text-[10px] text-slate-400 shrink-0">ประวัติเดิม</span>'}
             </div>
             ${c.nameEn && c.nameTh ? `<span class="text-[11px] text-slate-500 truncate">${esc(c.nameEn)}</span>` : ''}
+            ${subMeta ? `<span class="text-[10px] text-slate-400 truncate mt-0.5">${esc(subMeta)}</span>` : ''}
           </button>`;
       }).join('');
 
@@ -1796,7 +1845,7 @@
           (c.nameTh && low.includes(c.nameTh.toLowerCase())) ||
           (c.nameEn && low.includes(c.nameEn.toLowerCase()))
         );
-        return hit ? `${s} ${hit.code || ''} ${hit.nameTh || ''} ${hit.nameEn || ''}`.toLowerCase() : low;
+        return hit ? `${s} ${hit.code || ''} ${hit.nameTh || ''} ${hit.nameEn || ''} ${hit.name3 || ''} ${hit.city || ''} ${hit.regionDesc || ''} ${hit.salesEmpName || ''}`.toLowerCase() : low;
       };
 
       const txs = state.transactions.filter(tx => {
@@ -2228,6 +2277,269 @@
         state.master = res.master || state.master;
         renderMaster(); showToast(`นำเข้า ${items.length} รายการสำเร็จ`, 'success');
       } catch (err) { showToast(err.message, 'error'); } finally { setLoading(false); }
+    }
+
+    /* ==================== CUSTOMERS 23-COLUMN MANAGEMENT ==================== */
+    function setCustomerViewMode(mode) {
+      state.custViewMode = mode;
+      const isTbl = mode === 'table';
+      $('cust-mode-table').className = `px-2.5 py-1 rounded-md ${isTbl ? 'bg-white text-purple-700 shadow-xs' : 'text-slate-500'}`;
+      $('cust-mode-card').className = `px-2.5 py-1 rounded-md ${!isTbl ? 'bg-white text-purple-700 shadow-xs' : 'text-slate-500'}`;
+      renderCustomers();
+    }
+
+    function renderCustomers() {
+      const q = ($('cust-search')?.value || '').trim().toLowerCase();
+      const terms = q.split(/\s+/).filter(Boolean);
+      const list = state.customers.filter(c => {
+        if (!terms.length) return true;
+        const hay = CUSTOMER_COLUMNS.map(([k]) => c[k] || '').join(' ').toLowerCase();
+        return terms.every(t => hay.includes(t));
+      });
+      $('cust-count-label').textContent = `แสดง ${fmtNum(Math.min(list.length, 200))} จากที่ค้นพบ ${fmtNum(list.length)} (ทั้งหมด ${fmtNum(state.customers.length)} ราย)`;
+      const isAdmin = state.session?.role === 'ADMIN';
+      const box = $('cust-list');
+
+      if (!list.length) {
+        box.innerHTML = `<div class="bg-white rounded-xl p-8 text-center text-sm text-slate-400 border border-slate-200">ไม่พบข้อมูลลูกค้า</div>`;
+        return;
+      }
+
+      if (state.custViewMode === 'table') {
+        const ths = CUSTOMER_COLUMNS.map(([, label]) => `<th class="px-3 py-2 text-left whitespace-nowrap font-bold border-b border-slate-200 bg-slate-800 text-white">${esc(label)}</th>`).join('');
+        const trs = list.slice(0, 200).map(c => {
+          const tds = CUSTOMER_COLUMNS.map(([k]) => `<td class="px-3 py-2 whitespace-nowrap border-b border-slate-100 text-slate-700 ${k==='code'?'font-num font-extrabold text-purple-700':''}">${esc(c[k] || '')}</td>`).join('');
+          const act = isAdmin ? `
+            <td class="px-2 py-1.5 whitespace-nowrap border-b border-slate-100 sticky left-0 bg-white z-10 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.08)]">
+              <div class="flex gap-1">
+                <button onclick="openCustomerModal('${esc(c.code)}')" class="w-7 h-7 rounded bg-slate-100 hover:bg-purple-100 text-slate-600"><i class="fa-solid fa-pen text-[11px]"></i></button>
+                <button onclick="deleteCustomerItem('${esc(c.code)}')" class="w-7 h-7 rounded bg-rose-50 hover:bg-rose-100 text-rose-600"><i class="fa-solid fa-trash text-[11px]"></i></button>
+              </div>
+            </td>` : '';
+          return `<tr class="hover:bg-purple-50/40">${act}${tds}</tr>`;
+        }).join('');
+        box.innerHTML = `
+          <div class="bg-white rounded-xl border border-slate-200 shadow-xs overflow-x-auto">
+            <table class="w-full text-xs border-collapse">
+              <thead><tr>${isAdmin ? '<th class="px-2 py-2 sticky left-0 bg-slate-800 text-white z-20 border-b border-slate-200">จัดการ</th>' : ''}${ths}</tr></thead>
+              <tbody>${trs}</tbody>
+            </table>
+          </div>`;
+      } else {
+        box.innerHTML = list.slice(0, 150).map(c => `
+          <div class="bg-white rounded-xl p-3 border border-slate-200 flex items-start justify-between gap-2">
+            <div class="min-w-0 space-y-0.5">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="font-num font-extrabold text-xs text-purple-700">${esc(c.code)}</span>
+                ${c.distChannel ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">${esc(c.distChannel)}</span>` : ''}
+                ${c.salesGroup ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-sky-50 text-sky-700">${esc(c.salesGroup)}</span>` : ''}
+              </div>
+              <div class="font-bold text-xs text-slate-800">${esc(c.nameTh || c.nameEn || '-')}</div>
+              ${c.nameEn && c.nameTh ? `<div class="text-[11px] text-slate-500">${esc(c.nameEn)}</div>` : ''}
+              <div class="text-[11px] text-slate-500">${esc([c.street, c.street4, c.street5, c.city, c.regionDesc, c.postalCode].filter(Boolean).join(' '))}</div>
+              <div class="font-num text-[10px] text-slate-400">${esc([c.telephone ? 'โทร: '+c.telephone : '', c.salesEmpName ? 'เซลล์: '+c.salesEmpName : '', c.termsDesc || c.paymentTerms].filter(Boolean).join(' • '))}</div>
+            </div>
+            ${isAdmin ? `
+              <div class="flex gap-1 shrink-0">
+                <button onclick="openCustomerModal('${esc(c.code)}')" class="w-8 h-8 rounded-lg bg-slate-100 text-slate-600"><i class="fa-solid fa-pen text-xs"></i></button>
+                <button onclick="deleteCustomerItem('${esc(c.code)}')" class="w-8 h-8 rounded-lg bg-rose-50 text-rose-600"><i class="fa-solid fa-trash text-xs"></i></button>
+              </div>` : ''}
+          </div>`).join('');
+      }
+    }
+
+    function openCustomerModal(code = '') {
+      const c = state.customers.find(x => x.code === code) || {};
+      $('cm-orig').value = c.code || '';
+      $('cm-dist-ch').value = c.distChannel || '';
+      $('cm-code').value = c.code || '';
+      $('cm-en').value = c.nameEn || '';
+      $('cm-th').value = c.nameTh || '';
+      $('cm-name3').value = c.name3 || '';
+      $('cm-street').value = c.street || '';
+      $('cm-street4').value = c.street4 || '';
+      $('cm-street5').value = c.street5 || '';
+      $('cm-city').value = c.city || '';
+      $('cm-reg-desc').value = c.regionDesc || '';
+      $('cm-postal').value = c.postalCode || '';
+      $('cm-tel').value = c.telephone || '';
+      $('cm-fax').value = c.fax || '';
+      $('cm-sales-dist').value = c.salesDistrict || '';
+      $('cm-sales-dist-desc').value = c.salesDistrictDesc || '';
+      $('cm-sales-grp-desc').value = c.salesGroupDesc || '';
+      $('cm-sales-emp').value = c.salesEmpName || '';
+      $('cm-region').value = c.region || '';
+      $('cm-trans-zone-desc').value = c.transportZoneDesc || '';
+      $('cm-trans-zone').value = c.transportZone || '';
+      $('cm-sales-grp').value = c.salesGroup || '';
+      $('cm-pay-terms').value = c.paymentTerms || '';
+      $('cm-terms-desc').value = c.termsDesc || '';
+      $('customer-modal').classList.remove('hidden');
+    }
+
+    async function saveCustomerItem() {
+      const item = {
+        distChannel: $('cm-dist-ch').value.trim(),
+        code: $('cm-code').value.trim(),
+        nameEn: $('cm-en').value.trim(),
+        nameTh: $('cm-th').value.trim(),
+        name3: $('cm-name3').value.trim(),
+        street: $('cm-street').value.trim(),
+        street4: $('cm-street4').value.trim(),
+        street5: $('cm-street5').value.trim(),
+        city: $('cm-city').value.trim(),
+        regionDesc: $('cm-reg-desc').value.trim(),
+        postalCode: $('cm-postal').value.trim(),
+        telephone: $('cm-tel').value.trim(),
+        fax: $('cm-fax').value.trim(),
+        salesDistrict: $('cm-sales-dist').value.trim(),
+        salesDistrictDesc: $('cm-sales-dist-desc').value.trim(),
+        salesGroupDesc: $('cm-sales-grp-desc').value.trim(),
+        salesEmpName: $('cm-sales-emp').value.trim(),
+        region: $('cm-region').value.trim(),
+        transportZoneDesc: $('cm-trans-zone-desc').value.trim(),
+        transportZone: $('cm-trans-zone').value.trim(),
+        salesGroup: $('cm-sales-grp').value.trim(),
+        paymentTerms: $('cm-pay-terms').value.trim(),
+        termsDesc: $('cm-terms-desc').value.trim()
+      };
+      if (!item.code) return showToast('กรุณาระบุ Customer Code', 'warn');
+      const origCode = $('cm-orig').value;
+
+      if (!state.apiUrl) {
+        const idx = state.customers.findIndex(x => x.code === (origCode || item.code));
+        if (idx >= 0) state.customers[idx] = item; else state.customers.push(item);
+        saveLocalDemoData(); closeModal('customer-modal'); refreshAllViews();
+        return showToast('บันทึกข้อมูลลูกค้าสำเร็จ (Local)', 'success');
+      }
+      setLoading(true, 'กำลังบันทึกข้อมูลลูกค้า...');
+      try {
+        const res = await apiPost({ action: 'upsertCustomer', auth: { username: state.session.username, token: state.session.token }, origCode, item });
+        if (res.status !== 'ok') throw new Error(res.message);
+        state.customers = res.customers || state.customers;
+        closeModal('customer-modal'); refreshAllViews();
+        showToast('บันทึกข้อมูลลูกค้าสำเร็จ', 'success');
+      } catch (e) { showToast(e.message, 'error'); } finally { setLoading(false); }
+    }
+
+    async function deleteCustomerItem(code) {
+      const ok = await showConfirm(`ต้องการลบลูกค้ารหัส ${code} ใช่หรือไม่?`, 'ยืนยันการลบลูกค้า');
+      if (!ok) return;
+      if (!state.apiUrl) {
+        state.customers = state.customers.filter(x => x.code !== code);
+        saveLocalDemoData(); refreshAllViews(); return;
+      }
+      setLoading(true, 'กำลังลบข้อมูลลูกค้า...');
+      try {
+        const res = await apiPost({ action: 'deleteCustomer', auth: { username: state.session.username, token: state.session.token }, code });
+        if (res.status !== 'ok') throw new Error(res.message);
+        state.customers = res.customers || state.customers;
+        refreshAllViews(); showToast('ลบข้อมูลลูกค้าเรียบร้อย', 'success');
+      } catch (e) { showToast(e.message, 'error'); } finally { setLoading(false); }
+    }
+
+    function downloadCustomerTemplate() {
+      if (typeof XLSX === 'undefined') return;
+      const sample = {};
+      CUSTOMER_COLUMNS.forEach(([, label]) => { sample[label] = ''; });
+      sample['Distribution Channel'] = 'HD';
+      sample['Customer Code'] = '11000001';
+      sample['Name (EN)'] = 'EXAMPLE CO.,LTD.';
+      sample['Name (TH)'] = 'บจก. ตัวอย่าง';
+      sample['City'] = 'อ.เมืองชลบุรี';
+      sample['Region Description'] = 'ชลบุรี';
+      sample['Postal Code'] = '20000';
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet([sample]), 'Customers');
+      XLSX.writeFile(wb, 'Customers_Template_23Cols.xlsx');
+    }
+
+    function exportCustomersExcel() {
+      if (typeof XLSX === 'undefined') return showToast('กำลังโหลดตัวสร้าง Excel กรุณาลองอีกครั้ง', 'warn');
+      const rows = state.customers.map(c => {
+        const obj = {};
+        CUSTOMER_COLUMNS.forEach(([k, label]) => { obj[label] = c[k] || ''; });
+        return obj;
+      });
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows.length ? rows : [{ 'หมายเหตุ': 'ยังไม่มีข้อมูลลูกค้า' }]), 'Customers');
+      XLSX.writeFile(wb, `Customers_${todayStr()}.xlsx`);
+      showToast('ส่งออกไฟล์ Customers.xlsx เรียบร้อย', 'success');
+    }
+
+    async function handleImportCustomersExcel(e) {
+      const file = e.target.files[0]; e.target.value = '';
+      if (!file || typeof XLSX === 'undefined') return;
+      setLoading(true, 'กำลังอ่านไฟล์ Customers...');
+      try {
+        const buf = await file.arrayBuffer();
+        const wb = XLSX.read(buf);
+        const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '', raw: false });
+        const getVal = (row, aliases) => {
+          const keys = Object.keys(row);
+          for (const a of aliases) {
+            const exact = keys.find(k => k.trim().toLowerCase() === a.toLowerCase());
+            if (exact !== undefined) return String(row[exact] ?? '').trim();
+          }
+          for (const a of aliases) {
+            const partial = keys.find(k => k.trim().toLowerCase().includes(a.toLowerCase()));
+            if (partial !== undefined) return String(row[partial] ?? '').trim();
+          }
+          return '';
+        };
+
+        const items = rows.map(r => ({
+          distChannel: getVal(r, ['Distribution Channel', 'Dist Channel']),
+          code: getVal(r, ['Customer Code', 'Customer_Code', 'Code']),
+          nameEn: getVal(r, ['Name (EN)', 'Name_EN', 'Name EN']),
+          nameTh: getVal(r, ['Name (TH)', 'Name_TH', 'Name TH']),
+          name3: getVal(r, ['Name 3', 'Name3']),
+          street: getVal(r, ['Street']),
+          street4: getVal(r, ['Street 4', 'Street4']),
+          street5: getVal(r, ['Street 5', 'Street5']),
+          city: getVal(r, ['City']),
+          regionDesc: getVal(r, ['Region Description']),
+          postalCode: getVal(r, ['Postal Code']),
+          telephone: getVal(r, ['Telephone 1', 'Telephone']),
+          fax: getVal(r, ['Fax Number', 'Fax']),
+          salesDistrict: getVal(r, ['Sales District']),
+          salesDistrictDesc: getVal(r, ['Sales district description']),
+          salesGroupDesc: getVal(r, ['Sales group description']),
+          salesEmpName: getVal(r, ['Sales Employee Name']),
+          region: getVal(r, ['Region']),
+          transportZoneDesc: getVal(r, ['Transport zone description']),
+          transportZone: getVal(r, ['Transportation Zone']),
+          salesGroup: getVal(r, ['Sales Group']),
+          paymentTerms: getVal(r, ['Terms of Payment']),
+          termsDesc: getVal(r, ['Terms description'])
+        })).filter(x => x.code || x.nameTh || x.nameEn);
+
+        if (!items.length) {
+          setLoading(false);
+          return showToast('ไม่พบข้อมูลลูกค้าในไฟล์ที่เลือก', 'warn');
+        }
+
+        if (!state.apiUrl) {
+          items.forEach(it => {
+            const i = state.customers.findIndex(x => x.code === it.code);
+            if (i >= 0) state.customers[i] = it; else state.customers.push(it);
+          });
+          saveLocalDemoData(); refreshAllViews();
+          setLoading(false);
+          return showToast(`นำเข้าลูกค้า ${fmtNum(items.length)} รายสำเร็จ (Local)`, 'success');
+        }
+
+        setLoading(true, `กำลังบันทึกฐานข้อมูลลูกค้า ${fmtNum(items.length)} ราย...`);
+        const res = await apiPost({ action: 'importCustomers', auth: { username: state.session.username, token: state.session.token }, mode: 'merge', items });
+        if (res.status !== 'ok') throw new Error(res.message);
+        state.customers = res.customers || state.customers;
+        refreshAllViews();
+        showToast(`นำเข้าลูกค้า ${fmtNum(items.length)} รายลง Google Sheets สำเร็จ`, 'success');
+      } catch (err) {
+        showToast('นำเข้าไม่สำเร็จ: ' + err.message, 'error');
+      } finally {
+        setLoading(false);
+      }
     }
 
     function openApiConfigModal() {
