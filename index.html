@@ -1622,5 +1622,2765 @@
      *************************************************************************/
     const DEFAULT_API_URL = '';
     const APP_VERSION = 'v2.4.2';
+    const BUILD_DATE = '2026-12-15';
     const LATEST_CODE_GS_VERSION = '3.2';
-// ... existing code ... -->
+
+    const STORAGE_KEYS = {
+      API_URL: 'wh_api_url_v2',
+      SYNC_SEC: 'wh_sync_sec_v2',
+      SESSION: 'wh_session_v3',
+      LOCAL_DB: 'wh_local_db_v3'
+    };
+
+    /*************************************************************************
+     * 2. APPLICATION STATE
+     *************************************************************************/
+    const state = {
+      apiUrl: '',
+      syncSec: 60,
+      syncTimer: null,
+      backendVersion: 'Local Mode',
+      lastSyncTime: '',
+      user: null, // { username, displayName, role, token }
+      master: [],
+      lots: [],
+      transactions: [],
+      users: [],
+      currentView: 'home',
+      // Stock In form & multi-item cart
+      inSelected: null,
+      inCart: [],
+      // Stock Out form & multi-item cart
+      outSelected: null,
+      outSelectedLotId: '',
+      outCart: [],
+      // Balance view filters
+      balanceTab: 'summary',
+      historyFilter: 'all',
+      // Scanner state
+      scannerMode: 'in',
+      scannerStream: null,
+      scannerRafId: null,
+      scannerActive: false,
+      scannerCameras: [],
+      scannerCamIdx: 0,
+      scannerTorchOn: false,
+      zxingReader: null,
+      // Confirm modal callback
+      confirmCallback: null,
+      // PWA install prompt
+      deferredPwaPrompt: null
+    };
+
+    /*************************************************************************
+     * 3. SAFE STORAGE & UTILITIES
+     *************************************************************************/
+    function safeStorageGet(key, fallback) {
+      try {
+        const v = localStorage.getItem(key);
+        return v !== null ? v : (fallback !== undefined ? fallback : '');
+      } catch (e) {
+        return fallback !== undefined ? fallback : '';
+      }
+    }
+
+    function safeStorageSet(key, value) {
+      try {
+        if (value === null || value === undefined) localStorage.removeItem(key);
+        else localStorage.setItem(key, String(value));
+      } catch (e) {}
+    }
+
+    function escapeHtml(str) {
+      return String(str === null || str === undefined ? '' : str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function fmtNum(n, decimals) {
+      const num = Number(n) || 0;
+      if (decimals !== undefined) {
+        return num.toLocaleString('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+      }
+      return num.toLocaleString('en-US');
+    }
+
+    function todayDateStr() {
+      const d = new Date();
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    function nowTimestampStr() {
+      const d = new Date();
+      const hh = String(d.getHours()).padStart(2, '0');
+      const mm = String(d.getMinutes()).padStart(2, '0');
+      const ss = String(d.getSeconds()).padStart(2, '0');
+      return `${todayDateStr()} ${hh}:${mm}:${ss}`;
+    }
+
+    function diffDays(dateA, dateB) {
+      if (!dateA || !dateB) return 0;
+      const a = new Date(String(dateA).slice(0, 10) + 'T00:00:00');
+      const b = new Date(String(dateB).slice(0, 10) + 'T00:00:00');
+      if (isNaN(a.getTime()) || isNaN(b.getTime())) return 0;
+      return Math.max(0, Math.floor((b - a) / 86400000));
+    }
+
+    function getAgingBucket(days) {
+      if (days > 60) return 'old';
+      if (days > 30) return 'warn';
+      return 'fresh';
+    }
+
+    function normalizeCode(v) {
+      return String(v === null || v === undefined ? '' : v).trim().replace(/\s+/g, '').toLowerCase();
+    }
+
+    function parseNum(v) {
+      const s = String(v === null || v === undefined ? '' : v).replace(/,/g, '').trim();
+      if (!s || s === '-') return 0;
+      const n = parseFloat(s);
+      return isNaN(n) ? 0 : n;
+    }
+
+    function genId(prefix) {
+      return `${prefix}-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).slice(2, 5).toUpperCase()}`;
+    }
+
+    function showToast(message, type) {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+      const styles = {
+        success: 'bg-emerald-600 text-white border-emerald-400/40',
+        error: 'bg-rose-600 text-white border-rose-400/40',
+        warn: 'bg-amber-500 text-white border-amber-300/40',
+        info: 'bg-slate-900 text-white border-white/15'
+      };
+      const icons = {
+        success: 'fa-circle-check',
+        error: 'fa-circle-exclamation',
+        warn: 'fa-triangle-exclamation',
+        info: 'fa-circle-info'
+      };
+      const cls = styles[type] || styles.info;
+      const ico = icons[type] || icons.info;
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto rounded-2xl px-4 py-3 shadow-xl border text-xs font-bold flex items-center gap-2.5 transition-all duration-300 opacity-0 -translate-y-2 ${cls}`;
+      el.innerHTML = `<i class="fa-solid ${ico} text-sm shrink-0"></i><span class="leading-snug">${escapeHtml(message)}</span>`;
+      container.appendChild(el);
+      requestAnimationFrame(() => {
+        el.classList.remove('opacity-0', '-translate-y-2');
+      });
+      setTimeout(() => {
+        el.classList.add('opacity-0', '-translate-y-2');
+        setTimeout(() => el.remove(), 300);
+      }, 3400);
+    }
+
+    function setLoading(show, text) {
+      const overlay = document.getElementById('loading-overlay');
+      const label = document.getElementById('loading-text');
+      if (label && text) label.textContent = text;
+      if (overlay) overlay.classList.toggle('hidden', !show);
+    }
+
+    /*************************************************************************
+     * 4. DEFAULT LOCAL DEMO DATA
+     *************************************************************************/
+    function createDefaultLocalDb() {
+      const today = todayDateStr();
+      const d45 = new Date(Date.now() - 45 * 86400000).toISOString().slice(0, 10);
+      const d75 = new Date(Date.now() - 75 * 86400000).toISOString().slice(0, 10);
+      return {
+        users: [
+          { username: 'admin', password: '1234', displayName: 'ผู้ดูแลระบบ (Admin)', role: 'ADMIN', status: 'ACTIVE', lastLogin: '' },
+          { username: 'staff01', password: '1234', displayName: 'พนักงานคลัง 01 (Staff)', role: 'STAFF', status: 'ACTIVE', lastLogin: '' },
+          { username: 'viewer01', password: '1234', displayName: 'ผู้ตรวจสอบ (Viewer)', role: 'VIEWER', status: 'ACTIVE', lastLogin: '' }
+        ],
+        master: [
+          { rank: 'MTO', barcode: '8856846006810', material: '8203020201', description: 'ไม้พื้นคอนวูด หน้า4"รุ่น3in1 GN(2)', dimension: '25X100X3050 MM', eaPerPack: 4, packPerPallet: 30, eaPerPallet: 120, weight: 8.5, color: 'ธรรมชาติ' },
+          { rank: 'MTS', barcode: '8856846000887', material: '8204050203', description: 'ไม้ตกแต่งราวบันไดคอนวูด30มม3.05มLouisGN4', dimension: '30X100X3050 MM', eaPerPack: 4, packPerPallet: 30, eaPerPallet: 120, weight: 10.2, color: 'สีสัก' },
+          { rank: 'MTS', barcode: '8856846002423', material: '8201020210', description: 'ไม้ตกแต่งฝ้า หน้า 4" 8 มม. ลายเสี้ยน N10', dimension: '8X100X3050 MM', eaPerPack: 10, packPerPallet: 40, eaPerPallet: 400, weight: 3.1, color: 'ธรรมชาติ' },
+          { rank: 'MTO', barcode: '8856846003338', material: '8202010110', description: 'ไม้บัวพื้นคอนวูดหน้า3"/11มม-คลาสสิค(10EA)', dimension: '11X75X3050 MM', eaPerPack: 10, packPerPallet: 48, eaPerPallet: 480, weight: 2.8, color: 'ขาว' }
+        ],
+        lots: [
+          { lotId: 'LOT-DEMO-01', material: '8203020201', barcode: '8856846006810', description: 'ไม้พื้นคอนวูด หน้า4"รุ่น3in1 GN(2)', dateReceive: today, qtyBalance: 240, lastIssueDate: '' },
+          { lotId: 'LOT-DEMO-02', material: '8204050203', barcode: '8856846000887', description: 'ไม้ตกแต่งราวบันไดคอนวูด30มม3.05มLouisGN4', dateReceive: d45, qtyBalance: 120, lastIssueDate: '' },
+          { lotId: 'LOT-DEMO-03', material: '8201020210', barcode: '8856846002423', description: 'ไม้ตกแต่งฝ้า หน้า 4" 8 มม. ลายเสี้ยน N10', dateReceive: d75, qtyBalance: 400, lastIssueDate: '' }
+        ],
+        transactions: [
+          { txId: 'IN-DEMO-01', timestamp: nowTimestampStr(), type: 'IN', lotId: 'LOT-DEMO-01', material: '8203020201', barcode: '8856846006810', description: 'ไม้พื้นคอนวูด หน้า4"รุ่น3in1 GN(2)', pallet: 2, pack: 0, ea: 0, totalEa: 240, dateReceive: today, dateIssue: '', agingDays: 0, operator: 'ผู้ดูแลระบบ (Admin)', note: 'ยอดตั้งต้นตัวอย่าง', negativeFlag: 'NO', negativeLog: '', customer: 'โรงงานสระบุรี', batchRef: 'INB-DEMO01' }
+        ]
+      };
+    }
+
+    function loadLocalDb() {
+      const raw = safeStorageGet(STORAGE_KEYS.LOCAL_DB, '');
+      if (raw) {
+        try {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.master)) {
+            if (!Array.isArray(parsed.users) || !parsed.users.length) {
+              parsed.users = createDefaultLocalDb().users;
+            }
+            return parsed;
+          }
+        } catch (e) {}
+      }
+      const fresh = createDefaultLocalDb();
+      saveLocalDb(fresh);
+      return fresh;
+    }
+
+    function saveLocalDb(dbObj) {
+      const payload = dbObj || {
+        users: state.users,
+        master: state.master,
+        lots: state.lots,
+        transactions: state.transactions
+      };
+      safeStorageSet(STORAGE_KEYS.LOCAL_DB, JSON.stringify(payload));
+    }
+
+    /*************************************************************************
+     * 5. CLOUD API HELPER & AUTHENTICATION
+     *************************************************************************/
+    async function apiGet(params) {
+      if (!state.apiUrl) throw new Error('ยังไม่ได้เชื่อมต่อ Google Sheets URL');
+      const url = new URL(state.apiUrl);
+      Object.keys(params || {}).forEach((k) => url.searchParams.set(k, params[k]));
+      url.searchParams.set('_ts', String(Date.now()));
+      const resp = await fetch(url.toString(), { method: 'GET', redirect: 'follow' });
+      const txt = await resp.text();
+      let data;
+      try {
+        data = JSON.parse(txt);
+      } catch (e) {
+        throw new Error('Google Apps Script ไม่ส่งค่า JSON กลับ (ตรวจสอบการ Deploy เป็น Web App และตั้งสิทธิ์ Anyone)');
+      }
+      return data;
+    }
+
+    async function apiPost(payload) {
+      if (!state.apiUrl) throw new Error('ยังไม่ได้เชื่อมต่อ Google Sheets URL');
+      const bodyObj = Object.assign({}, payload);
+      if (state.user && !bodyObj.auth) {
+        bodyObj.auth = { username: state.user.username, token: state.user.token };
+      }
+      const resp = await fetch(state.apiUrl, {
+        method: 'POST',
+        redirect: 'follow',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(bodyObj)
+      });
+      const txt = await resp.text();
+      let data;
+      try {
+        data = JSON.parse(txt);
+      } catch (e) {
+        throw new Error('เซิร์ฟเวอร์ตอบกลับผิดรูปแบบ กรุณาตรวจสอบสิทธิ์ Deploy ของ Apps Script');
+      }
+      return data;
+    }
+
+    function applyCloudDataset(res) {
+      if (res.scriptVersion) state.backendVersion = `v${res.scriptVersion}`;
+      if (Array.isArray(res.master)) state.master = res.master;
+      if (Array.isArray(res.lots)) state.lots = res.lots;
+      if (Array.isArray(res.transactions)) state.transactions = res.transactions;
+      if (Array.isArray(res.users)) state.users = res.users;
+      if (res.user) {
+        state.user = Object.assign({}, state.user || {}, res.user);
+        safeStorageSet(STORAGE_KEYS.SESSION, JSON.stringify(state.user));
+      }
+      const d = new Date();
+      state.lastSyncTime = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+      refreshAllUI();
+    }
+
+    function updateLoginModeUI() {
+      const badge = document.getElementById('login-mode-badge');
+      const demoHint = document.getElementById('login-demo-hint');
+      const apiInput = document.getElementById('login-api-url');
+      if (apiInput) apiInput.value = state.apiUrl || '';
+      if (state.apiUrl) {
+        if (badge) {
+          badge.textContent = 'Google Sheets (ออนไลน์)';
+          badge.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/25 text-emerald-200 border border-emerald-400/30';
+        }
+        if (demoHint) demoHint.classList.add('hidden');
+      } else {
+        if (badge) {
+          badge.textContent = 'โหมดทดสอบ (Local)';
+          badge.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-500/25 text-amber-200 border border-amber-400/30';
+        }
+        if (demoHint) demoHint.classList.remove('hidden');
+      }
+    }
+
+    function showAuthScreen(errorMsg, showUpgradeHelper) {
+      const scr = document.getElementById('auth-screen');
+      if (scr) scr.classList.remove('hidden');
+      updateLoginModeUI();
+      const errBox = document.getElementById('login-error-box');
+      const errText = document.getElementById('login-error-text');
+      const upgBox = document.getElementById('login-upgrade-helper');
+      if (errorMsg) {
+        if (errText) errText.textContent = errorMsg;
+        if (errBox) errBox.classList.remove('hidden');
+        if (upgBox) upgBox.classList.toggle('hidden', !showUpgradeHelper);
+      } else {
+        if (errBox) errBox.classList.add('hidden');
+        if (upgBox) upgBox.classList.add('hidden');
+      }
+    }
+
+    function hideAuthScreen() {
+      const scr = document.getElementById('auth-screen');
+      if (scr) scr.classList.add('hidden');
+    }
+
+    function togglePasswordVisibility(inputId, btn) {
+      const inp = document.getElementById(inputId);
+      if (!inp) return;
+      const isPw = inp.type === 'password';
+      inp.type = isPw ? 'text' : 'password';
+      if (btn) btn.innerHTML = isPw ? '<i class="fa-regular fa-eye-slash text-sm"></i>' : '<i class="fa-regular fa-eye text-sm"></i>';
+    }
+
+    function quickFillLogin(u, p) {
+      const uEl = document.getElementById('login-username');
+      const pEl = document.getElementById('login-password');
+      if (uEl) uEl.value = u;
+      if (pEl) pEl.value = p;
+    }
+
+    function toggleLoginDbSetup() {
+      const box = document.getElementById('login-db-setup');
+      if (box) box.classList.toggle('hidden');
+    }
+
+    function saveLoginApiUrl() {
+      const inp = document.getElementById('login-api-url');
+      const url = (inp ? inp.value : '').trim();
+      if (!url || !url.startsWith('https://script.google.com/')) {
+        showToast('กรุณาวางลิงก์ Google Apps Script ที่ขึ้นต้นด้วย https://script.google.com/', 'error');
+        return;
+      }
+      state.apiUrl = url;
+      safeStorageSet(STORAGE_KEYS.API_URL, url);
+      updateLoginModeUI();
+      showToast('บันทึก URL ฐานข้อมูลแล้ว กรุณากรอก Username & Password เพื่อเข้าสู่ระบบ', 'success');
+      toggleLoginDbSetup();
+    }
+
+    function useLocalFromLogin() {
+      state.apiUrl = '';
+      safeStorageSet(STORAGE_KEYS.API_URL, '');
+      state.backendVersion = 'Local Mode';
+      updateLoginModeUI();
+      showToast('สลับเป็นโหมดทดสอบ (Local) แล้ว', 'info');
+      toggleLoginDbSetup();
+    }
+
+    async function handleLoginSubmit(event) {
+      if (event) event.preventDefault();
+      const username = (document.getElementById('login-username').value || '').trim().toLowerCase();
+      const password = document.getElementById('login-password').value || '';
+      if (!username || !password) {
+        showAuthScreen('กรุณากรอก Username และ Password ให้ครบถ้วน', false);
+        return;
+      }
+
+      if (!state.apiUrl) {
+        // Local Demo Login
+        const db = loadLocalDb();
+        const found = db.users.find((u) => u.username.toLowerCase() === username);
+        if (!found) {
+          showAuthScreen('ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง', false);
+          return;
+        }
+        if ((found.status || 'ACTIVE').toUpperCase() !== 'ACTIVE') {
+          showAuthScreen('บัญชีนี้ถูกระงับการใช้งาน กรุณาติดต่อ Admin', false);
+          return;
+        }
+        if (String(found.password) !== String(password)) {
+          showAuthScreen('ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง', false);
+          return;
+        }
+        found.lastLogin = nowTimestampStr();
+        saveLocalDb(db);
+        state.user = { username: found.username, displayName: found.displayName, role: found.role, token: 'LOCAL-TOKEN' };
+        safeStorageSet(STORAGE_KEYS.SESSION, JSON.stringify(state.user));
+        state.master = db.master;
+        state.lots = db.lots;
+        state.transactions = db.transactions;
+        state.users = db.users;
+        state.backendVersion = 'Local Mode';
+        hideAuthScreen();
+        applyRolePermissions();
+        refreshAllUI();
+        navigateTo('home');
+        showToast(`ยินดีต้อนรับ ${state.user.displayName}`, 'success');
+        return;
+      }
+
+      // Cloud Login via Code.gs
+      setLoading(true, 'กำลังตรวจสอบบัญชีผู้ใช้...');
+      try {
+        const res = await apiPost({ action: 'login', username, password });
+        if (res.status === 'ok' && res.user) {
+          state.user = res.user;
+          safeStorageSet(STORAGE_KEYS.SESSION, JSON.stringify(state.user));
+          applyCloudDataset(res);
+          hideAuthScreen();
+          applyRolePermissions();
+          navigateTo('home');
+          startAutoSync();
+          showToast(`เข้าสู่ระบบสำเร็จ: ${state.user.displayName}`, 'success');
+        } else {
+          const ver = parseFloat(res.scriptVersion || '0');
+          const needUpgrade = !res.scriptVersion || ver < 3.0 || /Unknown action: login/i.test(res.message || '');
+          showAuthScreen(res.message || 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง', needUpgrade);
+        }
+      } catch (err) {
+        showAuthScreen(`เชื่อมต่อฐานข้อมูลไม่สำเร็จ: ${err.message}`, false);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    function logoutUser() {
+      closeAccountModal();
+      state.user = null;
+      safeStorageSet(STORAGE_KEYS.SESSION, null);
+      if (state.syncTimer) {
+        clearInterval(state.syncTimer);
+        state.syncTimer = null;
+      }
+      const pw = document.getElementById('login-password');
+      if (pw) pw.value = '';
+      showAuthScreen('', false);
+      showToast('ออกจากระบบเรียบร้อยแล้ว', 'info');
+    }
+
+    function openAccountModal() {
+      if (!state.user) return;
+      document.getElementById('acc-display-name').textContent = state.user.displayName || state.user.username;
+      document.getElementById('acc-username').textContent = state.user.username;
+      const badge = document.getElementById('acc-role-badge');
+      badge.textContent = state.user.role;
+      badge.className = `text-[11px] font-extrabold px-2.5 py-1 rounded-full shrink-0 ${getRoleBadgeClass(state.user.role)}`;
+      document.getElementById('chg-old-pw').value = '';
+      document.getElementById('chg-new-pw').value = '';
+      document.getElementById('chg-confirm-pw').value = '';
+      document.getElementById('modal-account').classList.remove('hidden');
+    }
+
+    function closeAccountModal() {
+      document.getElementById('modal-account').classList.add('hidden');
+    }
+
+    async function handleChangePassword(event) {
+      if (event) event.preventDefault();
+      const oldPassword = document.getElementById('chg-old-pw').value;
+      const newPassword = document.getElementById('chg-new-pw').value;
+      const confirmPw = document.getElementById('chg-confirm-pw').value;
+      if (newPassword.length < 4) {
+        showToast('รหัสผ่านใหม่ต้องมีอย่างน้อย 4 ตัวอักษร', 'error');
+        return;
+      }
+      if (newPassword !== confirmPw) {
+        showToast('ยืนยันรหัสผ่านใหม่ไม่ตรงกัน', 'error');
+        return;
+      }
+
+      if (!state.apiUrl) {
+        const db = loadLocalDb();
+        const u = db.users.find((x) => x.username === state.user.username);
+        if (!u || String(u.password) !== String(oldPassword)) {
+          showToast('รหัสผ่านปัจจุบันไม่ถูกต้อง', 'error');
+          return;
+        }
+        u.password = newPassword;
+        state.users = db.users;
+        saveLocalDb(db);
+        closeAccountModal();
+        showToast('เปลี่ยนรหัสผ่านสำเร็จแล้ว', 'success');
+        return;
+      }
+
+      setLoading(true, 'กำลังอัปเดตรหัสผ่าน...');
+      try {
+        const res = await apiPost({ action: 'changePassword', oldPassword, newPassword });
+        if (res.status === 'ok') {
+          closeAccountModal();
+          showToast('เปลี่ยนรหัสผ่านเรียบร้อยแล้ว', 'success');
+        } else {
+          showToast(res.message || 'เปลี่ยนรหัสผ่านไม่สำเร็จ', 'error');
+        }
+      } catch (err) {
+        showToast(err.message, 'error');
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    function getRoleBadgeClass(role) {
+      if (role === 'ADMIN') return 'bg-purple-100 text-purple-700';
+      if (role === 'STAFF') return 'bg-blue-100 text-blue-700';
+      return 'bg-slate-200 text-slate-700';
+    }
+
+    function isRole(allowed) {
+      return state.user && allowed.includes((state.user.role || '').toUpperCase());
+    }
+
+    function applyRolePermissions() {
+      const role = state.user ? (state.user.role || 'VIEWER').toUpperCase() : 'VIEWER';
+      const isAdmin = role === 'ADMIN';
+      const canOperate = role === 'ADMIN' || role === 'STAFF';
+
+      // Header settings icon
+      const hdrSet = document.getElementById('btn-header-settings');
+      if (hdrSet) hdrSet.classList.toggle('hidden', !isAdmin);
+
+      // Home cards
+      const cardIn = document.getElementById('home-card-in');
+      const cardOut = document.getElementById('home-card-out');
+      if (cardIn) cardIn.classList.toggle('hidden', !canOperate);
+      if (cardOut) cardOut.classList.toggle('hidden', !canOperate);
+
+      const homeSet = document.getElementById('home-btn-settings');
+      const homeAcc = document.getElementById('home-btn-account');
+      if (homeSet) homeSet.classList.toggle('hidden', !isAdmin);
+      if (homeAcc) homeAcc.classList.toggle('hidden', isAdmin);
+
+      const masterSub = document.getElementById('home-master-sub');
+      if (masterSub) masterSub.textContent = isAdmin ? 'เพิ่ม/แก้/นำเข้า Excel' : 'ดูรายการสินค้า';
+
+      // Bottom nav
+      const navIn = document.getElementById('nav-btn-in');
+      const navOut = document.getElementById('nav-btn-out');
+      const navGrid = document.getElementById('bottom-nav-grid');
+      if (navIn) navIn.classList.toggle('hidden', !canOperate);
+      if (navOut) navOut.classList.toggle('hidden', !canOperate);
+      if (navGrid) {
+        navGrid.classList.remove('grid-cols-5', 'grid-cols-3');
+        navGrid.classList.add(canOperate ? 'grid-cols-5' : 'grid-cols-3');
+      }
+
+      // Master CRUD buttons
+      const btnAddM = document.getElementById('btn-master-add');
+      const bulkM = document.getElementById('master-bulk-actions');
+      if (btnAddM) btnAddM.classList.toggle('hidden', !isAdmin);
+      if (bulkM) bulkM.classList.toggle('hidden', !isAdmin);
+
+      // Balance import buttons (Admin only)
+      const btnBalTpl = document.getElementById('btn-bal-template');
+      const btnBalImp = document.getElementById('btn-bal-import');
+      const balGrid = document.getElementById('bal-excel-grid');
+      if (btnBalTpl) btnBalTpl.classList.toggle('hidden', !isAdmin);
+      if (btnBalImp) btnBalImp.classList.toggle('hidden', !isAdmin);
+      if (balGrid) {
+        balGrid.classList.remove('grid-cols-3', 'grid-cols-1');
+        balGrid.classList.add(isAdmin ? 'grid-cols-3' : 'grid-cols-1');
+      }
+
+      // Role badge on header & home
+      const roleDot = document.getElementById('header-role-dot');
+      if (roleDot) {
+        roleDot.className = `w-2 h-2 rounded-full shrink-0 ${isAdmin ? 'bg-purple-400' : (canOperate ? 'bg-sky-400' : 'bg-slate-400')}`;
+      }
+      const hdrOp = document.getElementById('header-operator');
+      if (hdrOp && state.user) hdrOp.textContent = state.user.displayName || state.user.username;
+      const homeRole = document.getElementById('home-hero-role-badge');
+      if (homeRole) {
+        homeRole.textContent = role;
+        homeRole.className = `text-[10px] font-bold px-2 py-0.5 rounded-full ${getRoleBadgeClass(role)}`;
+      }
+    }
+
+    /*************************************************************************
+     * 6. SYNC & AUTO-POLLING
+     *************************************************************************/
+    async function syncFromCloud(showToastMsg) {
+      if (!state.apiUrl) {
+        const db = loadLocalDb();
+        state.master = db.master;
+        state.lots = db.lots;
+        state.transactions = db.transactions;
+        state.users = db.users;
+        refreshAllUI();
+        if (showToastMsg) showToast('รีเฟรชข้อมูลโหมด Local เรียบร้อย', 'info');
+        return;
+      }
+      if (!state.user) return;
+      const icon = document.getElementById('header-sync-icon');
+      if (icon) icon.classList.add('animate-spin');
+      try {
+        const res = await apiGet({ username: state.user.username, token: state.user.token });
+        if (res.status === 'ok') {
+          applyCloudDataset(res);
+          if (showToastMsg) showToast(`ซิงค์ข้อมูลล่าสุดเรียบร้อย (${state.master.length} SKU)`, 'success');
+        } else if (res.status === 'auth_error' || res.status === 'auth_required') {
+          logoutUser();
+          showAuthScreen(res.message || 'เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่', false);
+        } else {
+          if (showToastMsg) showToast(res.message || 'ซิงค์ข้อมูลไม่สำเร็จ', 'error');
+        }
+      } catch (err) {
+        if (showToastMsg) showToast(`ซิงค์ไม่สำเร็จ: ${err.message}`, 'error');
+      } finally {
+        if (icon) icon.classList.remove('animate-spin');
+      }
+    }
+
+    function startAutoSync() {
+      if (state.syncTimer) {
+        clearInterval(state.syncTimer);
+        state.syncTimer = null;
+      }
+      if (state.apiUrl && state.syncSec > 0 && state.user) {
+        state.syncTimer = setInterval(() => {
+          if (!document.hidden && state.user) syncFromCloud(false);
+        }, state.syncSec * 1000);
+      }
+    }
+
+    /*************************************************************************
+     * 7. NAVIGATION & GLOBAL UI REFRESH
+     *************************************************************************/
+    function navigateTo(viewName) {
+      if (viewName === 'settings' && !isRole(['ADMIN'])) {
+        showToast('เฉพาะผู้ดูแลระบบ (ADMIN) เท่านั้นที่เข้าหน้าตั้งค่าได้', 'warn');
+        return;
+      }
+      if ((viewName === 'stock-in' || viewName === 'stock-out') && !isRole(['ADMIN', 'STAFF'])) {
+        showToast('สิทธิ์ VIEWER สามารถดูรายงานและ Export Excel ได้เท่านั้น', 'warn');
+        return;
+      }
+
+      state.currentView = viewName;
+      const views = ['home', 'stock-in', 'stock-out', 'stock-balance', 'master-data', 'settings'];
+      views.forEach((v) => {
+        const el = document.getElementById(`view-${v}`);
+        if (el) el.classList.toggle('hidden', v !== viewName);
+      });
+
+      const backBtn = document.getElementById('btn-header-home');
+      if (backBtn) backBtn.classList.toggle('hidden', viewName === 'home');
+
+      // Highlight bottom nav
+      document.querySelectorAll('.nav-btn').forEach((btn) => {
+        const active = btn.getAttribute('data-nav') === viewName;
+        btn.classList.toggle('text-blue-600', active);
+        btn.classList.toggle('font-bold', active);
+        btn.classList.toggle('text-slate-500', !active);
+      });
+
+      if (viewName === 'stock-balance') renderBalanceView();
+      if (viewName === 'master-data') renderMasterList();
+      if (viewName === 'settings') renderSettingsView();
+      if (viewName === 'stock-out') {
+        populateCustomerDatalist();
+        if (state.outSelected) renderOutLotsList();
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function refreshAllUI() {
+      // Version labels
+      document.querySelectorAll('.app-version-text').forEach((el) => { el.textContent = APP_VERSION; });
+      const buildEl = document.getElementById('setting-build-date');
+      if (buildEl) buildEl.textContent = BUILD_DATE;
+
+      // Sync dot & status
+      const dot = document.getElementById('sync-dot');
+      const statusText = document.getElementById('sync-status-text');
+      const gsBadge = document.getElementById('header-codegs-badge');
+      const homeBack = document.getElementById('home-backend-ver');
+      const setBack = document.getElementById('setting-backend-ver');
+      const setHint = document.getElementById('setting-backend-hint');
+
+      if (state.apiUrl) {
+        if (dot) dot.className = 'w-2 h-2 rounded-full bg-emerald-400 inline-block shrink-0';
+        if (statusText) statusText.textContent = `Google Sheets (${state.lastSyncTime || 'เชื่อมต่อแล้ว'} • ${state.master.length} SKU)`;
+        const isLatest = parseFloat(String(state.backendVersion).replace(/^v/i, '')) >= parseFloat(LATEST_CODE_GS_VERSION);
+        if (gsBadge) {
+          gsBadge.textContent = `GS: ${state.backendVersion}`;
+          gsBadge.className = isLatest
+            ? 'font-num text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 shrink-0'
+            : 'font-num text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-rose-500/25 text-rose-200 border border-rose-400/40 shrink-0';
+        }
+      } else {
+        if (dot) dot.className = 'w-2 h-2 rounded-full bg-amber-400 inline-block shrink-0';
+        if (statusText) statusText.textContent = `โหมดทดสอบ Local (${state.master.length} SKU)`;
+        if (gsBadge) {
+          gsBadge.textContent = 'GS: Local';
+          gsBadge.className = 'font-num text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-amber-500/20 text-amber-200 border border-amber-400/30 shrink-0';
+        }
+      }
+      if (homeBack) homeBack.textContent = state.backendVersion;
+      if (setBack) setBack.textContent = state.backendVersion;
+      if (setHint) setHint.textContent = `เวอร์ชันล่าสุดในแอป: v${LATEST_CODE_GS_VERSION}`;
+
+      // Home stats
+      const today = todayDateStr();
+      let totalSheets = 0;
+      let agedCount = 0;
+      state.lots.forEach((l) => {
+        const q = parseNum(l.qtyBalance);
+        if (q > 0) {
+          totalSheets += q;
+          if (diffDays(l.dateReceive, today) > 60) agedCount++;
+        }
+      });
+      const homeTotal = document.getElementById('home-total-sheets');
+      if (homeTotal) homeTotal.textContent = fmtNum(totalSheets);
+      const agedPill = document.getElementById('home-aged-pill');
+      const agedCntEl = document.getElementById('home-aged-count');
+      if (agedPill && agedCntEl) {
+        agedCntEl.textContent = fmtNum(agedCount);
+        agedPill.classList.toggle('hidden', agedCount === 0);
+      }
+      const homeMaster = document.getElementById('home-master-count');
+      if (homeMaster) homeMaster.textContent = `${fmtNum(state.master.length)} SKU`;
+
+      // Refresh current view
+      if (state.currentView === 'stock-balance') renderBalanceView();
+      if (state.currentView === 'master-data') renderMasterList();
+      if (state.currentView === 'settings') renderSettingsView();
+      if (state.currentView === 'stock-out') {
+        populateCustomerDatalist();
+        if (state.outSelected) renderOutLotsList();
+      }
+    }
+
+    /*************************************************************************
+     * 8. MATERIAL SEARCH, SELECTION & UNIT CONVERSION (STOCK IN / OUT)
+     *************************************************************************/
+    function findMaterialByCode(code) {
+      const target = normalizeCode(code);
+      if (!target) return null;
+      return state.master.find((m) =>
+        normalizeCode(m.barcode) === target || normalizeCode(m.material) === target
+      ) || null;
+    }
+
+    function handleMaterialSearch(mode, query) {
+      const box = document.getElementById(`${mode}-search-results`);
+      if (!box) return;
+      const q = String(query || '').trim().toLowerCase();
+      if (!q) {
+        box.classList.add('hidden');
+        box.innerHTML = '';
+        return;
+      }
+      const qNorm = normalizeCode(q);
+      const exact = state.master.find((m) => normalizeCode(m.barcode) === qNorm || normalizeCode(m.material) === qNorm);
+      if (exact && qNorm.length >= 8) {
+        selectMaterial(mode, exact.material);
+        return;
+      }
+      const matches = state.master.filter((m) => {
+        return (
+          String(m.material || '').toLowerCase().includes(q) ||
+          String(m.barcode || '').toLowerCase().includes(q) ||
+          String(m.description || '').toLowerCase().includes(q) ||
+          String(m.color || '').toLowerCase().includes(q)
+        );
+      }).slice(0, 30);
+
+      if (!matches.length) {
+        box.innerHTML = '<div class="p-3 text-xs text-slate-400 text-center">ไม่พบสินค้าที่ตรงกับคำค้นหา</div>';
+        box.classList.remove('hidden');
+        return;
+      }
+
+      box.innerHTML = matches.map((m) => `
+        <button type="button" onclick="selectMaterial('${mode}', '${escapeHtml(m.material)}')" class="w-full text-left px-3.5 py-2.5 hover:bg-blue-50 flex items-start justify-between gap-2 transition">
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="font-num font-extrabold text-xs text-slate-900">${escapeHtml(m.material)}</span>
+              <span class="font-num text-[11px] text-slate-400">${escapeHtml(m.barcode)}</span>
+            </div>
+            <p class="text-xs text-slate-700 truncate mt-0.5">${escapeHtml(m.description)}</p>
+          </div>
+          <span class="font-num text-[10px] font-bold px-2 py-0.5 rounded-lg bg-slate-200/80 text-slate-700 shrink-0">${fmtNum(m.eaPerPack)}/Pk</span>
+        </button>
+      `).join('');
+      box.classList.remove('hidden');
+    }
+
+    function selectMaterial(mode, materialNo) {
+      const m = state.master.find((x) => normalizeCode(x.material) === normalizeCode(materialNo));
+      if (!m) return;
+      if (mode === 'in') state.inSelected = m;
+      else {
+        state.outSelected = m;
+        state.outSelectedLotId = '';
+      }
+      const searchEl = document.getElementById(`${mode}-search`);
+      if (searchEl) searchEl.value = m.material;
+      const resBox = document.getElementById(`${mode}-search-results`);
+      if (resBox) { resBox.classList.add('hidden'); resBox.innerHTML = ''; }
+
+      document.getElementById(`${mode}-mat-no`).textContent = m.material;
+      document.getElementById(`${mode}-mat-barcode`).innerHTML = `<i class="fa-solid fa-barcode mr-1"></i>${escapeHtml(m.barcode || '-')}`;
+      document.getElementById(`${mode}-mat-desc`).textContent = m.description || '-';
+      document.getElementById(`${mode}-mat-meta`).textContent = [m.dimension, m.color, m.rank].filter(Boolean).join(' • ') || '-';
+      document.getElementById(`${mode}-rate-pack`).textContent = fmtNum(m.eaPerPack);
+      document.getElementById(`${mode}-rate-pallet`).textContent = m.packPerPallet > 0
+        ? `${fmtNum(m.packPerPallet)} (${fmtNum(m.eaPerPallet || (m.eaPerPack * m.packPerPallet))} แผ่น)`
+        : '-';
+      document.getElementById(`${mode}-selected-card`).classList.remove('hidden');
+
+      recalcQty(mode);
+      if (mode === 'out') renderOutLotsList();
+    }
+
+    function clearFormSelection(mode) {
+      if (mode === 'in') state.inSelected = null;
+      else {
+        state.outSelected = null;
+        state.outSelectedLotId = '';
+      }
+      const searchEl = document.getElementById(`${mode}-search`);
+      if (searchEl) searchEl.value = '';
+      const resBox = document.getElementById(`${mode}-search-results`);
+      if (resBox) { resBox.classList.add('hidden'); resBox.innerHTML = ''; }
+      const card = document.getElementById(`${mode}-selected-card`);
+      if (card) card.classList.add('hidden');
+      ['pallet', 'pack', 'ea'].forEach((k) => {
+        const el = document.getElementById(`${mode}-qty-${k}`);
+        if (el) el.value = '';
+      });
+      recalcQty(mode);
+      if (mode === 'out') {
+        const lotsBox = document.getElementById('out-lots-container');
+        if (lotsBox) {
+          lotsBox.innerHTML = '<div class="p-4 rounded-xl bg-slate-50 border border-dashed border-slate-300 text-center">กรุณาสแกนหรือเลือกสินค้าด้านบนเพื่อดูรายการล็อตคงเหลือ</div>';
+        }
+      }
+    }
+
+    function recalcQty(mode) {
+      const m = mode === 'in' ? state.inSelected : state.outSelected;
+      const pal = parseNum(document.getElementById(`${mode}-qty-pallet`).value);
+      const pk = parseNum(document.getElementById(`${mode}-qty-pack`).value);
+      const ea = parseNum(document.getElementById(`${mode}-qty-ea`).value);
+
+      const eaPerPack = m ? parseNum(m.eaPerPack) : 0;
+      const eaPerPallet = m ? (parseNum(m.eaPerPallet) || (eaPerPack * parseNum(m.packPerPallet))) : 0;
+      const totalEa = (pal * eaPerPallet) + (pk * eaPerPack) + ea;
+      const totalWeight = totalEa * (m ? parseNum(m.weight) : 0);
+
+      document.getElementById(`${mode}-total-ea`).textContent = fmtNum(totalEa);
+      document.getElementById(`${mode}-total-weight`).textContent = fmtNum(totalWeight, 2);
+      return { pallet: pal, pack: pk, ea, totalEa, totalWeight };
+    }
+
+    /*************************************************************************
+     * 9. STOCK IN — MULTI-ITEM CART & SUBMIT
+     *************************************************************************/
+    function buildInEntryFromForm() {
+      const m = state.inSelected;
+      if (!m) return null;
+      const calc = recalcQty('in');
+      if (calc.totalEa <= 0) return null;
+      return {
+        material: m.material,
+        barcode: m.barcode,
+        description: m.description,
+        pallet: calc.pallet,
+        pack: calc.pack,
+        ea: calc.ea,
+        totalEa: calc.totalEa,
+        totalWeight: calc.totalWeight
+      };
+    }
+
+    function addToInCart() {
+      if (!state.inSelected) {
+        showToast('กรุณาสแกนหรือเลือกสินค้าก่อนเพิ่มลงรายการ', 'warn');
+        return;
+      }
+      const entry = buildInEntryFromForm();
+      if (!entry) {
+        showToast('กรุณาระบุจำนวนสินค้ามากกว่า 0', 'warn');
+        return;
+      }
+      state.inCart.push(entry);
+      renderInCart();
+      clearFormSelection('in');
+      showToast(`เพิ่ม ${entry.material} (+${fmtNum(entry.totalEa)} แผ่น) ลงรายการรับเข้าแล้ว`, 'success');
+    }
+
+    function removeFromInCart(idx) {
+      state.inCart.splice(idx, 1);
+      renderInCart();
+    }
+
+    function clearInCart() {
+      state.inCart = [];
+      renderInCart();
+    }
+
+    function renderInCart() {
+      const card = document.getElementById('in-cart-card');
+      const list = document.getElementById('in-cart-list');
+      if (!state.inCart.length) {
+        card.classList.add('hidden');
+        list.innerHTML = '';
+        return;
+      }
+      card.classList.remove('hidden');
+      let sumEa = 0, sumW = 0;
+      list.innerHTML = state.inCart.map((it, idx) => {
+        sumEa += it.totalEa;
+        sumW += it.totalWeight;
+        return `
+          <div class="rounded-xl bg-slate-50 border border-slate-200 p-2.5 flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5">
+                <span class="font-num font-extrabold text-xs text-emerald-800">${escapeHtml(it.material)}</span>
+                <span class="font-num text-[11px] font-bold text-emerald-700 bg-emerald-100 px-1.5 py-0.5 rounded">+${fmtNum(it.totalEa)} แผ่น</span>
+              </div>
+              <p class="text-xs text-slate-600 truncate mt-0.5">${escapeHtml(it.description)}</p>
+              <p class="font-num text-[10px] text-slate-400">Pal: ${it.pallet} • Pk: ${it.pack} • Ea: ${it.ea}</p>
+            </div>
+            <button type="button" onclick="removeFromInCart(${idx})" class="w-8 h-8 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
+              <i class="fa-solid fa-trash-can text-xs"></i>
+            </button>
+          </div>
+        `;
+      }).join('');
+      document.getElementById('in-cart-count').textContent = fmtNum(state.inCart.length);
+      document.getElementById('in-cart-total-ea').textContent = fmtNum(sumEa);
+      document.getElementById('in-cart-total-weight').textContent = fmtNum(sumW, 2);
+    }
+
+    async function submitStockIn() {
+      const errBox = document.getElementById('in-error-box');
+      if (errBox) errBox.classList.add('hidden');
+
+      const items = state.inCart.slice();
+      const formEntry = buildInEntryFromForm();
+      if (formEntry) items.push(formEntry);
+
+      if (!items.length) {
+        showToast('กรุณาเลือกสินค้าและระบุจำนวนที่ต้องการรับเข้า', 'warn');
+        return;
+      }
+
+      const dateReceive = document.getElementById('in-date').value || todayDateStr();
+      const customer = (document.getElementById('in-customer').value || '').trim();
+      const note = (document.getElementById('in-note').value || '').trim();
+      const batchRef = genId('INB');
+      const ts = nowTimestampStr();
+      const op = state.user ? state.user.displayName : 'ไม่ระบุชื่อ';
+
+      const entries = items.map((it) => ({
+        txId: genId('IN'),
+        timestamp: ts,
+        lotId: genId('LOT'),
+        material: it.material,
+        barcode: it.barcode,
+        description: it.description,
+        pallet: it.pallet,
+        pack: it.pack,
+        ea: it.ea,
+        totalEa: it.totalEa,
+        dateReceive,
+        operator: op,
+        note,
+        customer,
+        batchRef
+      }));
+
+      if (!state.apiUrl) {
+        entries.forEach((en) => applyLocalStockIn(en));
+        saveLocalDb();
+        onStockInSuccess(entries, batchRef);
+        return;
+      }
+
+      setLoading(true, `กำลังบันทึกรับสินค้าเข้าคลัง (${entries.length} รายการ)...`);
+      try {
+        const res = entries.length === 1
+          ? await apiPost(Object.assign({ action: 'stockIn' }, entries[0]))
+          : await apiPost({ action: 'batchStockIn', batchRef, entries });
+
+        if (res.status === 'ok') {
+          applyCloudDataset(res);
+          onStockInSuccess(entries, batchRef);
+        } else if (res.status === 'auth_error') {
+          logoutUser();
+          showAuthScreen(res.message || 'เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่', false);
+        } else {
+          throw new Error(res.message || 'บันทึกไม่สำเร็จ');
+        }
+      } catch (err) {
+        if (errBox) {
+          document.getElementById('in-error-text').textContent = err.message;
+          errBox.classList.remove('hidden');
+        }
+        showToast(`บันทึก Stock In ไม่สำเร็จ: ${err.message}`, 'error');
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    function applyLocalStockIn(en) {
+      let existing = state.lots.find((l) =>
+        normalizeCode(l.material) === normalizeCode(en.material) &&
+        String(l.dateReceive).slice(0, 10) === String(en.dateReceive).slice(0, 10)
+      );
+      let lotId = en.lotId;
+      if (existing) {
+        existing.qtyBalance = parseNum(existing.qtyBalance) + parseNum(en.totalEa);
+        lotId = existing.lotId;
+      } else {
+        state.lots.push({
+          lotId,
+          material: en.material,
+          barcode: en.barcode,
+          description: en.description,
+          dateReceive: en.dateReceive,
+          qtyBalance: parseNum(en.totalEa),
+          lastIssueDate: ''
+        });
+      }
+      state.transactions.unshift({
+        txId: en.txId,
+        timestamp: en.timestamp,
+        type: 'IN',
+        lotId,
+        material: en.material,
+        barcode: en.barcode,
+        description: en.description,
+        pallet: en.pallet,
+        pack: en.pack,
+        ea: en.ea,
+        totalEa: en.totalEa,
+        dateReceive: en.dateReceive,
+        dateIssue: '',
+        agingDays: 0,
+        operator: en.operator,
+        note: en.note,
+        negativeFlag: 'NO',
+        negativeLog: '',
+        customer: en.customer,
+        batchRef: en.batchRef
+      });
+    }
+
+    function onStockInSuccess(entries, batchRef) {
+      const sumEa = entries.reduce((s, e) => s + parseNum(e.totalEa), 0);
+      state.inCart = [];
+      renderInCart();
+      clearFormSelection('in');
+      document.getElementById('in-note').value = '';
+      const lastBox = document.getElementById('in-last-saved-box');
+      const lastTxt = document.getElementById('in-last-saved-text');
+      if (lastTxt) lastTxt.textContent = `#${batchRef} • ${entries.length} รายการ (+${fmtNum(sumEa)} แผ่น)`;
+      if (lastBox) lastBox.classList.remove('hidden');
+      refreshAllUI();
+      showToast(`บันทึกรับเข้าสำเร็จ ${entries.length} รายการ (+${fmtNum(sumEa)} แผ่น)`, 'success');
+    }
+
+    /*************************************************************************
+     * 10. STOCK OUT — LOT SELECTION, MULTI-ITEM CART & CUSTOMER TRACKING
+     *************************************************************************/
+    function getReservedQtyForLot(lotId) {
+      return state.outCart
+        .filter((it) => it.lotId === lotId)
+        .reduce((sum, it) => sum + parseNum(it.totalEa), 0);
+    }
+
+    function renderOutLotsList() {
+      const box = document.getElementById('out-lots-container');
+      const m = state.outSelected;
+      if (!box || !m) return;
+      const today = todayDateStr();
+      const matLots = state.lots
+        .filter((l) => normalizeCode(l.material) === normalizeCode(m.material))
+        .sort((a, b) => String(a.dateReceive || '').localeCompare(String(b.dateReceive || '')));
+
+      if (!matLots.length) {
+        state.outSelectedLotId = 'NEW-NEG-LOT';
+        box.innerHTML = `
+          <div class="p-3.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 space-y-1">
+            <p class="font-bold text-xs"><i class="fa-solid fa-triangle-exclamation text-amber-600 mr-1"></i> ยังไม่มียอดคงเหลือของสินค้านี้ในคลัง</p>
+            <p class="text-[11px]">สามารถกรอกจำนวนเพื่อบันทึกจ่ายออกได้ (ระบบจะแจ้งเตือนและเก็บประวัติใน Negative Log)</p>
+          </div>
+        `;
+        return;
+      }
+
+      if (!state.outSelectedLotId || !matLots.some((l) => l.lotId === state.outSelectedLotId)) {
+        const firstPos = matLots.find((l) => parseNum(l.qtyBalance) - getReservedQtyForLot(l.lotId) > 0);
+        state.outSelectedLotId = (firstPos || matLots[0]).lotId;
+      }
+
+      box.innerHTML = matLots.map((l) => {
+        const reserved = getReservedQtyForLot(l.lotId);
+        const avail = parseNum(l.qtyBalance) - reserved;
+        const days = diffDays(l.dateReceive, today);
+        const bucket = getAgingBucket(days);
+        const ageCls = bucket === 'old' ? 'bg-rose-100 text-rose-700' : (bucket === 'warn' ? 'bg-amber-100 text-amber-700' : 'bg-emerald-100 text-emerald-700');
+        const selected = l.lotId === state.outSelectedLotId;
+        return `
+          <button type="button" onclick="selectOutLot('${escapeHtml(l.lotId)}')" class="w-full text-left p-3 rounded-xl border-2 transition flex items-center justify-between gap-2 ${selected ? 'border-orange-500 bg-orange-50/70 shadow-xs' : 'border-slate-200 bg-white hover:border-orange-300'}">
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="font-num font-extrabold text-xs text-slate-900">รับเข้า: ${escapeHtml(l.dateReceive || '-')}</span>
+                <span class="font-num text-[10px] font-bold px-2 py-0.5 rounded-full ${ageCls}">${days} วัน</span>
+              </div>
+              <p class="font-num text-[10px] text-slate-400 truncate mt-0.5">${escapeHtml(l.lotId)}</p>
+            </div>
+            <div class="text-right shrink-0">
+              <p class="font-num font-extrabold text-sm ${avail <= 0 ? 'text-rose-600' : 'text-slate-900'}">${fmtNum(avail)} <span class="text-[10px] font-normal text-slate-500">แผ่น</span></p>
+              ${reserved > 0 ? `<p class="font-num text-[10px] text-orange-600 font-bold">ในตะกร้า -${fmtNum(reserved)}</p>` : ''}
+            </div>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function selectOutLot(lotId) {
+      state.outSelectedLotId = lotId;
+      renderOutLotsList();
+    }
+
+    function buildOutEntryFromForm() {
+      const m = state.outSelected;
+      if (!m) return null;
+      const calc = recalcQty('out');
+      if (calc.totalEa <= 0) return null;
+      const lot = state.lots.find((l) => l.lotId === state.outSelectedLotId);
+      const reserved = lot ? getReservedQtyForLot(lot.lotId) : 0;
+      const avail = lot ? (parseNum(lot.qtyBalance) - reserved) : 0;
+      return {
+        lotId: lot ? lot.lotId : genId('LOT-NEG'),
+        dateReceive: lot ? lot.dateReceive : (document.getElementById('out-date').value || todayDateStr()),
+        material: m.material,
+        barcode: m.barcode,
+        description: m.description,
+        pallet: calc.pallet,
+        pack: calc.pack,
+        ea: calc.ea,
+        totalEa: calc.totalEa,
+        totalWeight: calc.totalWeight,
+        availBefore: avail,
+        willBeNegative: calc.totalEa > avail
+      };
+    }
+
+    function addToOutCart() {
+      if (!state.outSelected) {
+        showToast('กรุณาสแกนหรือเลือกสินค้าก่อนเพิ่มลงใบจ่ายสินค้า', 'warn');
+        return;
+      }
+      const entry = buildOutEntryFromForm();
+      if (!entry) {
+        showToast('กรุณาระบุจำนวนที่ต้องการจ่ายออกมากกว่า 0', 'warn');
+        return;
+      }
+      state.outCart.push(entry);
+      renderOutCart();
+      clearFormSelection('out');
+      showToast(`เพิ่ม ${entry.material} (-${fmtNum(entry.totalEa)} แผ่น) ลงใบจ่ายสินค้าแล้ว`, 'success');
+    }
+
+    function removeFromOutCart(idx) {
+      state.outCart.splice(idx, 1);
+      renderOutCart();
+      if (state.outSelected) renderOutLotsList();
+    }
+
+    function clearOutCart() {
+      state.outCart = [];
+      renderOutCart();
+      if (state.outSelected) renderOutLotsList();
+    }
+
+    function renderOutCart() {
+      const card = document.getElementById('out-cart-card');
+      const list = document.getElementById('out-cart-list');
+      if (!state.outCart.length) {
+        card.classList.add('hidden');
+        list.innerHTML = '';
+        return;
+      }
+      card.classList.remove('hidden');
+      let sumEa = 0, sumW = 0;
+      list.innerHTML = state.outCart.map((it, idx) => {
+        sumEa += it.totalEa;
+        sumW += it.totalWeight;
+        return `
+          <div class="rounded-xl ${it.willBeNegative ? 'bg-rose-50 border-rose-300' : 'bg-slate-50 border-slate-200'} border p-2.5 flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="font-num font-extrabold text-xs text-orange-800">${escapeHtml(it.material)}</span>
+                <span class="font-num text-[11px] font-bold text-orange-700 bg-orange-100 px-1.5 py-0.5 rounded">-${fmtNum(it.totalEa)} แผ่น</span>
+                ${it.willBeNegative ? '<span class="text-[10px] font-bold bg-rose-600 text-white px-1.5 py-0.5 rounded">ติดลบ</span>' : ''}
+              </div>
+              <p class="text-xs text-slate-600 truncate mt-0.5">${escapeHtml(it.description)}</p>
+              <p class="font-num text-[10px] text-slate-400">ล็อตรับเข้า: ${escapeHtml(it.dateReceive)} • Pal:${it.pallet} Pk:${it.pack} Ea:${it.ea}</p>
+            </div>
+            <button type="button" onclick="removeFromOutCart(${idx})" class="w-8 h-8 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
+              <i class="fa-solid fa-trash-can text-xs"></i>
+            </button>
+          </div>
+        `;
+      }).join('');
+      document.getElementById('out-cart-count').textContent = fmtNum(state.outCart.length);
+      document.getElementById('out-cart-total-ea').textContent = fmtNum(sumEa);
+      document.getElementById('out-cart-total-weight').textContent = fmtNum(sumW, 2);
+    }
+
+    function populateCustomerDatalist() {
+      const dl = document.getElementById('customer-history-list');
+      if (!dl) return;
+      const set = new Set();
+      state.transactions.forEach((t) => {
+        if (t.type === 'OUT' && t.customer) set.add(t.customer.trim());
+      });
+      dl.innerHTML = Array.from(set).slice(0, 50).map((c) => `<option value="${escapeHtml(c)}"></option>`).join('');
+    }
+
+    function submitStockOut() {
+      const errBox = document.getElementById('out-error-box');
+      if (errBox) errBox.classList.add('hidden');
+
+      const items = state.outCart.slice();
+      const formEntry = buildOutEntryFromForm();
+      if (formEntry) items.push(formEntry);
+
+      if (!items.length) {
+        showToast('กรุณาเลือกสินค้าและระบุจำนวนที่ต้องการจ่ายออก', 'warn');
+        return;
+      }
+
+      const hasNeg = items.some((it) => it.willBeNegative);
+      if (hasNeg) {
+        const negList = items.filter((it) => it.willBeNegative).map((it) => `${it.material} (-${fmtNum(it.totalEa)})`).join(', ');
+        openConfirmModal({
+          title: 'แจ้งเตือนสต็อกติดลบ (Negative Stock)',
+          message: `มีรายการที่จ่ายออกเกินยอดคงเหลือในล็อต (${negList}) ต้องการยืนยันและบันทึกเหตุผลใน Negative Log หรือไม่?`,
+          requireReason: true,
+          okText: 'ยืนยันจ่ายออก (ติดลบ)',
+          okClass: 'bg-rose-600 hover:bg-rose-700',
+          onConfirm: (reason) => executeStockOutCommit(items, reason)
+        });
+      } else {
+        executeStockOutCommit(items, '');
+      }
+    }
+
+    async function executeStockOutCommit(items, negReason) {
+      const errBox = document.getElementById('out-error-box');
+      const dateIssue = document.getElementById('out-date').value || todayDateStr();
+      const customer = (document.getElementById('out-customer').value || '').trim();
+      const note = (document.getElementById('out-note').value || '').trim();
+      const batchRef = genId('OUTB');
+      const ts = nowTimestampStr();
+      const op = state.user ? state.user.displayName : 'ไม่ระบุชื่อ';
+
+      const entries = items.map((it) => ({
+        txId: genId('OUT'),
+        timestamp: ts,
+        lotId: it.lotId,
+        material: it.material,
+        barcode: it.barcode,
+        description: it.description,
+        pallet: it.pallet,
+        pack: it.pack,
+        ea: it.ea,
+        totalEa: it.totalEa,
+        dateReceive: it.dateReceive,
+        dateIssue,
+        agingDays: diffDays(it.dateReceive, dateIssue),
+        operator: op,
+        note,
+        negativeFlag: it.willBeNegative ? 'YES' : 'NO',
+        negativeLog: it.willBeNegative ? (negReason || 'จ่ายเกินยอดคงเหลือ') : '',
+        customer,
+        batchRef
+      }));
+
+      if (!state.apiUrl) {
+        entries.forEach((en) => applyLocalStockOut(en));
+        saveLocalDb();
+        onStockOutSuccess(entries, batchRef, customer);
+        return;
+      }
+
+      setLoading(true, `กำลังบันทึกจ่ายสินค้าออก (${entries.length} รายการ)...`);
+      try {
+        const res = entries.length === 1
+          ? await apiPost(Object.assign({ action: 'stockOut' }, entries[0]))
+          : await apiPost({ action: 'batchStockOut', batchRef, entries });
+
+        if (res.status === 'ok') {
+          applyCloudDataset(res);
+          onStockOutSuccess(entries, batchRef, customer);
+        } else if (res.status === 'auth_error') {
+          logoutUser();
+          showAuthScreen(res.message || 'เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่', false);
+        } else {
+          throw new Error(res.message || 'บันทึกไม่สำเร็จ');
+        }
+      } catch (err) {
+        if (errBox) {
+          document.getElementById('out-error-text').textContent = err.message;
+          errBox.classList.remove('hidden');
+        }
+        showToast(`บันทึก Stock Out ไม่สำเร็จ: ${err.message}`, 'error');
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    function applyLocalStockOut(en) {
+      let lot = state.lots.find((l) => l.lotId === en.lotId);
+      if (lot) {
+        lot.qtyBalance = parseNum(lot.qtyBalance) - parseNum(en.totalEa);
+        lot.lastIssueDate = en.dateIssue;
+      } else {
+        state.lots.push({
+          lotId: en.lotId,
+          material: en.material,
+          barcode: en.barcode,
+          description: en.description,
+          dateReceive: en.dateReceive,
+          qtyBalance: -parseNum(en.totalEa),
+          lastIssueDate: en.dateIssue
+        });
+      }
+      state.transactions.unshift({
+        txId: en.txId,
+        timestamp: en.timestamp,
+        type: 'OUT',
+        lotId: en.lotId,
+        material: en.material,
+        barcode: en.barcode,
+        description: en.description,
+        pallet: en.pallet,
+        pack: en.pack,
+        ea: en.ea,
+        totalEa: en.totalEa,
+        dateReceive: en.dateReceive,
+        dateIssue: en.dateIssue,
+        agingDays: en.agingDays,
+        operator: en.operator,
+        note: en.note,
+        negativeFlag: en.negativeFlag,
+        negativeLog: en.negativeLog,
+        customer: en.customer,
+        batchRef: en.batchRef
+      });
+    }
+
+    function onStockOutSuccess(entries, batchRef, customer) {
+      const sumEa = entries.reduce((s, e) => s + parseNum(e.totalEa), 0);
+      state.outCart = [];
+      renderOutCart();
+      clearFormSelection('out');
+      document.getElementById('out-note').value = '';
+      const lastBox = document.getElementById('out-last-saved-box');
+      const lastTxt = document.getElementById('out-last-saved-text');
+      if (lastTxt) {
+        lastTxt.textContent = `#${batchRef}${customer ? ' • ' + customer : ''} • ${entries.length} รายการ (-${fmtNum(sumEa)} แผ่น)`;
+      }
+      if (lastBox) lastBox.classList.remove('hidden');
+      refreshAllUI();
+      showToast(`บันทึกจ่ายออกสำเร็จ ${entries.length} รายการ (-${fmtNum(sumEa)} แผ่น)`, 'success');
+    }
+
+    function startStockOutFromLot(material, lotId) {
+      if (!isRole(['ADMIN', 'STAFF'])) return;
+      navigateTo('stock-out');
+      selectMaterial('out', material);
+      selectOutLot(lotId);
+    }
+
+    /*************************************************************************
+     * 11. STOCK BALANCE, AGING & HISTORY REPORTS + EXCEL EXPORT/IMPORT
+     *************************************************************************/
+    function quickFilterAging(level) {
+      document.getElementById('bal-aging-filter').value = level;
+      switchBalanceTab('lots');
+    }
+
+    function switchBalanceTab(tab, onlyNeg) {
+      state.balanceTab = tab;
+      if (onlyNeg) state.historyFilter = 'NEG';
+      ['summary', 'lots', 'history'].forEach((t) => {
+        const btn = document.getElementById(`bal-tab-${t}`);
+        if (!btn) return;
+        const active = t === tab;
+        btn.className = active
+          ? 'py-2 rounded-lg text-xs font-bold transition bg-white text-blue-700 shadow-sm'
+          : 'py-2 rounded-lg text-xs font-bold transition text-slate-600';
+      });
+      const hBar = document.getElementById('bal-history-filter-bar');
+      if (hBar) hBar.classList.toggle('hidden', tab !== 'history');
+      if (tab === 'history') updateHistoryFilterBtns();
+      renderBalanceView();
+    }
+
+    function setHistoryFilter(f) {
+      state.historyFilter = f;
+      updateHistoryFilterBtns();
+      renderBalanceView();
+    }
+
+    function updateHistoryFilterBtns() {
+      document.querySelectorAll('.hfilter-btn').forEach((btn) => {
+        const active = btn.getAttribute('data-hfilter') === state.historyFilter;
+        btn.className = active
+          ? 'hfilter-btn px-3 py-1 rounded-full text-xs font-bold bg-slate-800 text-white'
+          : 'hfilter-btn px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-600';
+      });
+    }
+
+    function filterByBatchRef(batchRef) {
+      const inp = document.getElementById('bal-search');
+      if (inp) inp.value = batchRef;
+      switchBalanceTab('history');
+    }
+
+    function renderBalanceView() {
+      const today = todayDateStr();
+      const masterMap = {};
+      state.master.forEach((m) => { masterMap[normalizeCode(m.material)] = m; });
+
+      // Compute KPIs
+      let totalEa = 0, totalKg = 0, agedEa = 0, agedLots = 0, activeLots = 0;
+      let freshCnt = 0, warnCnt = 0, oldCnt = 0;
+      const skuSet = new Set();
+
+      state.lots.forEach((l) => {
+        const q = parseNum(l.qtyBalance);
+        if (q <= 0) return;
+        activeLots++;
+        skuSet.add(normalizeCode(l.material));
+        totalEa += q;
+        const m = masterMap[normalizeCode(l.material)];
+        totalKg += q * (m ? parseNum(m.weight) : 0);
+        const days = diffDays(l.dateReceive, today);
+        const b = getAgingBucket(days);
+        if (b === 'old') { oldCnt++; agedLots++; agedEa += q; }
+        else if (b === 'warn') warnCnt++;
+        else freshCnt++;
+      });
+
+      const negLogs = state.transactions.filter((t) => String(t.negativeFlag).toUpperCase() === 'YES').length;
+
+      document.getElementById('kpi-total-ea').textContent = fmtNum(totalEa);
+      document.getElementById('kpi-total-weight').textContent = `${fmtNum(totalKg / 1000, 2)} ตัน`;
+      document.getElementById('kpi-active-skus').textContent = fmtNum(skuSet.size);
+      document.getElementById('kpi-active-lots').textContent = `${fmtNum(activeLots)} ล็อต`;
+      document.getElementById('kpi-aged-ea').textContent = fmtNum(agedEa);
+      document.getElementById('kpi-aged-lots').textContent = `${fmtNum(agedLots)} ล็อต`;
+      document.getElementById('kpi-neg-logs').textContent = fmtNum(negLogs);
+
+      const totL = freshCnt + warnCnt + oldCnt || 1;
+      document.getElementById('aging-bar-fresh').style.width = `${(freshCnt / totL) * 100}%`;
+      document.getElementById('aging-bar-warn').style.width = `${(warnCnt / totL) * 100}%`;
+      document.getElementById('aging-bar-old').style.width = `${(oldCnt / totL) * 100}%`;
+      document.getElementById('aging-count-fresh').textContent = fmtNum(freshCnt);
+      document.getElementById('aging-count-warn').textContent = fmtNum(warnCnt);
+      document.getElementById('aging-count-old').textContent = fmtNum(oldCnt);
+
+      if (state.balanceTab === 'summary') renderBalanceSummaryTab(masterMap, today);
+      else if (state.balanceTab === 'lots') renderBalanceLotsTab(masterMap, today);
+      else renderBalanceHistoryTab();
+    }
+
+    function renderBalanceSummaryTab(masterMap, today) {
+      const container = document.getElementById('bal-list-container');
+      const q = (document.getElementById('bal-search').value || '').trim().toLowerCase();
+      const ageFilter = document.getElementById('bal-aging-filter').value;
+
+      const grouped = {};
+      state.lots.forEach((l) => {
+        const qty = parseNum(l.qtyBalance);
+        if (qty === 0) return;
+        const k = normalizeCode(l.material);
+        const days = diffDays(l.dateReceive, today);
+        if (!grouped[k]) {
+          const m = masterMap[k] || {};
+          grouped[k] = {
+            material: l.material,
+            barcode: l.barcode || m.barcode || '',
+            description: l.description || m.description || '',
+            eaPerPack: parseNum(m.eaPerPack),
+            eaPerPallet: parseNum(m.eaPerPallet) || (parseNum(m.eaPerPack) * parseNum(m.packPerPallet)),
+            weight: parseNum(m.weight),
+            qty: 0,
+            lotCount: 0,
+            maxDays: 0
+          };
+        }
+        grouped[k].qty += qty;
+        grouped[k].lotCount++;
+        if (qty > 0 && days > grouped[k].maxDays) grouped[k].maxDays = days;
+      });
+
+      const list = Object.values(grouped).filter((it) => {
+        if (ageFilter !== 'all' && getAgingBucket(it.maxDays) !== ageFilter) return false;
+        if (!q) return true;
+        return (
+          String(it.material).toLowerCase().includes(q) ||
+          String(it.barcode).toLowerCase().includes(q) ||
+          String(it.description).toLowerCase().includes(q)
+        );
+      }).sort((a, b) => b.qty - a.qty);
+
+      if (!list.length) {
+        container.innerHTML = '<div class="p-6 text-center text-xs text-slate-400">ไม่พบรายการคงเหลือที่ตรงกับเงื่อนไข</div>';
+        return;
+      }
+
+      container.innerHTML = list.map((it) => {
+        const b = getAgingBucket(it.maxDays);
+        const ageCls = b === 'old' ? 'bg-rose-100 text-rose-700' : (b === 'warn' ? 'bg-amber-100 text-amber-700' : 'bg-emerald-100 text-emerald-700');
+        const pkText = it.eaPerPack > 0 ? `${fmtNum(it.qty / it.eaPerPack, 1)} Pk` : '';
+        const palText = it.eaPerPallet > 0 ? `${fmtNum(it.qty / it.eaPerPallet, 1)} Pal` : '';
+        return `
+          <div class="rounded-2xl border border-slate-200 p-3.5 bg-slate-50/50 space-y-1.5">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="font-num font-extrabold text-xs text-blue-900 bg-blue-50 px-2 py-0.5 rounded-lg border border-blue-200">${escapeHtml(it.material)}</span>
+                  <span class="font-num text-[10px] font-bold px-2 py-0.5 rounded-full ${ageCls}">อายุสูงสุด ${it.maxDays} วัน</span>
+                  <span class="font-num text-[10px] text-slate-500">${it.lotCount} ล็อต</span>
+                </div>
+                <p class="font-bold text-xs text-slate-800 mt-1">${escapeHtml(it.description)}</p>
+              </div>
+              <div class="text-right shrink-0">
+                <p class="font-num font-extrabold text-lg ${it.qty < 0 ? 'text-rose-600' : 'text-blue-700'}">${fmtNum(it.qty)}</p>
+                <p class="text-[10px] text-slate-500 font-num">${[palText, pkText].filter(Boolean).join(' • ') || 'แผ่น'}</p>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderBalanceLotsTab(masterMap, today) {
+      const container = document.getElementById('bal-list-container');
+      const q = (document.getElementById('bal-search').value || '').trim().toLowerCase();
+      const ageFilter = document.getElementById('bal-aging-filter').value;
+      const canOut = isRole(['ADMIN', 'STAFF']);
+
+      const list = state.lots
+        .filter((l) => parseNum(l.qtyBalance) !== 0)
+        .map((l) => Object.assign({}, l, { days: diffDays(l.dateReceive, today) }))
+        .filter((l) => {
+          if (ageFilter !== 'all' && getAgingBucket(l.days) !== ageFilter) return false;
+          if (!q) return true;
+          return (
+            String(l.material).toLowerCase().includes(q) ||
+            String(l.barcode).toLowerCase().includes(q) ||
+            String(l.description).toLowerCase().includes(q) ||
+            String(l.lotId).toLowerCase().includes(q)
+          );
+        })
+        .sort((a, b) => b.days - a.days);
+
+      if (!list.length) {
+        container.innerHTML = '<div class="p-6 text-center text-xs text-slate-400">ไม่พบรายการล็อตคงเหลือ</div>';
+        return;
+      }
+
+      container.innerHTML = list.map((l) => {
+        const b = getAgingBucket(l.days);
+        const ageCls = b === 'old' ? 'bg-rose-100 text-rose-700' : (b === 'warn' ? 'bg-amber-100 text-amber-700' : 'bg-emerald-100 text-emerald-700');
+        return `
+          <div class="rounded-2xl border border-slate-200 p-3.5 bg-white space-y-2">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="font-num font-extrabold text-xs text-slate-900">${escapeHtml(l.material)}</span>
+                  <span class="font-num text-[10px] font-bold px-2 py-0.5 rounded-full ${ageCls}">${l.days} วัน</span>
+                </div>
+                <p class="text-xs text-slate-700 mt-0.5">${escapeHtml(l.description)}</p>
+                <p class="font-num text-[10px] text-slate-400 mt-0.5">รับเข้า: ${escapeHtml(l.dateReceive)} • ${escapeHtml(l.lotId)}</p>
+              </div>
+              <div class="text-right shrink-0 space-y-1.5">
+                <p class="font-num font-extrabold text-base ${parseNum(l.qtyBalance) < 0 ? 'text-rose-600' : 'text-blue-700'}">${fmtNum(l.qtyBalance)} <span class="text-[10px] font-normal text-slate-500">แผ่น</span></p>
+                ${canOut ? `<button type="button" onclick="startStockOutFromLot('${escapeHtml(l.material)}', '${escapeHtml(l.lotId)}')" class="px-2.5 py-1 rounded-lg bg-orange-50 hover:bg-orange-100 text-orange-700 border border-orange-200 font-bold text-[10px]">จ่ายล็อตนี้ &rarr;</button>` : ''}
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderBalanceHistoryTab() {
+      const container = document.getElementById('bal-list-container');
+      const q = (document.getElementById('bal-search').value || '').trim().toLowerCase();
+
+      const list = state.transactions.filter((t) => {
+        if (state.historyFilter === 'IN' && t.type !== 'IN') return false;
+        if (state.historyFilter === 'OUT' && t.type !== 'OUT') return false;
+        if (state.historyFilter === 'NEG' && String(t.negativeFlag).toUpperCase() !== 'YES') return false;
+        if (!q) return true;
+        return (
+          String(t.material || '').toLowerCase().includes(q) ||
+          String(t.barcode || '').toLowerCase().includes(q) ||
+          String(t.description || '').toLowerCase().includes(q) ||
+          String(t.customer || '').toLowerCase().includes(q) ||
+          String(t.batchRef || '').toLowerCase().includes(q) ||
+          String(t.operator || '').toLowerCase().includes(q) ||
+          String(t.note || '').toLowerCase().includes(q)
+        );
+      }).slice(0, 150);
+
+      if (!list.length) {
+        container.innerHTML = '<div class="p-6 text-center text-xs text-slate-400">ไม่พบประวัติการทำรายการ</div>';
+        return;
+      }
+
+      container.innerHTML = list.map((t) => {
+        const isIn = t.type === 'IN';
+        const isNeg = String(t.negativeFlag).toUpperCase() === 'YES';
+        return `
+          <div class="rounded-2xl border ${isNeg ? 'border-rose-300 bg-rose-50/40' : 'border-slate-200 bg-white'} p-3 space-y-1.5">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-md ${isIn ? 'bg-emerald-100 text-emerald-700' : 'bg-orange-100 text-orange-700'}">${isIn ? 'IN' : 'OUT'}</span>
+                  <span class="font-num font-extrabold text-xs text-slate-900">${escapeHtml(t.material)}</span>
+                  ${t.batchRef ? `<button type="button" onclick="filterByBatchRef('${escapeHtml(t.batchRef)}')" class="font-num text-[10px] font-bold px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100">#${escapeHtml(t.batchRef)}</button>` : ''}
+                  ${isNeg ? '<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-600 text-white">⚠️ ติดลบ</span>' : ''}
+                </div>
+                <p class="text-xs text-slate-700 mt-0.5">${escapeHtml(t.description)}</p>
+                ${t.customer ? `<p class="text-[11px] font-bold text-orange-700 mt-0.5"><i class="fa-solid fa-store mr-1"></i>${escapeHtml(t.customer)}</p>` : ''}
+                <p class="font-num text-[10px] text-slate-400 mt-0.5">${escapeHtml(t.timestamp)} • โดย ${escapeHtml(t.operator || '-')}</p>
+                ${t.note ? `<p class="text-[11px] text-slate-500">หมายเหตุ: ${escapeHtml(t.note)}</p>` : ''}
+                ${isNeg && t.negativeLog ? `<p class="text-[11px] font-bold text-rose-700">เหตุผลติดลบ: ${escapeHtml(t.negativeLog)}</p>` : ''}
+              </div>
+              <div class="text-right shrink-0">
+                <p class="font-num font-extrabold text-sm ${isIn ? 'text-emerald-600' : 'text-orange-600'}">${isIn ? '+' : '-'}${fmtNum(t.totalEa)}</p>
+                <p class="font-num text-[10px] text-slate-400">แผ่น</p>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function exportBalanceExcel() {
+      if (typeof XLSX === 'undefined') {
+        showToast('กำลังโหลดไลบรารี Excel กรุณาลองอีกครั้ง', 'warn');
+        return;
+      }
+      const today = todayDateStr();
+      const wb = XLSX.utils.book_new();
+
+      // Sheet 1: Summary
+      const grouped = {};
+      state.lots.forEach((l) => {
+        const q = parseNum(l.qtyBalance);
+        if (q === 0) return;
+        const k = normalizeCode(l.material);
+        if (!grouped[k]) grouped[k] = { Material: l.material, Barcode: l.barcode, Description: l.description, Total_Balance_Ea: 0, Lots: 0 };
+        grouped[k].Total_Balance_Ea += q;
+        grouped[k].Lots++;
+      });
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(Object.values(grouped)), '1_Stock_Summary');
+
+      // Sheet 2: Lots & Aging
+      const lotsRows = state.lots.map((l) => ({
+        Lot_ID: l.lotId,
+        Material: l.material,
+        Barcode: l.barcode,
+        Description: l.description,
+        Date_Receive: l.dateReceive,
+        Qty_Balance: parseNum(l.qtyBalance),
+        Aging_Days: diffDays(l.dateReceive, today),
+        Last_Issue_Date: l.lastIssueDate || ''
+      }));
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(lotsRows), '2_Aging_by_Lot');
+
+      // Sheet 3: Transactions
+      const txRows = state.transactions.map((t) => ({
+        Tx_ID: t.txId,
+        Batch_Ref: t.batchRef || '',
+        Timestamp: t.timestamp,
+        Type: t.type,
+        Customer_Store: t.customer || '',
+        Lot_ID: t.lotId,
+        Material: t.material,
+        Barcode: t.barcode,
+        Description: t.description,
+        Pallet: t.pallet,
+        Pack: t.pack,
+        Ea: t.ea,
+        Total_Ea: t.totalEa,
+        Date_Receive: t.dateReceive,
+        Date_Issue: t.dateIssue,
+        Aging_Days: t.agingDays,
+        Operator: t.operator,
+        Note: t.note,
+        Negative_Flag: t.negativeFlag,
+        Negative_Log: t.negativeLog
+      }));
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(txRows), '3_Transactions');
+
+      XLSX.writeFile(wb, `Warehouse_Balance_${today}.xlsx`);
+      showToast('ส่งออกไฟล์ Excel เรียบร้อยแล้ว', 'success');
+    }
+
+    function downloadStockTemplate() {
+      if (typeof XLSX === 'undefined') { showToast('กำลังโหลดไลบรารี Excel...', 'warn'); return; }
+      const wb = XLSX.utils.book_new();
+      const sample = [
+        { Type: 'IN', Material: '8203020201', Pallet: 1, Pack: 0, Ea: 0, Date: todayDateStr(), Customer_Store: 'โรงงานสระบุรี', Note: 'ยอดยกมา' }
+      ];
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(sample), 'Stock_Import');
+      XLSX.writeFile(wb, 'Stock_Import_Template.xlsx');
+    }
+
+    function handleImportStockFile(event) {
+      const file = event.target.files && event.target.files[0];
+      event.target.value = '';
+      if (!file || typeof XLSX === 'undefined') return;
+      const reader = new FileReader();
+      reader.onload = async (e) => {
+        try {
+          const wb = XLSX.read(e.target.result, { type: 'array' });
+          const ws = wb.Sheets[wb.SheetNames[0]];
+          const rows = XLSX.utils.sheet_to_json(ws, { defval: '' });
+          const entries = [];
+          const ts = nowTimestampStr();
+          const op = state.user ? state.user.displayName : '';
+          rows.forEach((r) => {
+            const code = String(r.Material || r.material || r.Barcode || '').trim();
+            if (!code) return;
+            const m = findMaterialByCode(code);
+            const pal = parseNum(r.Pallet || r.pallet);
+            const pk = parseNum(r.Pack || r.pack);
+            const ea = parseNum(r.Ea || r.ea);
+            const eaPk = m ? parseNum(m.eaPerPack) : 0;
+            const eaPal = m ? (parseNum(m.eaPerPallet) || eaPk * parseNum(m.packPerPallet)) : 0;
+            const totalEa = (pal * eaPal) + (pk * eaPk) + ea;
+            if (totalEa <= 0) return;
+            const type = String(r.Type || 'IN').toUpperCase() === 'OUT' ? 'OUT' : 'IN';
+            const dt = String(r.Date || todayDateStr()).slice(0, 10);
+            entries.push({
+              type,
+              txId: genId(type),
+              timestamp: ts,
+              lotId: genId('LOT'),
+              material: m ? m.material : code,
+              barcode: m ? m.barcode : '',
+              description: m ? m.description : code,
+              pallet: pal,
+              pack: pk,
+              ea,
+              totalEa,
+              dateReceive: dt,
+              dateIssue: type === 'OUT' ? dt : '',
+              agingDays: 0,
+              operator: op,
+              note: String(r.Note || 'Import Excel'),
+              customer: String(r.Customer_Store || r.Customer || ''),
+              batchRef: genId('IMP')
+            });
+          });
+          if (!entries.length) { showToast('ไม่พบแถวข้อมูลที่ถูกต้องในไฟล์', 'warn'); return; }
+
+          if (!state.apiUrl) {
+            entries.forEach((en) => en.type === 'OUT' ? applyLocalStockOut(en) : applyLocalStockIn(en));
+            saveLocalDb();
+            refreshAllUI();
+            showToast(`นำเข้าสต็อกสำเร็จ ${entries.length} รายการ`, 'success');
+            return;
+          }
+          setLoading(true, `กำลังอัปโหลดสต็อก ${entries.length} รายการ...`);
+          const res = await apiPost({ action: 'bulkStock', entries });
+          if (res.status === 'ok') {
+            applyCloudDataset(res);
+            showToast(`นำเข้าสต็อกสำเร็จ ${entries.length} รายการ`, 'success');
+          } else {
+            showToast(res.message || 'นำเข้าไม่สำเร็จ', 'error');
+          }
+        } catch (err) {
+          showToast(`อ่านไฟล์ไม่สำเร็จ: ${err.message}`, 'error');
+        } finally {
+          setLoading(false);
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    /*************************************************************************
+     * 12. MASTER MATERIAL MANAGEMENT
+     *************************************************************************/
+    function renderMasterList() {
+      const container = document.getElementById('master-list-container');
+      const countEl = document.getElementById('master-count-label');
+      const q = (document.getElementById('master-search').value || '').trim().toLowerCase();
+      const isAdmin = isRole(['ADMIN']);
+
+      const filtered = state.master.filter((m) => {
+        if (!q) return true;
+        return (
+          String(m.material || '').toLowerCase().includes(q) ||
+          String(m.barcode || '').toLowerCase().includes(q) ||
+          String(m.description || '').toLowerCase().includes(q) ||
+          String(m.color || '').toLowerCase().includes(q)
+        );
+      });
+      if (countEl) countEl.textContent = `${fmtNum(filtered.length)} รายการ`;
+
+      const slice = filtered.slice(0, 80);
+      if (!slice.length) {
+        container.innerHTML = '<div class="p-6 text-center text-xs text-slate-400">ไม่พบข้อมูลสินค้า</div>';
+        return;
+      }
+
+      container.innerHTML = slice.map((m) => `
+        <div class="rounded-2xl border border-slate-200 p-3 bg-slate-50/60 flex items-start justify-between gap-2">
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="font-num font-extrabold text-xs text-violet-900 bg-violet-100 px-2 py-0.5 rounded-lg">${escapeHtml(m.material)}</span>
+              <span class="font-num text-[11px] text-slate-500">${escapeHtml(m.barcode || '-')}</span>
+              ${m.rank ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-200 text-slate-700">${escapeHtml(m.rank)}</span>` : ''}
+            </div>
+            <p class="font-bold text-xs text-slate-800 mt-1">${escapeHtml(m.description)}</p>
+            <p class="font-num text-[10px] text-slate-500 mt-0.5">
+              ${fmtNum(m.eaPerPack)} แผ่น/Pk • ${fmtNum(m.packPerPallet)} Pk/Pal (${fmtNum(m.eaPerPallet)} แผ่น/Pal) • ${fmtNum(m.weight, 2)} kg
+            </p>
+          </div>
+          ${isAdmin ? `
+            <div class="flex items-center gap-1 shrink-0">
+              <button type="button" onclick="openMasterFormModal('${escapeHtml(m.material)}')" class="w-8 h-8 rounded-lg bg-white border border-slate-200 text-blue-600 hover:bg-blue-50 flex items-center justify-center"><i class="fa-solid fa-pen text-xs"></i></button>
+              <button type="button" onclick="deleteMasterItem('${escapeHtml(m.material)}')" class="w-8 h-8 rounded-lg bg-white border border-slate-200 text-rose-600 hover:bg-rose-50 flex items-center justify-center"><i class="fa-solid fa-trash text-xs"></i></button>
+            </div>
+          ` : ''}
+        </div>
+      `).join('');
+
+      if (filtered.length > 80) {
+        container.innerHTML += `<p class="text-center text-[11px] text-slate-400 py-2">แสดง 80 จาก ${fmtNum(filtered.length)} รายการ (พิมพ์ค้นหาเพื่อกรองเพิ่มเติม)</p>`;
+      }
+    }
+
+    function openMasterFormModal(materialNo) {
+      const m = materialNo ? state.master.find((x) => x.material === materialNo) : null;
+      document.getElementById('master-modal-title').textContent = m ? 'แก้ไขข้อมูลสินค้า (Master)' : 'เพิ่มข้อมูลสินค้า (Master)';
+      document.getElementById('mf-orig-mat').value = m ? m.material : '';
+      document.getElementById('mf-material').value = m ? m.material : '';
+      document.getElementById('mf-barcode').value = m ? m.barcode : '';
+      document.getElementById('mf-desc').value = m ? m.description : '';
+      document.getElementById('mf-rank').value = m ? m.rank : '';
+      document.getElementById('mf-dimension').value = m ? m.dimension : '';
+      document.getElementById('mf-color').value = m ? m.color : '';
+      document.getElementById('mf-eapack').value = m ? m.eaPerPack : '';
+      document.getElementById('mf-packpallet').value = m ? m.packPerPallet : '';
+      document.getElementById('mf-eapallet').value = m ? m.eaPerPallet : '';
+      document.getElementById('mf-weight').value = m ? m.weight : '';
+      document.getElementById('modal-master-form').classList.remove('hidden');
+    }
+
+    function closeMasterFormModal() {
+      document.getElementById('modal-master-form').classList.add('hidden');
+    }
+
+    function autoCalcMasterPallet() {
+      const eaPk = parseNum(document.getElementById('mf-eapack').value);
+      const pkPal = parseNum(document.getElementById('mf-packpallet').value);
+      if (eaPk > 0 && pkPal > 0) {
+        document.getElementById('mf-eapallet').value = eaPk * pkPal;
+      }
+    }
+
+    async function saveMasterForm() {
+      const origMaterial = document.getElementById('mf-orig-mat').value.trim();
+      const item = {
+        material: document.getElementById('mf-material').value.trim(),
+        barcode: document.getElementById('mf-barcode').value.trim(),
+        description: document.getElementById('mf-desc').value.trim(),
+        rank: document.getElementById('mf-rank').value.trim(),
+        dimension: document.getElementById('mf-dimension').value.trim(),
+        color: document.getElementById('mf-color').value.trim(),
+        eaPerPack: parseNum(document.getElementById('mf-eapack').value),
+        packPerPallet: parseNum(document.getElementById('mf-packpallet').value),
+        eaPerPallet: parseNum(document.getElementById('mf-eapallet').value),
+        weight: parseNum(document.getElementById('mf-weight').value)
+      };
+      if (!item.material || !item.description) {
+        showToast('กรุณาระบุ Material No. และ Description', 'warn');
+        return;
+      }
+
+      if (!state.apiUrl) {
+        const idx = state.master.findIndex((x) => x.material === (origMaterial || item.material));
+        if (idx >= 0) state.master[idx] = item;
+        else state.master.push(item);
+        saveLocalDb();
+        closeMasterFormModal();
+        refreshAllUI();
+        showToast('บันทึกข้อมูลสินค้าเรียบร้อย', 'success');
+        return;
+      }
+
+      setLoading(true, 'กำลังบันทึก Master Material...');
+      try {
+        const res = await apiPost({ action: 'upsertMaster', origMaterial, item });
+        if (res.status === 'ok') {
+          applyCloudDataset(res);
+          closeMasterFormModal();
+          showToast('บันทึกข้อมูลสินค้าเรียบร้อย', 'success');
+        } else {
+          showToast(res.message || 'บันทึกไม่สำเร็จ', 'error');
+        }
+      } catch (err) {
+        showToast(err.message, 'error');
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    function deleteMasterItem(materialNo) {
+      openConfirmModal({
+        title: 'ยืนยันการลบสินค้า Master',
+        message: `ต้องการลบสินค้า Material "${materialNo}" ออกจากตาราง Master หรือไม่?`,
+        okText: 'ลบสินค้า',
+        okClass: 'bg-rose-600 hover:bg-rose-700',
+        onConfirm: async () => {
+          if (!state.apiUrl) {
+            state.master = state.master.filter((x) => x.material !== materialNo);
+            saveLocalDb();
+            refreshAllUI();
+            showToast('ลบข้อมูลสินค้าเรียบร้อย', 'success');
+            return;
+          }
+          setLoading(true, 'กำลังลบข้อมูลสินค้า...');
+          try {
+            const res = await apiPost({ action: 'deleteMaster', material: materialNo });
+            if (res.status === 'ok') {
+              applyCloudDataset(res);
+              showToast('ลบข้อมูลสินค้าเรียบร้อย', 'success');
+            } else {
+              showToast(res.message || 'ลบไม่สำเร็จ', 'error');
+            }
+          } catch (err) {
+            showToast(err.message, 'error');
+          } finally {
+            setLoading(false);
+          }
+        }
+      });
+    }
+
+    function downloadMasterTemplate() {
+      if (typeof XLSX === 'undefined') { showToast('กำลังโหลดไลบรารี Excel...', 'warn'); return; }
+      const wb = XLSX.utils.book_new();
+      const rows = [
+        { Rank: 'MTO', 'Barcode no.': '8856846006810', Material: '8203020201', Description: 'ไม้พื้นคอนวูด หน้า4"', Dimension: '25X100X3050 MM', 'Ea./Pack': 4, 'No. Pack/Pallet': 30, 'Ea./Pallet': 120, 'Weight(kg.)': 8.5, Color: 'ธรรมชาติ' }
+      ];
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'barcode');
+      XLSX.writeFile(wb, 'Master_Barcode_Template.xlsx');
+    }
+
+    function handleImportMasterFile(event) {
+      const file = event.target.files && event.target.files[0];
+      event.target.value = '';
+      if (!file || typeof XLSX === 'undefined') return;
+      const reader = new FileReader();
+      reader.onload = async (e) => {
+        try {
+          const wb = XLSX.read(e.target.result, { type: 'array' });
+          const sheetName = wb.SheetNames.find((n) => n.toLowerCase().includes('barcode')) || wb.SheetNames[0];
+          const rows = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { defval: '' });
+          const items = rows.map((r) => {
+            const get = (keys) => {
+              const foundKey = Object.keys(r).find((k) => keys.some((x) => k.toLowerCase().includes(x)));
+              return foundKey ? r[foundKey] : '';
+            };
+            const barcode = String(get(['barcode']) || '').trim();
+            const material = String(get(['material']) || barcode).trim();
+            const eaPk = parseNum(get(['ea./pack', 'ea/pack']));
+            const pkPal = parseNum(get(['pack/pallet', 'no. pack']));
+            const eaPal = parseNum(get(['ea./pallet', 'ea/pallet'])) || (eaPk * pkPal);
+            return {
+              rank: String(get(['rank']) || '').trim(),
+              barcode,
+              material,
+              description: String(get(['description', 'desc']) || '').trim(),
+              dimension: String(get(['dimension']) || '').trim(),
+              eaPerPack: eaPk,
+              packPerPallet: pkPal,
+              eaPerPallet: eaPal,
+              weight: parseNum(get(['weight'])),
+              color: String(get(['color']) || '').trim()
+            };
+          }).filter((it) => it.material || it.barcode);
+
+          if (!items.length) { showToast('ไม่พบข้อมูลสินค้าในไฟล์ Excel', 'warn'); return; }
+
+          if (!state.apiUrl) {
+            const map = {};
+            state.master.forEach((m) => { map[m.material] = m; });
+            items.forEach((m) => { map[m.material] = m; });
+            state.master = Object.values(map);
+            saveLocalDb();
+            refreshAllUI();
+            showToast(`นำเข้า Master สำเร็จ ${items.length} รายการ`, 'success');
+            return;
+          }
+
+          setLoading(true, `กำลังนำเข้า Master ${items.length} รายการ...`);
+          const res = await apiPost({ action: 'importMaster', mode: 'merge', items });
+          if (res.status === 'ok') {
+            applyCloudDataset(res);
+            showToast(`นำเข้า Master สำเร็จ ${items.length} รายการ`, 'success');
+          } else {
+            showToast(res.message || 'นำเข้าไม่สำเร็จ', 'error');
+          }
+        } catch (err) {
+          showToast(`อ่านไฟล์ไม่สำเร็จ: ${err.message}`, 'error');
+        } finally {
+          setLoading(false);
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    /*************************************************************************
+     * 13. SETTINGS, USER MANAGEMENT, QR SHARE & DIAGNOSTICS
+     *************************************************************************/
+    function renderSettingsView() {
+      const apiEl = document.getElementById('setting-api-url');
+      if (apiEl) apiEl.value = state.apiUrl || '';
+      const syncEl = document.getElementById('setting-sync-sec');
+      if (syncEl) syncEl.value = String(state.syncSec);
+      renderUsersList();
+    }
+
+    function renderUsersList() {
+      const box = document.getElementById('users-list-container');
+      if (!box) return;
+      if (!state.users.length) {
+        box.innerHTML = '<div class="p-4 text-center text-xs text-slate-400">ยังไม่มีรายชื่อผู้ใช้งาน</div>';
+        return;
+      }
+      box.innerHTML = state.users.map((u) => {
+        const isActive = (u.status || 'ACTIVE').toUpperCase() === 'ACTIVE';
+        const isSelf = state.user && u.username === state.user.username;
+        return `
+          <div class="rounded-xl border border-slate-200 p-3 bg-slate-50/70 flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="font-num font-extrabold text-xs text-slate-900">${escapeHtml(u.username)}</span>
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${getRoleBadgeClass(u.role)}">${escapeHtml(u.role)}</span>
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${isActive ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}">${isActive ? 'ACTIVE' : 'DISABLED'}</span>
+              </div>
+              <p class="text-xs text-slate-600 truncate mt-0.5">${escapeHtml(u.displayName)}</p>
+              ${u.lastLogin ? `<p class="font-num text-[10px] text-slate-400">เข้าระบบล่าสุด: ${escapeHtml(u.lastLogin)}</p>` : ''}
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <button type="button" onclick="openUserFormModal('${escapeHtml(u.username)}')" class="w-8 h-8 rounded-lg bg-white border border-slate-200 text-blue-600 hover:bg-blue-50 flex items-center justify-center"><i class="fa-solid fa-pen text-xs"></i></button>
+              ${!isSelf ? `<button type="button" onclick="deleteUserAccount('${escapeHtml(u.username)}')" class="w-8 h-8 rounded-lg bg-white border border-slate-200 text-rose-600 hover:bg-rose-50 flex items-center justify-center"><i class="fa-solid fa-trash text-xs"></i></button>` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function openUserFormModal(username) {
+      const u = username ? state.users.find((x) => x.username === username) : null;
+      document.getElementById('user-modal-title').textContent = u ? `แก้ไขผู้ใช้: ${u.username}` : 'เพิ่มผู้ใช้งานใหม่';
+      document.getElementById('uf-orig-username').value = u ? u.username : '';
+      const uInp = document.getElementById('uf-username');
+      uInp.value = u ? u.username : '';
+      uInp.disabled = !!u;
+      document.getElementById('uf-display').value = u ? u.displayName : '';
+      document.getElementById('uf-role').value = u ? u.role : 'STAFF';
+      document.getElementById('uf-status').value = u ? u.status : 'ACTIVE';
+      document.getElementById('uf-password').value = '';
+      document.getElementById('uf-pw-label').textContent = u ? 'ตั้งรหัสผ่านใหม่ (เว้นว่างหากไม่เปลี่ยน)' : 'รหัสผ่าน (Password) *';
+      document.getElementById('modal-user-form').classList.remove('hidden');
+    }
+
+    function closeUserFormModal() {
+      document.getElementById('modal-user-form').classList.add('hidden');
+    }
+
+    async function saveUserForm() {
+      const origUsername = document.getElementById('uf-orig-username').value.trim();
+      const userObj = {
+        username: document.getElementById('uf-username').value.trim().toLowerCase(),
+        displayName: document.getElementById('uf-display').value.trim(),
+        role: document.getElementById('uf-role').value,
+        status: document.getElementById('uf-status').value,
+        password: document.getElementById('uf-password').value
+      };
+      if (!userObj.username || !userObj.displayName) {
+        showToast('กรุณากรอก Username และชื่อที่แสดง', 'warn');
+        return;
+      }
+      if (!origUsername && userObj.password.length < 4) {
+        showToast('กรุณาตั้งรหัสผ่านอย่างน้อย 4 ตัวอักษร', 'warn');
+        return;
+      }
+
+      if (!state.apiUrl) {
+        const db = loadLocalDb();
+        const idx = db.users.findIndex((x) => x.username === (origUsername || userObj.username));
+        if (idx >= 0) {
+          db.users[idx].displayName = userObj.displayName;
+          db.users[idx].role = userObj.role;
+          db.users[idx].status = userObj.status;
+          if (userObj.password) db.users[idx].password = userObj.password;
+        } else {
+          db.users.push({ username: userObj.username, password: userObj.password, displayName: userObj.displayName, role: userObj.role, status: userObj.status, lastLogin: '' });
+        }
+        state.users = db.users;
+        saveLocalDb(db);
+        closeUserFormModal();
+        renderUsersList();
+        showToast('บันทึกข้อมูลผู้ใช้เรียบร้อย', 'success');
+        return;
+      }
+
+      setLoading(true, 'กำลังบันทึกข้อมูลผู้ใช้งาน...');
+      try {
+        const res = await apiPost({ action: 'upsertUser', origUsername, user: userObj });
+        if (res.status === 'ok') {
+          if (Array.isArray(res.users)) state.users = res.users;
+          closeUserFormModal();
+          renderUsersList();
+          showToast('บันทึกข้อมูลผู้ใช้เรียบร้อย', 'success');
+        } else {
+          showToast(res.message || 'บันทึกไม่สำเร็จ', 'error');
+        }
+      } catch (err) {
+        showToast(err.message, 'error');
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    function deleteUserAccount(username) {
+      openConfirmModal({
+        title: 'ยืนยันการลบผู้ใช้งาน',
+        message: `ต้องการลบบัญชี "${username}" ออกจากระบบหรือไม่?`,
+        okText: 'ลบผู้ใช้',
+        okClass: 'bg-rose-600 hover:bg-rose-700',
+        onConfirm: async () => {
+          if (!state.apiUrl) {
+            const db = loadLocalDb();
+            db.users = db.users.filter((x) => x.username !== username);
+            state.users = db.users;
+            saveLocalDb(db);
+            renderUsersList();
+            showToast('ลบผู้ใช้งานเรียบร้อย', 'success');
+            return;
+          }
+          setLoading(true, 'กำลังลบผู้ใช้งาน...');
+          try {
+            const res = await apiPost({ action: 'deleteUser', username });
+            if (res.status === 'ok') {
+              if (Array.isArray(res.users)) state.users = res.users;
+              renderUsersList();
+              showToast('ลบผู้ใช้งานเรียบร้อย', 'success');
+            } else {
+              showToast(res.message || 'ลบไม่สำเร็จ', 'error');
+            }
+          } catch (err) {
+            showToast(err.message, 'error');
+          } finally {
+            setLoading(false);
+          }
+        }
+      });
+    }
+
+    async function saveAndConnectApi() {
+      const url = (document.getElementById('setting-api-url').value || '').trim();
+      if (!url || !url.startsWith('https://script.google.com/')) {
+        showToast('กรุณาระบุ Google Apps Script Web App URL ที่ถูกต้อง', 'error');
+        return;
+      }
+      state.apiUrl = url;
+      safeStorageSet(STORAGE_KEYS.API_URL, url);
+      showToast('บันทึก URL ใหม่แล้ว กำลังซิงค์ข้อมูล...', 'info');
+      await syncFromCloud(true);
+      startAutoSync();
+    }
+
+    function disconnectApiUrl() {
+      state.apiUrl = '';
+      safeStorageSet(STORAGE_KEYS.API_URL, '');
+      state.backendVersion = 'Local Mode';
+      if (state.syncTimer) clearInterval(state.syncTimer);
+      const db = loadLocalDb();
+      state.master = db.master;
+      state.lots = db.lots;
+      state.transactions = db.transactions;
+      state.users = db.users;
+      refreshAllUI();
+      showToast('สลับกลับมาใช้งานโหมด Local Demo แล้ว', 'info');
+    }
+
+    function saveSyncInterval() {
+      state.syncSec = parseInt(document.getElementById('setting-sync-sec').value, 10) || 0;
+      safeStorageSet(STORAGE_KEYS.SYNC_SEC, String(state.syncSec));
+      startAutoSync();
+      showToast(state.syncSec > 0 ? `ตั้งค่าซิงค์อัตโนมัติทุก ${state.syncSec} วินาที` : 'ปิดการซิงค์อัตโนมัติแล้ว', 'info');
+    }
+
+    async function runConnectionDiagnostics() {
+      const box = document.getElementById('diag-result-box');
+      if (!box) return;
+      box.classList.remove('hidden');
+      if (!state.apiUrl) {
+        box.innerHTML = '<p class="text-amber-700 font-bold">ขณะนี้ใช้งานโหมด Local (ยังไม่ได้วาง Google Apps Script URL)</p>';
+        return;
+      }
+      box.innerHTML = '<p class="text-blue-600 font-bold"><i class="fa-solid fa-spinner fa-spin mr-1"></i> กำลังทดสอบการเชื่อมต่อ...</p>';
+      try {
+        const res = await apiPost({ action: 'ping' });
+        if (res.status === 'ok') {
+          const isOk = parseFloat(res.scriptVersion || '0') >= parseFloat(LATEST_CODE_GS_VERSION);
+          box.innerHTML = `
+            <p class="text-emerald-700 font-bold"><i class="fa-solid fa-circle-check mr-1"></i> เชื่อมต่อ Google Apps Script สำเร็จ!</p>
+            <p>เวอร์ชัน Code.gs: <strong class="font-num">v${escapeHtml(res.scriptVersion || '?')}</strong> ${isOk ? '(ล่าสุดแล้ว ✓)' : '(เก่า — แนะนำอัปเดตเป็น v' + LATEST_CODE_GS_VERSION + ')'}</p>
+          `;
+        } else {
+          box.innerHTML = `<p class="text-rose-700 font-bold">เซิร์ฟเวอร์ตอบกลับ Error: ${escapeHtml(res.message || '-')}</p>`;
+        }
+      } catch (err) {
+        box.innerHTML = `<p class="text-rose-700 font-bold">เชื่อมต่อไม่สำเร็จ: ${escapeHtml(err.message)}</p>`;
+      }
+    }
+
+    function goDiagnoseFromError() {
+      if (isRole(['ADMIN'])) {
+        navigateTo('settings');
+        runConnectionDiagnostics();
+      } else {
+        showToast('กรุณาแจ้ง Admin เพื่อตรวจสอบการเชื่อมต่อฐานข้อมูล', 'warn');
+      }
+    }
+
+    function getShareConfigUrl() {
+      const base = window.location.origin + window.location.pathname;
+      return state.apiUrl ? `${base}?api=${encodeURIComponent(state.apiUrl)}` : base;
+    }
+
+    function copyShareConfigLink() {
+      if (!state.apiUrl) {
+        showToast('กรุณาเชื่อมต่อ Google Sheets URL ก่อนสร้างลิงก์แชร์', 'warn');
+        return;
+      }
+      const link = getShareConfigUrl();
+      navigator.clipboard.writeText(link).then(() => {
+        showToast('คัดลอกลิงก์ตั้งค่าฐานข้อมูลแล้ว ส่งให้ทีมงานเปิดได้เลย', 'success');
+      }).catch(() => {
+        showToast('ไม่สามารถคัดลอกอัตโนมัติได้ กรุณาใช้ QR Code แทน', 'warn');
+      });
+    }
+
+    function openQrModal() {
+      if (!state.apiUrl) {
+        showToast('กรุณาเชื่อมต่อ Google Sheets URL ก่อนสร้าง QR Code', 'warn');
+        return;
+      }
+      const box = document.getElementById('qr-code-container');
+      box.innerHTML = '';
+      if (typeof QRCode !== 'undefined') {
+        new QRCode(box, { text: getShareConfigUrl(), width: 210, height: 210 });
+      } else {
+        box.innerHTML = '<p class="text-xs text-rose-500">กำลังโหลดตัวสร้าง QR Code...</p>';
+      }
+      document.getElementById('modal-qr').classList.remove('hidden');
+    }
+
+    function closeQrModal() {
+      document.getElementById('modal-qr').classList.add('hidden');
+    }
+
+    function confirmResetLocalDemo() {
+      openConfirmModal({
+        title: 'รีเซ็ตข้อมูลทดสอบในเครื่อง',
+        message: 'ข้อมูลทดสอบ (Local Demo) ในเครื่องนี้จะถูกรีเซ็ตกลับเป็นค่าเริ่มต้น (ไม่กระทบ Google Sheets)',
+        okText: 'รีเซ็ตเลย',
+        okClass: 'bg-rose-600 hover:bg-rose-700',
+        onConfirm: () => {
+          const fresh = createDefaultLocalDb();
+          saveLocalDb(fresh);
+          if (!state.apiUrl) {
+            state.master = fresh.master;
+            state.lots = fresh.lots;
+            state.transactions = fresh.transactions;
+            state.users = fresh.users;
+            refreshAllUI();
+          }
+          showToast('รีเซ็ตข้อมูล Local Demo เรียบร้อยแล้ว', 'success');
+        }
+      });
+    }
+
+    /*************************************************************************
+     * 14. UNIVERSAL CONFIRM MODAL
+     *************************************************************************/
+    function openConfirmModal(opts) {
+      state.confirmCallback = opts.onConfirm || null;
+      document.getElementById('confirm-title').textContent = opts.title || 'ยืนยันการทำรายการ';
+      document.getElementById('confirm-message').textContent = opts.message || '';
+      const rWrap = document.getElementById('confirm-reason-wrap');
+      const rInp = document.getElementById('confirm-reason-input');
+      rWrap.classList.toggle('hidden', !opts.requireReason);
+      rInp.value = '';
+      const okBtn = document.getElementById('confirm-ok-btn');
+      okBtn.textContent = opts.okText || 'ยืนยัน';
+      okBtn.className = `flex-1 py-2.5 rounded-xl text-white font-bold text-sm shadow ${opts.okClass || 'bg-blue-600 hover:bg-blue-700'}`;
+      document.getElementById('modal-confirm').classList.remove('hidden');
+    }
+
+    function closeConfirmModal() {
+      document.getElementById('modal-confirm').classList.add('hidden');
+      state.confirmCallback = null;
+    }
+
+    function executeConfirmModal() {
+      const rWrap = document.getElementById('confirm-reason-wrap');
+      const rInp = document.getElementById('confirm-reason-input');
+      let reason = '';
+      if (!rWrap.classList.contains('hidden')) {
+        reason = (rInp.value || '').trim();
+        if (!reason) {
+          showToast('กรุณาระบุเหตุผลที่สต็อกติดลบ', 'warn');
+          rInp.focus();
+          return;
+        }
+      }
+      const cb = state.confirmCallback;
+      closeConfirmModal();
+      if (typeof cb === 'function') cb(reason);
+    }
+
+    /*************************************************************************
+     * 15. BARCODE SCANNER (LIVE CAMERA + BARCODEDETECTOR + ZXING + PHOTO)
+     *************************************************************************/
+    async function openScanner(mode) {
+      state.scannerMode = mode;
+      document.getElementById('modal-scanner').classList.remove('hidden');
+      document.getElementById('scanner-fallback').classList.add('hidden');
+      document.getElementById('scanner-live-controls').classList.add('hidden');
+      await startCameraStream();
+    }
+
+    async function startCameraStream() {
+      stopCameraStream();
+      const video = document.getElementById('scanner-video');
+      const fb = document.getElementById('scanner-fallback');
+      const fbMsg = document.getElementById('scanner-fallback-msg');
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        fbMsg.textContent = 'เบราว์เซอร์นี้ไม่รองรับการเปิดกล้องสด กรุณากดปุ่ม "ถ่ายรูปบาร์โค้ด" ด้านล่างแทน';
+        fb.classList.remove('hidden');
+        return;
+      }
+
+      try {
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        state.scannerCameras = devices.filter((d) => d.kind === 'videoinput');
+        const constraints = {
+          video: state.scannerCameras.length > 1 && state.scannerCamIdx < state.scannerCameras.length
+            ? { deviceId: { exact: state.scannerCameras[state.scannerCamIdx].deviceId }, width: { ideal: 1280 }, height: { ideal: 720 } }
+            : { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+          audio: false
+        };
+        const stream = await navigator.mediaDevices.getUserMedia(constraints);
+        state.scannerStream = stream;
+        state.scannerActive = true;
+        video.srcObject = stream;
+        await video.play();
+
+        document.getElementById('scanner-live-controls').classList.remove('hidden');
+        document.getElementById('btn-switch-cam').classList.toggle('hidden', state.scannerCameras.length < 2);
+        const track = stream.getVideoTracks()[0];
+        const caps = track && track.getCapabilities ? track.getCapabilities() : {};
+        document.getElementById('btn-torch').classList.toggle('hidden', !caps.torch);
+
+        startBarcodeDetectLoop(video);
+      } catch (err) {
+        fbMsg.textContent = `ไม่สามารถเปิดกล้องสดได้ (${err.message}) — กรุณากดปุ่ม "ถ่ายรูปบาร์โค้ด" ด้านล่างแทน`;
+        fb.classList.remove('hidden');
+      }
+    }
+
+    function startBarcodeDetectLoop(video) {
+      if ('BarcodeDetector' in window) {
+        try {
+          const detector = new BarcodeDetector({ formats: ['ean_13', 'ean_8', 'code_128', 'code_39', 'qr_code', 'upc_a'] });
+          const tick = async () => {
+            if (!state.scannerActive) return;
+            if (video.readyState >= 2) {
+              try {
+                const codes = await detector.detect(video);
+                if (codes && codes.length > 0 && codes[0].rawValue) {
+                  onBarcodeDetected(codes[0].rawValue);
+                  return;
+                }
+              } catch (e) {}
+            }
+            state.scannerRafId = requestAnimationFrame(tick);
+          };
+          state.scannerRafId = requestAnimationFrame(tick);
+          return;
+        } catch (e) {}
+      }
+      if (typeof ZXing !== 'undefined') {
+        try {
+          state.zxingReader = new ZXing.BrowserMultiFormatReader();
+          state.zxingReader.decodeFromVideoElement(video, (result) => {
+            if (result && result.text && state.scannerActive) {
+              onBarcodeDetected(result.text);
+            }
+          });
+        } catch (e) {}
+      }
+    }
+
+    function stopCameraStream() {
+      state.scannerActive = false;
+      state.scannerTorchOn = false;
+      if (state.scannerRafId) {
+        cancelAnimationFrame(state.scannerRafId);
+        state.scannerRafId = null;
+      }
+      if (state.zxingReader) {
+        try { state.zxingReader.reset(); } catch (e) {}
+        state.zxingReader = null;
+      }
+      if (state.scannerStream) {
+        state.scannerStream.getTracks().forEach((t) => t.stop());
+        state.scannerStream = null;
+      }
+    }
+
+    function closeScanner() {
+      stopCameraStream();
+      document.getElementById('modal-scanner').classList.add('hidden');
+    }
+
+    async function toggleTorch() {
+      if (!state.scannerStream) return;
+      const track = state.scannerStream.getVideoTracks()[0];
+      if (!track) return;
+      try {
+        state.scannerTorchOn = !state.scannerTorchOn;
+        await track.applyConstraints({ advanced: [{ torch: state.scannerTorchOn }] });
+      } catch (e) {}
+    }
+
+    async function switchCameraLens() {
+      if (state.scannerCameras.length < 2) return;
+      state.scannerCamIdx = (state.scannerCamIdx + 1) % state.scannerCameras.length;
+      await startCameraStream();
+    }
+
+    function handlePhotoScan(event) {
+      const file = event.target.files && event.target.files[0];
+      event.target.value = '';
+      if (!file) return;
+      const img = new Image();
+      const url = URL.createObjectURL(file);
+      img.onload = async () => {
+        try {
+          if ('BarcodeDetector' in window) {
+            const detector = new BarcodeDetector({ formats: ['ean_13', 'ean_8', 'code_128', 'code_39', 'qr_code', 'upc_a'] });
+            const codes = await detector.detect(img);
+            if (codes && codes.length > 0 && codes[0].rawValue) {
+              URL.revokeObjectURL(url);
+              onBarcodeDetected(codes[0].rawValue);
+              return;
+            }
+          }
+          if (typeof ZXing !== 'undefined') {
+            const reader = new ZXing.BrowserMultiFormatReader();
+            const res = await reader.decodeFromImageElement(img);
+            if (res && res.text) {
+              URL.revokeObjectURL(url);
+              onBarcodeDetected(res.text);
+              return;
+            }
+          }
+          showToast('อ่านบาร์โค้ดจากรูปไม่พบ กรุณาถ่ายให้ชัดขึ้นหรือพิมพ์รหัสเอง', 'warn');
+        } catch (err) {
+          showToast('อ่านบาร์โค้ดจากรูปไม่พบ กรุณาลองถ่ายใหม่', 'warn');
+        } finally {
+          URL.revokeObjectURL(url);
+        }
+      };
+      img.src = url;
+    }
+
+    function simulateScan() {
+      if (!state.master.length) {
+        showToast('ยังไม่มีข้อมูลสินค้า Master ในระบบ', 'warn');
+        return;
+      }
+      const sample = state.master[Math.floor(Math.random() * Math.min(state.master.length, 10))];
+      onBarcodeDetected(sample.barcode || sample.material);
+    }
+
+    function onBarcodeDetected(rawCode) {
+      const code = String(rawCode || '').trim();
+      closeScanner();
+      const m = findMaterialByCode(code);
+      if (m) {
+        selectMaterial(state.scannerMode, m.material);
+        showToast(`พบสินค้า: ${m.material} — ${m.description}`, 'success');
+      } else {
+        const inp = document.getElementById(`${state.scannerMode}-search`);
+        if (inp) {
+          inp.value = code;
+          handleMaterialSearch(state.scannerMode, code);
+        }
+        showToast(`ไม่พบบาร์โค้ด "${code}" ในตาราง Master`, 'warn');
+      }
+    }
+
+    /*************************************************************************
+     * 16. PWA ICON & INSTALL GUIDE
+     *************************************************************************/
+    function setupPwaAssets() {
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = 192;
+        canvas.height = 192;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(0, 0, 192, 192);
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath();
+        ctx.moveTo(96, 26); ctx.lineTo(166, 64); ctx.lineTo(96, 102); ctx.lineTo(26, 64); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#2563eb';
+        ctx.beginPath();
+        ctx.moveTo(32, 68); ctx.lineTo(96, 102); ctx.lineTo(96, 166); ctx.lineTo(32, 132); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#f59e0b';
+        ctx.beginPath();
+        ctx.moveTo(96, 102); ctx.lineTo(160, 68); ctx.lineTo(160, 132); ctx.lineTo(96, 166); ctx.closePath(); ctx.fill();
+        const pngUrl = canvas.toDataURL('image/png');
+        const fav = document.getElementById('pwa-favicon');
+        const apple = document.getElementById('pwa-apple-icon');
+        if (fav) fav.href = pngUrl;
+        if (apple) apple.href = pngUrl;
+
+        const manifest = {
+          name: 'Smart Warehouse',
+          short_name: 'Warehouse',
+          start_url: window.location.href,
+          display: 'standalone',
+          background_color: '#0f172a',
+          theme_color: '#0f172a',
+          icons: [{ src: pngUrl, sizes: '192x192', type: 'image/png' }]
+        };
+        const blob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
+        const manEl = document.getElementById('pwa-manifest');
+        if (manEl) manEl.href = URL.createObjectURL(blob);
+      } catch (e) {}
+
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        state.deferredPwaPrompt = e;
+      });
+    }
+
+    async function triggerPwaInstall() {
+      if (state.deferredPwaPrompt) {
+        state.deferredPwaPrompt.prompt();
+        state.deferredPwaPrompt = null;
+      } else {
+        document.getElementById('modal-install-guide').classList.remove('hidden');
+      }
+    }
+
+    function closeInstallGuideModal() {
+      document.getElementById('modal-install-guide').classList.add('hidden');
+    }
+
+    /*************************************************************************
+     * 17. EMBEDDED CODE.GS v3.2 TEMPLATE (COPY / PREVIEW)
+     *************************************************************************/
+    const CODE_GS_TEMPLATE = [
+      '/**',
+      ' * Smart Warehouse Backend — Google Apps Script (Code.gs v3.2)',
+      ' * Supports Multi-Item Batch Stock In/Out, Customer_Store & Batch_Ref Tracking, SHA-256 Auth & RBAC',
+      ' */',
+      "const SCRIPT_VERSION = '3.2';",
+      "const AUTH_SALT = 'WH_SMART_SALT_2026_V3:';",
+      "const SHEET_LOTS = 'Stock_Lots';",
+      "const SHEET_TX = 'Transactions';",
+      "const SHEET_USERS = 'Users';",
+      "const MASTER_HEADERS = ['Rank','Barcode no.','Material','Description','Dimension','Ea./Pack','No. Pack/Pallet','Ea./Pallet','Weight(kg.)','Color'];",
+      "const LOTS_HEADERS = ['Lot_ID','Material','Barcode','Description','Date_Receive','Qty_Balance','Last_Issue_Date'];",
+      "const TX_HEADERS = ['Tx_ID','Timestamp','Type','Lot_ID','Material','Barcode','Description','Pallet','Pack','Ea','Total_Ea','Date_Receive','Date_Issue','Aging_Days','Operator','Note','Negative_Flag','Negative_Log','Customer_Store','Batch_Ref'];",
+      "const USERS_HEADERS = ['Username','Password_Hash','Display_Name','Role','Status','Session_Token','Last_Login','Created_At'];",
+      '',
+      'function doGet(e) {',
+      '  try {',
+      '    const ss = SpreadsheetApp.getActiveSpreadsheet(); ensureSheets(ss);',
+      '    const params = (e && e.parameter) ? e.parameter : {};',
+      '    const username = cleanStr(params.username).toLowerCase();',
+      '    const token = cleanStr(params.token);',
+      "    if (!username || !token) return jsonResponse({ status: 'auth_required', scriptVersion: SCRIPT_VERSION, message: 'กรุณาเข้าสู่ระบบก่อนใช้งาน' });",
+      '    const authUser = verifySession(ss, username, token);',
+      "    if (!authUser) return jsonResponse({ status: 'auth_error', scriptVersion: SCRIPT_VERSION, message: 'เซสชันหมดอายุหรือบัญชีถูกระงับสิทธิ์' });",
+      "    const res = { status: 'ok', scriptVersion: SCRIPT_VERSION, user: { username: authUser.username, displayName: authUser.displayName, role: authUser.role }, master: readMaster(ss), lots: readLots(ss), transactions: readTransactions(ss) };",
+      "    if (authUser.role === 'ADMIN') res.users = readUsersPublic(ss);",
+      '    return jsonResponse(res);',
+      "  } catch (err) { return jsonResponse({ status: 'error', scriptVersion: SCRIPT_VERSION, message: err.toString() }); }",
+      '}',
+      '',
+      'function doPost(e) {',
+      '  const lock = LockService.getScriptLock();',
+      '  try {',
+      '    lock.waitLock(25000);',
+      '    const ss = SpreadsheetApp.getActiveSpreadsheet(); ensureSheets(ss);',
+      "    const body = JSON.parse((e && e.postData && e.postData.contents) ? e.postData.contents : '{}');",
+      "    const action = body.action || '';",
+      "    if (action === 'ping') return jsonResponse({ status: 'ok', scriptVersion: SCRIPT_VERSION, message: 'pong' });",
+      "    if (action === 'login') {",
+      '      const loginRes = handleLogin(ss, body.username, body.password); SpreadsheetApp.flush();',
+      "      const out = { status: 'ok', scriptVersion: SCRIPT_VERSION, user: loginRes, master: readMaster(ss), lots: readLots(ss), transactions: readTransactions(ss) };",
+      "      if (loginRes.role === 'ADMIN') out.users = readUsersPublic(ss);",
+      '      return jsonResponse(out);',
+      '    }',
+      '    const auth = body.auth || {};',
+      '    const authUser = verifySession(ss, cleanStr(auth.username).toLowerCase(), cleanStr(auth.token));',
+      "    if (!authUser) return jsonResponse({ status: 'auth_error', scriptVersion: SCRIPT_VERSION, message: 'เซสชันหมดอายุหรือบัญชีถูกระงับสิทธิ์' });",
+      "    if (action === 'changePassword') { handleChangePassword(ss, authUser.username, body.oldPassword, body.newPassword); SpreadsheetApp.flush(); return jsonResponse({ status: 'ok', scriptVersion: SCRIPT_VERSION }); }",
+      "    if (action === 'stockIn') { requireRole(authUser, ['ADMIN','STAFF']); body.operator = authUser.displayName; handleStockIn(ss, body); }",
+      "    else if (action === 'batchStockIn') { requireRole(authUser, ['ADMIN','STAFF']); (body.entries||[]).forEach(function(en){ en.operator = authUser.displayName; if(!en.batchRef && body.batchRef) en.batchRef = body.batchRef; handleStockIn(ss, en); }); }",
+      "    else if (action === 'stockOut') { requireRole(authUser, ['ADMIN','STAFF']); body.operator = authUser.displayName; handleStockOut(ss, body); }",
+      "    else if (action === 'batchStockOut') { requireRole(authUser, ['ADMIN','STAFF']); (body.entries||[]).forEach(function(en){ en.operator = authUser.displayName; if(!en.batchRef && body.batchRef) en.batchRef = body.batchRef; handleStockOut(ss, en); }); }",
+      "    else if (action === 'bulkStock') { requireRole(authUser, ['ADMIN']); (body.entries||[]).forEach(function(en){ en.operator = authUser.displayName; if(en.type==='OUT') handleStockOut(ss, en); else handleStockIn(ss, en); }); }",
+      "    else if (action === 'upsertMaster') { requireRole(authUser, ['ADMIN']); handleUpsertMaster(ss, body.origMaterial||'', body.item||{}); }",
+      "    else if (action === 'deleteMaster') { requireRole(authUser, ['ADMIN']); handleDeleteMaster(ss, body.material||''); }",
+      "    else if (action === 'importMaster') { requireRole(authUser, ['ADMIN']); handleImportMaster(ss, body.mode||'merge', body.items||[]); }",
+      "    else if (action === 'upsertUser') { requireRole(authUser, ['ADMIN']); handleUpsertUser(ss, authUser, body.origUsername||'', body.user||{}); SpreadsheetApp.flush(); return jsonResponse({ status: 'ok', scriptVersion: SCRIPT_VERSION, users: readUsersPublic(ss) }); }",
+      "    else if (action === 'deleteUser') { requireRole(authUser, ['ADMIN']); handleDeleteUser(ss, authUser, body.username||''); SpreadsheetApp.flush(); return jsonResponse({ status: 'ok', scriptVersion: SCRIPT_VERSION, users: readUsersPublic(ss) }); }",
+      "    else throw new Error('Unknown action: ' + action);",
+      '    SpreadsheetApp.flush();',
+      "    const resp = { status: 'ok', scriptVersion: SCRIPT_VERSION, master: readMaster(ss), lots: readLots(ss), transactions: readTransactions(ss) };",
+      "    if (authUser.role === 'ADMIN') resp.users = readUsersPublic(ss);",
+      '    return jsonResponse(resp);',
+      "  } catch (err) { return jsonResponse({ status: 'error', scriptVersion: SCRIPT_VERSION, message: err.toString() }); }",
+      '  finally { try { lock.releaseLock(); } catch (e2) {} }',
+      '}'
+    ].join('\n');
+
+    function copyCodeGs() {
+      navigator.clipboard.writeText(CODE_GS_TEMPLATE).then(() => {
+        showToast('คัดลอกโค้ด Code.gs v3.2 เรียบร้อย (แนะนำคัดลอกฉบับเต็มจากไฟล์ Code.gs)', 'success');
+      }).catch(() => openCodeGsModal());
+    }
+
+    function openCodeGsModal() {
+      document.getElementById('codegs-preview').textContent = CODE_GS_TEMPLATE;
+      document.getElementById('modal-codegs').classList.remove('hidden');
+    }
+
+    function closeCodeGsModal() {
+      document.getElementById('modal-codegs').classList.add('hidden');
+    }
+
+    /*************************************************************************
+     * 18. INITIALIZATION
+     *************************************************************************/
+    async function initApp() {
+      setupPwaAssets();
+      document.querySelectorAll('.app-version-text').forEach((el) => { el.textContent = APP_VERSION; });
+
+      // Default dates for Stock In / Stock Out
+      const today = todayDateStr();
+      const inDate = document.getElementById('in-date');
+      const outDate = document.getElementById('out-date');
+      if (inDate) inDate.value = today;
+      if (outDate) outDate.value = today;
+
+      // Read ?api=... from QR / Share Config Link
+      try {
+        const qs = new URLSearchParams(window.location.search);
+        const apiParam = qs.get('api');
+        if (apiParam && apiParam.startsWith('https://script.google.com/')) {
+          safeStorageSet(STORAGE_KEYS.API_URL, apiParam);
+          window.history.replaceState({}, document.title, window.location.pathname);
+          showToast('เชื่อมต่อฐานข้อมูลจากลิงก์แชร์เรียบร้อยแล้ว', 'success');
+        }
+      } catch (e) {}
+
+      state.apiUrl = safeStorageGet(STORAGE_KEYS.API_URL, DEFAULT_API_URL);
+      state.syncSec = parseInt(safeStorageGet(STORAGE_KEYS.SYNC_SEC, '60'), 10);
+      if (isNaN(state.syncSec)) state.syncSec = 60;
+
+      // Check existing saved session
+      const rawSession = safeStorageGet(STORAGE_KEYS.SESSION, '');
+      if (rawSession) {
+        try {
+          const savedUser = JSON.parse(rawSession);
+          if (savedUser && savedUser.username && savedUser.token) {
+            state.user = savedUser;
+            if (!state.apiUrl) {
+              const db = loadLocalDb();
+              state.master = db.master;
+              state.lots = db.lots;
+              state.transactions = db.transactions;
+              state.users = db.users;
+              state.backendVersion = 'Local Mode';
+              hideAuthScreen();
+              applyRolePermissions();
+              refreshAllUI();
+              return;
+            }
+            // Verify cloud session
+            setLoading(true, 'กำลังเชื่อมต่อฐานข้อมูล Google Sheets...');
+            const res = await apiGet({ username: savedUser.username, token: savedUser.token });
+            setLoading(false);
+            if (res.status === 'ok') {
+              applyCloudDataset(res);
+              hideAuthScreen();
+              applyRolePermissions();
+              startAutoSync();
+              return;
+            } else {
+              state.user = null;
+              safeStorageSet(STORAGE_KEYS.SESSION, null);
+              showAuthScreen(res.message || 'กรุณาเข้าสู่ระบบใหม่', false);
+              return;
+            }
+          }
+        } catch (e) {
+          setLoading(false);
+        }
+      }
+
+      // No active session -> show Login screen
+      showAuthScreen('', false);
+    }
+
+    document.addEventListener('DOMContentLoaded', initApp);
+  </script>
+</body>
+</html>
