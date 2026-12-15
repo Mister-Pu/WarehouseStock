@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Smart Warehouse v2.5.0 — Mobile Stock System</title>
+  <title>Smart Warehouse v2.6.0 — Mobile Stock System</title>
 
   <meta name="theme-color" content="#0f172a" />
   <meta name="mobile-web-app-capable" content="yes" />
@@ -39,12 +39,20 @@
     .home-banner-card {
       position: relative;
       overflow: hidden;
-      min-height: 126px;
+      height: 126px;
+      display: flex;
+      align-items: center;
       border-radius: 10px;
       transition: transform 0.18s ease, box-shadow 0.18s ease;
     }
     @media (min-width: 640px) {
-      .home-banner-card { min-height: 142px; }
+      .home-banner-card { height: 140px; }
+    }
+    .banner-desc-clamp {
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
     }
     .home-banner-card:active { transform: scale(0.99); }
     .home-banner-img {
@@ -94,7 +102,7 @@
         <div>
           <h1 class="text-2xl font-extrabold tracking-tight">Smart Warehouse</h1>
           <div class="flex items-center justify-center gap-2 mt-1">
-            <span class="app-version-text font-num text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-sky-500/25 text-sky-200 border border-sky-400/30">v2.5.0</span>
+            <span class="app-version-text font-num text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-sky-500/25 text-sky-200 border border-sky-400/30">v2.6.0</span>
             <span id="login-mode-badge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-500/25 text-amber-200 border border-amber-400/30">โหมดทดสอบ (Local)</span>
           </div>
         </div>
@@ -157,7 +165,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-1.5 flex-wrap">
             <span class="font-extrabold text-sm tracking-tight truncate">Smart Warehouse</span>
-            <span class="app-version-text font-num text-[10px] font-bold px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-400/30">v2.5.0</span>
+            <span class="app-version-text font-num text-[10px] font-bold px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-400/30">v2.6.0</span>
             <span id="header-gs-badge" class="hidden font-num text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">GS</span>
           </div>
           <div class="flex items-center gap-1.5 text-[11px] text-slate-400 truncate">
@@ -188,18 +196,18 @@
     <!-- ==================== VIEW 1: HOME ==================== -->
     <section id="view-home" class="space-y-3">
 
-      <!-- Menu 1: Stock In (No Icon, Reduced Border Radius, Authentic Banner) -->
-      <button onclick="switchView('stock-in')" class="home-banner-card group w-full text-left bg-slate-800 shadow-md hover:shadow-lg border border-slate-200/80 block">
+      <!-- Menu 1: Stock In (Equal Fixed Height) -->
+      <button onclick="switchView('stock-in')" class="home-banner-card group w-full text-left bg-slate-800 shadow-md hover:shadow-lg border border-slate-200/80">
         <img src="banner-in.jpeg" alt="Stock In" class="home-banner-img"
           onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='banner-in.jpg';}else{this.style.display='none';}" />
-        <div class="relative z-10 h-full px-5 py-4 flex items-center justify-between gap-3">
-          <div class="min-w-0 max-w-[78%] space-y-1">
-            <div class="flex items-center gap-1.5 flex-wrap">
-              <span class="text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-black/45 text-white border border-white/25 backdrop-blur-xs">PART 1 • RECEIVE</span>
-              <span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-600/85 text-white">รับเข้าหลายสินค้า</span>
+        <div class="relative z-10 w-full h-full px-4 sm:px-5 py-3 flex items-center justify-between gap-3">
+          <div class="min-w-0 max-w-[82%] space-y-1">
+            <div class="flex items-center gap-1.5 flex-nowrap overflow-hidden">
+              <span class="whitespace-nowrap shrink-0 text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-black/45 text-white border border-white/25 backdrop-blur-xs">PART 1 • RECEIVE</span>
+              <span class="whitespace-nowrap truncate text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-600/85 text-white">รับเข้าหลายสินค้า</span>
             </div>
-            <h2 class="text-xl sm:text-2xl font-extrabold text-white banner-text-shadow leading-tight">1. Stock In</h2>
-            <p class="text-xs sm:text-sm text-white/95 font-medium banner-text-shadow leading-snug">รับสินค้าเข้าคลัง • สแกน Barcode เพิ่มลงตะกร้าทีละหลายรายการ</p>
+            <h2 class="text-xl sm:text-2xl font-extrabold text-white banner-text-shadow leading-tight truncate">1. Stock In</h2>
+            <p class="text-xs sm:text-sm text-white/95 font-medium banner-text-shadow leading-snug banner-desc-clamp">รับสินค้าเข้าคลัง • สแกน Barcode เพิ่มลงตะกร้าทีละหลายรายการ</p>
           </div>
           <div class="w-9 h-9 rounded-full bg-black/35 border border-white/30 text-white flex items-center justify-center shrink-0 backdrop-blur-xs group-hover:translate-x-0.5 transition">
             <i class="fa-solid fa-chevron-right text-sm"></i>
@@ -207,18 +215,18 @@
         </div>
       </button>
 
-      <!-- Menu 2: Stock Balance (No Icon, Reduced Border Radius, Authentic Banner) -->
-      <button onclick="switchView('balance')" class="home-banner-card group w-full text-left bg-slate-800 shadow-md hover:shadow-lg border border-slate-200/80 block">
+      <!-- Menu 2: Stock Balance (Primary Unit: Ton, Equal Fixed Height) -->
+      <button onclick="switchView('balance')" class="home-banner-card group w-full text-left bg-slate-800 shadow-md hover:shadow-lg border border-slate-200/80">
         <img src="banner-balance.jpeg" alt="Stock Balance" class="home-banner-img"
           onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='banner-balance.jpg';}else{this.style.display='none';}" />
-        <div class="relative z-10 h-full px-5 py-4 flex items-center justify-between gap-3">
-          <div class="min-w-0 max-w-[78%] space-y-1">
-            <div class="flex items-center gap-1.5 flex-wrap">
-              <span class="text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-black/45 text-white border border-white/25 backdrop-blur-xs">PART 2 • INVENTORY</span>
-              <span id="home-balance-pill" class="font-num text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-blue-600/85 text-white">คงเหลือ 0 แผ่น</span>
+        <div class="relative z-10 w-full h-full px-4 sm:px-5 py-3 flex items-center justify-between gap-3">
+          <div class="min-w-0 max-w-[82%] space-y-1">
+            <div class="flex items-center gap-1.5 flex-nowrap overflow-hidden">
+              <span class="whitespace-nowrap shrink-0 text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-black/45 text-white border border-white/25 backdrop-blur-xs">PART 2 • INVENTORY</span>
+              <span id="home-balance-pill" class="whitespace-nowrap truncate font-num text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-blue-600/85 text-white">คงเหลือ 0.00 ตัน</span>
             </div>
-            <h2 class="text-xl sm:text-2xl font-extrabold text-white banner-text-shadow leading-tight">2. Stock Balance</h2>
-            <p class="text-xs sm:text-sm text-white/95 font-medium banner-text-shadow leading-snug">ยอดคงเหลือปัจจุบัน • อายุสินค้าแยกล็อต • ติดตามร้านค้า</p>
+            <h2 class="text-xl sm:text-2xl font-extrabold text-white banner-text-shadow leading-tight truncate">2. Stock Balance</h2>
+            <p class="text-xs sm:text-sm text-white/95 font-medium banner-text-shadow leading-snug banner-desc-clamp">ยอดคงเหลือปัจจุบัน (ตัน) • อายุสินค้าแยกล็อต • ติดตามร้านค้า</p>
           </div>
           <div class="w-9 h-9 rounded-full bg-black/35 border border-white/30 text-white flex items-center justify-center shrink-0 backdrop-blur-xs group-hover:translate-x-0.5 transition">
             <i class="fa-solid fa-chevron-right text-sm"></i>
@@ -226,18 +234,18 @@
         </div>
       </button>
 
-      <!-- Menu 3: Stock Out (No Icon, Reduced Border Radius, Authentic Banner) -->
-      <button onclick="switchView('stock-out')" class="home-banner-card group w-full text-left bg-slate-800 shadow-md hover:shadow-lg border border-slate-200/80 block">
+      <!-- Menu 3: Stock Out (Equal Fixed Height) -->
+      <button onclick="switchView('stock-out')" class="home-banner-card group w-full text-left bg-slate-800 shadow-md hover:shadow-lg border border-slate-200/80">
         <img src="banner-out.jpeg" alt="Stock Out" class="home-banner-img"
           onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='banner-out.jpg';}else{this.style.display='none';}" />
-        <div class="relative z-10 h-full px-5 py-4 flex items-center justify-between gap-3">
-          <div class="min-w-0 max-w-[78%] space-y-1">
-            <div class="flex items-center gap-1.5 flex-wrap">
-              <span class="text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-black/45 text-white border border-white/25 backdrop-blur-xs">PART 3 • DISPATCH</span>
-              <span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-orange-600/85 text-white">ระบุร้านค้า • จ่ายหลายสินค้า</span>
+        <div class="relative z-10 w-full h-full px-4 sm:px-5 py-3 flex items-center justify-between gap-3">
+          <div class="min-w-0 max-w-[82%] space-y-1">
+            <div class="flex items-center gap-1.5 flex-nowrap overflow-hidden">
+              <span class="whitespace-nowrap shrink-0 text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-black/45 text-white border border-white/25 backdrop-blur-xs">PART 3 • DISPATCH</span>
+              <span class="whitespace-nowrap truncate text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-orange-600/85 text-white">ระบุร้านค้า • จ่ายหลายสินค้า</span>
             </div>
-            <h2 class="text-xl sm:text-2xl font-extrabold text-white banner-text-shadow leading-tight">3. Stock Out</h2>
-            <p class="text-xs sm:text-sm text-white/95 font-medium banner-text-shadow leading-snug">จ่ายสินค้าออกหลายรายการต่อ 1 ใบส่ง • ระบุร้านค้า & Tracking</p>
+            <h2 class="text-xl sm:text-2xl font-extrabold text-white banner-text-shadow leading-tight truncate">3. Stock Out</h2>
+            <p class="text-xs sm:text-sm text-white/95 font-medium banner-text-shadow leading-snug banner-desc-clamp">จ่ายสินค้าออกหลายรายการต่อ 1 ใบส่ง • ระบุร้านค้า & Tracking</p>
           </div>
           <div class="w-9 h-9 rounded-full bg-black/35 border border-white/30 text-white flex items-center justify-center shrink-0 backdrop-blur-xs group-hover:translate-x-0.5 transition">
             <i class="fa-solid fa-chevron-right text-sm"></i>
@@ -245,18 +253,18 @@
         </div>
       </button>
 
-      <!-- Menu 4: Report & Analytics (NEW! Uses banner-report.jpeg) -->
-      <button onclick="switchView('report')" class="home-banner-card group w-full text-left bg-slate-800 shadow-md hover:shadow-lg border border-slate-200/80 block">
+      <!-- Menu 4: Report & Analytics (Equal Fixed Height) -->
+      <button onclick="switchView('report')" class="home-banner-card group w-full text-left bg-slate-800 shadow-md hover:shadow-lg border border-slate-200/80">
         <img src="banner-report.jpeg" alt="Report & Analytics" class="home-banner-img"
           onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='banner-report.jpg';}else{this.style.display='none';}" />
-        <div class="relative z-10 h-full px-5 py-4 flex items-center justify-between gap-3">
-          <div class="min-w-0 max-w-[78%] space-y-1">
-            <div class="flex items-center gap-1.5 flex-wrap">
-              <span class="text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-black/45 text-white border border-white/25 backdrop-blur-xs">PART 4 • REPORT</span>
-              <span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-sky-600/85 text-white">Export Excel (.xlsx)</span>
+        <div class="relative z-10 w-full h-full px-4 sm:px-5 py-3 flex items-center justify-between gap-3">
+          <div class="min-w-0 max-w-[82%] space-y-1">
+            <div class="flex items-center gap-1.5 flex-nowrap overflow-hidden">
+              <span class="whitespace-nowrap shrink-0 text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-black/45 text-white border border-white/25 backdrop-blur-xs">PART 4 • REPORT</span>
+              <span class="whitespace-nowrap truncate text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-sky-600/85 text-white">Export Excel (.xlsx)</span>
             </div>
-            <h2 class="text-xl sm:text-2xl font-extrabold text-white banner-text-shadow leading-tight">4. Report & Analytics</h2>
-            <p class="text-xs sm:text-sm text-white/95 font-medium banner-text-shadow leading-snug">เรียกดูรายงานตามวันที่ • Stock In/Out • รายสินค้า/Barcode • รายร้านค้า</p>
+            <h2 class="text-xl sm:text-2xl font-extrabold text-white banner-text-shadow leading-tight truncate">4. Report & Analytics</h2>
+            <p class="text-xs sm:text-sm text-white/95 font-medium banner-text-shadow leading-snug banner-desc-clamp">เรียกดูรายงานตามวันที่ • Stock In/Out • รายสินค้า/Barcode • รายร้านค้า</p>
           </div>
           <div class="w-9 h-9 rounded-full bg-black/35 border border-white/30 text-white flex items-center justify-center shrink-0 backdrop-blur-xs group-hover:translate-x-0.5 transition">
             <i class="fa-solid fa-chevron-right text-sm"></i>
@@ -264,28 +272,24 @@
         </div>
       </button>
 
-      <!-- Quick Action Cards: Master Material & Settings -->
-      <div class="grid grid-cols-2 gap-3 pt-1">
-        <button onclick="switchView('master')" class="bg-white rounded-xl p-3.5 shadow-sm border border-slate-200 hover:border-purple-300 flex items-center gap-3 text-left transition">
-          <div class="w-10 h-10 rounded-lg bg-purple-100 text-purple-600 flex items-center justify-center shrink-0">
-            <i class="fa-solid fa-barcode text-lg"></i>
+      <!-- Menu 5: Master Material & Customers (Replaces Bottom Cards, Equal Fixed Height) -->
+      <button onclick="switchView('master')" class="home-banner-card group w-full text-left hero-warehouse-banner shadow-md hover:shadow-lg border border-slate-200/80">
+        <img src="banner-master.jpeg" alt="Master Material" class="home-banner-img"
+          onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='banner-master.jpg';}else{this.style.display='none';}" />
+        <div class="relative z-10 w-full h-full px-4 sm:px-5 py-3 flex items-center justify-between gap-3">
+          <div class="min-w-0 max-w-[82%] space-y-1">
+            <div class="flex items-center gap-1.5 flex-nowrap overflow-hidden">
+              <span class="whitespace-nowrap shrink-0 text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-black/45 text-white border border-white/25 backdrop-blur-xs">PART 5 • MASTER</span>
+              <span id="home-master-pill" class="whitespace-nowrap truncate font-num text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-purple-600/85 text-white">0 SKU • 0 ลูกค้า</span>
+            </div>
+            <h2 class="text-xl sm:text-2xl font-extrabold text-white banner-text-shadow leading-tight truncate">5. Material Master</h2>
+            <p class="text-xs sm:text-sm text-white/95 font-medium banner-text-shadow leading-snug banner-desc-clamp">จัดการข้อมูลสินค้า • Barcode • น้ำหนัก • ฐานข้อมูลลูกค้า (Customers)</p>
           </div>
-          <div class="min-w-0">
-            <p class="font-extrabold text-sm text-slate-800 truncate">Master Material</p>
-            <p id="home-master-count" class="text-xs text-purple-600 font-bold font-num truncate">0 SKU</p>
+          <div class="w-9 h-9 rounded-full bg-black/35 border border-white/30 text-white flex items-center justify-center shrink-0 backdrop-blur-xs group-hover:translate-x-0.5 transition">
+            <i class="fa-solid fa-chevron-right text-sm"></i>
           </div>
-        </button>
-
-        <button onclick="switchView('settings')" class="bg-white rounded-xl p-3.5 shadow-sm border border-slate-200 hover:border-sky-300 flex items-center gap-3 text-left transition">
-          <div class="w-10 h-10 rounded-lg bg-sky-100 text-sky-600 flex items-center justify-center shrink-0">
-            <i class="fa-solid fa-sliders text-lg"></i>
-          </div>
-          <div class="min-w-0">
-            <p class="font-extrabold text-sm text-slate-800 truncate">ตั้งค่า & ผู้ใช้</p>
-            <p class="text-xs text-slate-500 truncate">Google Sheets, สิทธิ์</p>
-          </div>
-        </button>
-      </div>
+        </div>
+      </button>
     </section>
 
     <!-- ==================== VIEW 2: STOCK IN ==================== -->
@@ -394,9 +398,9 @@
       <!-- KPI Cards -->
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
         <div class="bg-white rounded-xl p-3 border border-slate-200 shadow-xs">
-          <p class="text-[11px] font-bold text-slate-500">คงเหลือรวม</p>
-          <p id="bal-kpi-ea" class="font-num text-xl font-extrabold text-blue-600">0</p>
-          <p class="text-[10px] text-slate-400">แผ่น (Ea)</p>
+          <p class="text-[11px] font-bold text-slate-500">คงเหลือรวม (ตัน)</p>
+          <p id="bal-kpi-ton" class="font-num text-xl font-extrabold text-blue-600">0.00</p>
+          <p id="bal-kpi-ea-sub" class="font-num text-[10px] text-slate-400">0 แผ่น (Ea)</p>
         </div>
         <div class="bg-white rounded-xl p-3 border border-slate-200 shadow-xs">
           <p class="text-[11px] font-bold text-slate-500">จำนวน SKU ที่มีของ</p>
@@ -451,8 +455,22 @@
       <!-- Dispatch Header -->
       <div class="bg-white rounded-xl p-4 shadow-sm border border-slate-200 grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div class="sm:col-span-2">
-          <label class="block text-xs font-bold text-slate-600 mb-1">ชื่อร้านค้า / ลูกค้า / โครงการ (Customer / Store) *</label>
-          <input id="out-customer" type="text" placeholder="ระบุชื่อร้านค้าหรือปลายทางจัดส่ง..." class="w-full px-3 py-2 rounded-lg bg-orange-50/50 border border-orange-200 text-sm font-bold" />
+          <div class="flex items-center justify-between gap-2 mb-1">
+            <label class="block text-xs font-bold text-slate-600">ชื่อร้านค้า / ลูกค้า / โครงการ (Customer / Store) *</label>
+            <span id="out-customer-count-badge" class="font-num text-[10px] font-bold text-orange-600"></span>
+          </div>
+          <div class="relative">
+            <i class="fa-solid fa-store text-orange-400 absolute left-3 top-1/2 -translate-y-1/2 text-sm"></i>
+            <input id="out-customer" type="text" autocomplete="off"
+              oninput="renderCustomerDropdown('out')" onfocus="renderCustomerDropdown('out')"
+              placeholder="พิมพ์รหัสลูกค้า / ชื่อไทย / ชื่ออังกฤษ หรือพิมพ์ชื่อร้านเองได้เลย..."
+              class="w-full pl-9 pr-9 py-2.5 rounded-lg bg-orange-50/50 border border-orange-200 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-orange-500 focus:bg-white" />
+            <button type="button" onclick="clearCustomerInput('out')" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
+              <i class="fa-solid fa-xmark"></i>
+            </button>
+            <div id="out-cust-dropdown" class="hidden absolute z-30 left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-xl max-h-60 overflow-y-auto divide-y divide-slate-100"></div>
+          </div>
+          <p class="text-[11px] text-slate-400 mt-1">เลือกจากฐานข้อมูลลูกค้า หรือพิมพ์ชื่อลูกค้าใหม่เองได้ทันทีไม่ต้องเลือกจากรายการ</p>
         </div>
         <div>
           <label class="block text-xs font-bold text-slate-600 mb-1">วันที่จ่ายออก (Date Issue)</label>
@@ -552,18 +570,20 @@
         </div>
       </div>
 
-      <!-- Report Filter Panel -->
+      <!-- Report Filter Panel (Stock-In Style Autocomplete for Material & Customer + All Parameters) -->
       <div class="bg-white rounded-xl p-4 shadow-sm border border-slate-200 space-y-3">
         <div class="flex items-center justify-between flex-wrap gap-2">
-          <span class="text-xs font-extrabold text-slate-700"><i class="fa-solid fa-filter text-sky-600 mr-1.5"></i>ตัวกรองรายงาน</span>
+          <span class="text-xs font-extrabold text-slate-700"><i class="fa-solid fa-filter text-sky-600 mr-1.5"></i>ตัวกรองรายงาน (ค้นหาได้ทุก Parameter)</span>
           <div class="flex gap-1 flex-wrap">
             <button onclick="setReportDatePreset('today')" class="px-2.5 py-1 rounded-md bg-slate-100 hover:bg-sky-100 hover:text-sky-700 text-[11px] font-bold text-slate-600">วันนี้</button>
             <button onclick="setReportDatePreset('7d')" class="px-2.5 py-1 rounded-md bg-slate-100 hover:bg-sky-100 hover:text-sky-700 text-[11px] font-bold text-slate-600">7 วัน</button>
             <button onclick="setReportDatePreset('month')" class="px-2.5 py-1 rounded-md bg-slate-100 hover:bg-sky-100 hover:text-sky-700 text-[11px] font-bold text-slate-600">เดือนนี้</button>
             <button onclick="setReportDatePreset('all')" class="px-2.5 py-1 rounded-md bg-slate-100 hover:bg-sky-100 hover:text-sky-700 text-[11px] font-bold text-slate-600">ทั้งหมด</button>
+            <button onclick="resetReportFilters()" class="px-2.5 py-1 rounded-md bg-rose-50 hover:bg-rose-100 text-[11px] font-bold text-rose-600"><i class="fa-solid fa-rotate-left mr-1"></i>ล้างค่า</button>
           </div>
         </div>
 
+        <!-- Row 1: Date Range & Type -->
         <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
           <div>
             <label class="block text-[11px] font-bold text-slate-500 mb-1">ตั้งแต่วันที่</label>
@@ -584,18 +604,65 @@
           </div>
         </div>
 
-        <div class="flex gap-2">
-          <div class="relative flex-1">
-            <i class="fa-solid fa-magnifying-glass text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 text-xs"></i>
-            <input id="rep-search" type="text" oninput="renderReport()" placeholder="กรองตาม Material / Barcode / ชื่อสินค้า / ร้านค้า / เลขใบสั่ง..."
-              class="w-full pl-8 pr-8 py-2 rounded-lg bg-slate-50 border border-slate-200 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-sky-500" />
-            <button type="button" onclick="document.getElementById('rep-search').value='';renderReport();" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
-              <i class="fa-solid fa-xmark text-xs"></i>
+        <!-- Row 2: Searchable Material Picker (Just Like Stock In!) -->
+        <div>
+          <label class="block text-[11px] font-bold text-slate-500 mb-1">ค้นหา / เลือกสินค้า (Material / Barcode / ชื่อ / ขนาด / สี)</label>
+          <div class="flex gap-2">
+            <div class="relative flex-1">
+              <i class="fa-solid fa-box text-sky-500 absolute left-3 top-1/2 -translate-y-1/2 text-xs"></i>
+              <input id="rep-mat-search" type="text" autocomplete="off"
+                oninput="onReportMatInput()" onfocus="renderReportMatDropdown()"
+                placeholder="พิมพ์รหัส Material, Barcode, ชื่อสินค้า หรือเลือกจากรายการ..."
+                class="w-full pl-8 pr-8 py-2 rounded-lg bg-slate-50 border border-slate-200 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-sky-500 focus:bg-white" />
+              <button type="button" onclick="clearReportMat()" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
+                <i class="fa-solid fa-xmark text-xs"></i>
+              </button>
+              <div id="rep-mat-dropdown" class="hidden absolute z-30 left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-xl max-h-60 overflow-y-auto divide-y divide-slate-100"></div>
+            </div>
+            <button onclick="openScanner('report')" title="สแกน Barcode เพื่อกรองรายงาน" class="px-3 py-2 rounded-lg bg-sky-50 text-sky-700 border border-sky-200 font-bold text-xs shrink-0 flex items-center gap-1">
+              <i class="fa-solid fa-barcode"></i> สแกน
             </button>
           </div>
-          <button onclick="openScanner('report')" title="สแกน Barcode เพื่อกรองรายงาน" class="px-3 py-2 rounded-lg bg-sky-50 text-sky-700 border border-sky-200 font-bold text-xs shrink-0 flex items-center gap-1">
-            <i class="fa-solid fa-barcode"></i> สแกน
-          </button>
+          <div id="rep-mat-chip" class="hidden mt-1.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-sky-100 text-sky-800 text-[11px] font-bold">
+            <i class="fa-solid fa-check-circle text-sky-600"></i>
+            <span id="rep-mat-chip-text" class="font-num"></span>
+            <button type="button" onclick="clearReportMat()" class="ml-1 text-sky-600 hover:text-rose-600"><i class="fa-solid fa-xmark"></i></button>
+          </div>
+        </div>
+
+        <!-- Row 3: Customer Search + Operator + Universal Keyword -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <div>
+            <label class="block text-[11px] font-bold text-slate-500 mb-1">ค้นหาตามร้านค้า (Code / ไทย / อังกฤษ)</label>
+            <div class="relative">
+              <i class="fa-solid fa-store text-orange-400 absolute left-2.5 top-1/2 -translate-y-1/2 text-xs"></i>
+              <input id="rep-cust-search" type="text" autocomplete="off"
+                oninput="renderCustomerDropdown('rep');renderReport();" onfocus="renderCustomerDropdown('rep')"
+                placeholder="พิมพ์รหัสหรือชื่อร้าน..."
+                class="w-full pl-8 pr-7 py-2 rounded-lg bg-slate-50 border border-slate-200 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-sky-500 focus:bg-white" />
+              <button type="button" onclick="clearCustomerInput('rep')" class="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
+                <i class="fa-solid fa-xmark text-xs"></i>
+              </button>
+              <div id="rep-cust-dropdown" class="hidden absolute z-30 left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-xl max-h-56 overflow-y-auto divide-y divide-slate-100"></div>
+            </div>
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-500 mb-1">ผู้ทำรายการ (Operator)</label>
+            <select id="rep-filter-op" onchange="renderReport()" class="w-full px-2.5 py-2 rounded-lg bg-slate-50 border border-slate-200 text-xs font-bold">
+              <option value="">-- ทุกคน --</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-500 mb-1">พารามิเตอร์อื่น (Ref / Lot / สี / หมายเหตุ)</label>
+            <div class="relative">
+              <i class="fa-solid fa-magnifying-glass text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 text-xs"></i>
+              <input id="rep-search" type="text" oninput="renderReport()" placeholder="เช่น DO-, LOT-, สี, หมายเหตุ..."
+                class="w-full pl-8 pr-7 py-2 rounded-lg bg-slate-50 border border-slate-200 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-sky-500 focus:bg-white" />
+              <button type="button" onclick="document.getElementById('rep-search').value='';renderReport();" class="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
+                <i class="fa-solid fa-xmark text-xs"></i>
+              </button>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -607,61 +674,91 @@
         </div>
         <div class="bg-white rounded-xl p-3 border border-slate-200">
           <p class="text-[11px] font-bold text-emerald-600">รับเข้ารวม (IN)</p>
-          <p id="rep-kpi-in" class="font-num text-lg font-extrabold text-emerald-600">0</p>
+          <p id="rep-kpi-in" class="font-num text-lg font-extrabold text-emerald-600">0.00 ตัน</p>
+          <p id="rep-kpi-in-ea" class="font-num text-[10px] text-slate-400">0 แผ่น</p>
         </div>
         <div class="bg-white rounded-xl p-3 border border-slate-200">
           <p class="text-[11px] font-bold text-orange-600">จ่ายออกรวม (OUT)</p>
-          <p id="rep-kpi-out" class="font-num text-lg font-extrabold text-orange-600">0</p>
+          <p id="rep-kpi-out" class="font-num text-lg font-extrabold text-orange-600">0.00 ตัน</p>
+          <p id="rep-kpi-out-ea" class="font-num text-[10px] text-slate-400">0 แผ่น</p>
         </div>
         <div class="bg-white rounded-xl p-3 border border-slate-200">
           <p class="text-[11px] font-bold text-sky-600">น้ำหนักเคลื่อนไหว</p>
-          <p id="rep-kpi-weight" class="font-num text-lg font-extrabold text-sky-700">0 kg</p>
+          <p id="rep-kpi-weight" class="font-num text-lg font-extrabold text-sky-700">0.00 ตัน</p>
+          <p id="rep-kpi-weight-kg" class="font-num text-[10px] text-slate-400">0 kg</p>
         </div>
       </div>
 
       <!-- 5 Report Type Tabs -->
       <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-1">
-        <button id="rep-tab-tx" onclick="setReportTab('tx')" class="px-3.5 py-2 rounded-lg text-xs font-bold shrink-0 bg-slate-900 text-white">1. ประวัติรับ-จ่าย</button>
-        <button id="rep-tab-material" onclick="setReportTab('material')" class="px-3.5 py-2 rounded-lg text-xs font-bold shrink-0 bg-white border border-slate-200 text-slate-600">2. สรุปรายสินค้า</button>
-        <button id="rep-tab-customer" onclick="setReportTab('customer')" class="px-3.5 py-2 rounded-lg text-xs font-bold shrink-0 bg-white border border-slate-200 text-slate-600">3. สรุปตามร้านค้า</button>
-        <button id="rep-tab-aging" onclick="setReportTab('aging')" class="px-3.5 py-2 rounded-lg text-xs font-bold shrink-0 bg-white border border-slate-200 text-slate-600">4. อายุสินค้าค้างคลัง</button>
-        <button id="rep-tab-daily" onclick="setReportTab('daily')" class="px-3.5 py-2 rounded-lg text-xs font-bold shrink-0 bg-white border border-slate-200 text-slate-600">5. สรุปรายวัน</button>
+        <button id="rep-tab-tx" onclick="setReportTab('tx')" class="px-3.5 py-2 rounded-lg text-xs font-bold shrink-0 bg-slate-900 text-white">ประวัติรับ-จ่าย</button>
+        <button id="rep-tab-material" onclick="setReportTab('material')" class="px-3.5 py-2 rounded-lg text-xs font-bold shrink-0 bg-white border border-slate-200 text-slate-600">สรุปรายสินค้า</button>
+        <button id="rep-tab-customer" onclick="setReportTab('customer')" class="px-3.5 py-2 rounded-lg text-xs font-bold shrink-0 bg-white border border-slate-200 text-slate-600">สรุปตามร้านค้า</button>
+        <button id="rep-tab-aging" onclick="setReportTab('aging')" class="px-3.5 py-2 rounded-lg text-xs font-bold shrink-0 bg-white border border-slate-200 text-slate-600">อายุสินค้าค้างคลัง</button>
+        <button id="rep-tab-daily" onclick="setReportTab('daily')" class="px-3.5 py-2 rounded-lg text-xs font-bold shrink-0 bg-white border border-slate-200 text-slate-600">สรุปรายวัน</button>
       </div>
 
-      <!-- Report Data Container -->
       <div id="rep-content" class="space-y-2.5"></div>
     </section>
 
-    <!-- ==================== VIEW 6: MASTER MATERIAL ==================== -->
+    <!-- ==================== VIEW 6: MASTER MATERIAL & CUSTOMERS ==================== -->
     <section id="view-master" class="hidden space-y-4">
       <div class="bg-purple-600 text-white rounded-xl p-4 shadow-md flex items-center justify-between gap-2">
         <div>
-          <p class="text-[11px] font-bold uppercase tracking-wider text-purple-100">Master Data</p>
-          <h2 class="text-xl font-extrabold">จัดการ Master Material</h2>
+          <p class="text-[11px] font-bold uppercase tracking-wider text-purple-100">Part 5 • Master Data</p>
+          <h2 class="text-xl font-extrabold">Material Master & ลูกค้า</h2>
         </div>
         <div class="flex gap-1.5">
-          <button onclick="openMasterModal()" class="admin-only px-3 py-2 rounded-lg bg-white text-purple-700 font-bold text-xs shadow">
-            <i class="fa-solid fa-plus mr-1"></i>เพิ่ม SKU
+          <button id="master-add-btn" onclick="openMasterModal()" class="admin-only px-3 py-2 rounded-lg bg-white text-purple-700 font-bold text-xs shadow">
+            <i class="fa-solid fa-plus mr-1"></i>เพิ่มข้อมูล
           </button>
-          <button onclick="downloadMasterTemplate()" class="px-3 py-2 rounded-lg bg-purple-800 text-white font-bold text-xs">
+          <button id="master-tpl-btn" onclick="downloadActiveMasterTemplate()" title="ดาวน์โหลดไฟล์ตัวอย่าง Excel" class="px-3 py-2 rounded-lg bg-purple-800 text-white font-bold text-xs">
             <i class="fa-solid fa-download"></i>
           </button>
         </div>
       </div>
 
-      <div class="bg-white rounded-xl p-3.5 shadow-sm border border-slate-200 space-y-3">
-        <div class="flex gap-2">
-          <input id="master-search" type="text" oninput="renderMaster()" placeholder="ค้นหา Material / Barcode / ชื่อสินค้า..."
-            class="flex-1 px-3 py-2 rounded-lg bg-slate-50 border border-slate-200 text-sm font-semibold" />
-          <label class="admin-only cursor-pointer px-3 py-2 rounded-lg bg-emerald-600 text-white font-bold text-xs flex items-center gap-1.5 shrink-0">
-            <i class="fa-solid fa-file-import"></i> Import Excel
-            <input type="file" accept=".xlsx,.xls" class="hidden" onchange="handleImportMasterExcel(event)" />
-          </label>
-        </div>
-        <p id="master-count-label" class="text-xs text-slate-500 font-semibold"></p>
+      <!-- Master Sub-Tabs: Material SKU vs Customers -->
+      <div class="grid grid-cols-2 gap-2 bg-white p-1.5 rounded-xl border border-slate-200 shadow-xs">
+        <button id="master-tab-sku" onclick="setMasterTab('sku')" class="py-2 rounded-lg text-xs font-extrabold bg-purple-600 text-white">
+          <i class="fa-solid fa-barcode mr-1"></i>สินค้า (SKU)
+        </button>
+        <button id="master-tab-cust" onclick="setMasterTab('customers')" class="py-2 rounded-lg text-xs font-extrabold text-slate-600 hover:bg-slate-100">
+          <i class="fa-solid fa-store mr-1"></i>ฐานข้อมูลลูกค้า (Customers)
+        </button>
       </div>
 
-      <div id="master-list" class="space-y-2"></div>
+      <!-- Pane 1: Master Material -->
+      <div id="master-pane-sku" class="space-y-3">
+        <div class="bg-white rounded-xl p-3.5 shadow-sm border border-slate-200 space-y-3">
+          <div class="flex gap-2">
+            <input id="master-search" type="text" oninput="renderMaster()" placeholder="ค้นหา Material / Barcode / ชื่อสินค้า..."
+              class="flex-1 px-3 py-2 rounded-lg bg-slate-50 border border-slate-200 text-sm font-semibold" />
+            <label class="admin-only cursor-pointer px-3 py-2 rounded-lg bg-emerald-600 text-white font-bold text-xs flex items-center gap-1.5 shrink-0">
+              <i class="fa-solid fa-file-import"></i> Import Excel
+              <input type="file" accept=".xlsx,.xls" class="hidden" onchange="handleImportMasterExcel(event)" />
+            </label>
+          </div>
+          <p id="master-count-label" class="text-xs text-slate-500 font-semibold"></p>
+        </div>
+        <div id="master-list" class="space-y-2"></div>
+      </div>
+
+      <!-- Pane 2: Customers Database -->
+      <div id="master-pane-cust" class="hidden space-y-3">
+        <div class="bg-white rounded-xl p-3.5 shadow-sm border border-slate-200 space-y-3">
+          <div class="flex gap-2">
+            <input id="cust-search" type="text" oninput="renderCustomers()" placeholder="ค้นหารหัสลูกค้า / ชื่อภาษาไทย / ชื่อภาษาอังกฤษ..."
+              class="flex-1 px-3 py-2 rounded-lg bg-slate-50 border border-slate-200 text-sm font-semibold" />
+            <label class="admin-only cursor-pointer px-3 py-2 rounded-lg bg-emerald-600 text-white font-bold text-xs flex items-center gap-1.5 shrink-0">
+              <i class="fa-solid fa-file-import"></i> Import Customers.xlsx
+              <input type="file" accept=".xlsx,.xls,.csv" class="hidden" onchange="handleImportCustomersExcel(event)" />
+            </label>
+          </div>
+          <p id="cust-count-label" class="text-xs text-slate-500 font-semibold"></p>
+        </div>
+        <div id="cust-list" class="space-y-2"></div>
+      </div>
     </section>
 
     <!-- ==================== VIEW 7: SETTINGS & USERS ==================== -->
@@ -716,21 +813,21 @@
   </main>
 
   <!-- ==================== BOTTOM NAVIGATION ==================== -->
-  <nav class="fixed bottom-0 inset-x-0 z-40 bg-white border-t border-slate-200 shadow-lg">
+  <nav class="fixed bottom-0 inset-x-0 z-40 bg-slate-900 border-t border-slate-800 shadow-2xl">
     <div class="max-w-3xl mx-auto grid grid-cols-5">
-      <button data-nav="home" onclick="switchView('home')" class="nav-btn py-2.5 flex flex-col items-center gap-0.5 text-blue-600">
+      <button data-nav="home" onclick="switchView('home')" class="nav-btn py-2.5 flex flex-col items-center gap-0.5 text-sky-400">
         <i class="fa-solid fa-house text-lg"></i><span class="text-[10px] font-bold">หน้าหลัก</span>
       </button>
-      <button data-nav="stock-in" onclick="switchView('stock-in')" class="nav-btn py-2.5 flex flex-col items-center gap-0.5 text-slate-400">
+      <button data-nav="stock-in" onclick="switchView('stock-in')" class="nav-btn py-2.5 flex flex-col items-center gap-0.5 text-slate-400 hover:text-slate-200">
         <i class="fa-solid fa-box-open text-lg"></i><span class="text-[10px] font-bold">Stock In</span>
       </button>
-      <button data-nav="balance" onclick="switchView('balance')" class="nav-btn py-2.5 flex flex-col items-center gap-0.5 text-slate-400">
+      <button data-nav="balance" onclick="switchView('balance')" class="nav-btn py-2.5 flex flex-col items-center gap-0.5 text-slate-400 hover:text-slate-200">
         <i class="fa-solid fa-boxes-stacked text-lg"></i><span class="text-[10px] font-bold">Balance</span>
       </button>
-      <button data-nav="stock-out" onclick="switchView('stock-out')" class="nav-btn py-2.5 flex flex-col items-center gap-0.5 text-slate-400">
+      <button data-nav="stock-out" onclick="switchView('stock-out')" class="nav-btn py-2.5 flex flex-col items-center gap-0.5 text-slate-400 hover:text-slate-200">
         <i class="fa-solid fa-truck-fast text-lg"></i><span class="text-[10px] font-bold">Stock Out</span>
       </button>
-      <button data-nav="report" onclick="switchView('report')" class="nav-btn py-2.5 flex flex-col items-center gap-0.5 text-slate-400">
+      <button data-nav="report" onclick="switchView('report')" class="nav-btn py-2.5 flex flex-col items-center gap-0.5 text-slate-400 hover:text-slate-200">
         <i class="fa-solid fa-chart-column text-lg"></i><span class="text-[10px] font-bold">Report</span>
       </button>
     </div>
@@ -777,17 +874,34 @@
       <div class="grid grid-cols-2 gap-2.5 text-xs">
         <div><label class="font-bold text-slate-600">Material *</label><input id="mm-mat" class="w-full mt-1 px-2.5 py-2 rounded-lg border bg-slate-50 font-num" /></div>
         <div><label class="font-bold text-slate-600">Barcode</label><input id="mm-bar" class="w-full mt-1 px-2.5 py-2 rounded-lg border bg-slate-50 font-num" /></div>
-        <div class="col-span-2"><label class="font-bold text-slate-600">Description</label><input id="mm-desc" class="w-full mt-1 px-2.5 py-2 rounded-lg border bg-slate-50" /></div>
-        <div><label class="font-bold text-slate-600">Dimension</label><input id="mm-dim" class="w-full mt-1 px-2.5 py-2 rounded-lg border bg-slate-50" /></div>
-        <div><label class="font-bold text-slate-600">Color</label><input id="mm-color" class="w-full mt-1 px-2.5 py-2 rounded-lg border bg-slate-50" /></div>
-        <div><label class="font-bold text-slate-600">Ea/Pack</label><input id="mm-eapk" type="number" class="w-full mt-1 px-2.5 py-2 rounded-lg border bg-slate-50 font-num" /></div>
+        <div class="col-span-2"><label class="font-bold text-slate-600">รายละเอียดสินค้า (Description)</label><input id="mm-desc" class="w-full mt-1 px-2.5 py-2 rounded-lg border bg-slate-50" /></div>
+        <div><label class="font-bold text-slate-600">ขนาด (Dimension)</label><input id="mm-dim" class="w-full mt-1 px-2.5 py-2 rounded-lg border bg-slate-50 font-num" /></div>
+        <div><label class="font-bold text-slate-600">สี (Color)</label><input id="mm-color" class="w-full mt-1 px-2.5 py-2 rounded-lg border bg-slate-50" /></div>
+        <div><label class="font-bold text-slate-600">Ea./Pack</label><input id="mm-eapk" type="number" class="w-full mt-1 px-2.5 py-2 rounded-lg border bg-slate-50 font-num" /></div>
         <div><label class="font-bold text-slate-600">Pack/Pallet</label><input id="mm-pkpal" type="number" class="w-full mt-1 px-2.5 py-2 rounded-lg border bg-slate-50 font-num" /></div>
-        <div><label class="font-bold text-slate-600">Ea/Pallet</label><input id="mm-eapal" type="number" class="w-full mt-1 px-2.5 py-2 rounded-lg border bg-slate-50 font-num" /></div>
-        <div><label class="font-bold text-slate-600">Weight (kg)</label><input id="mm-weight" type="number" step="0.01" class="w-full mt-1 px-2.5 py-2 rounded-lg border bg-slate-50 font-num" /></div>
+        <div><label class="font-bold text-slate-600">Ea./Pallet</label><input id="mm-eapal" type="number" class="w-full mt-1 px-2.5 py-2 rounded-lg border bg-slate-50 font-num" /></div>
+        <div><label class="font-bold text-slate-600">Weight (kg./แผ่น)</label><input id="mm-weight" type="number" step="0.01" class="w-full mt-1 px-2.5 py-2 rounded-lg border bg-slate-50 font-num" /></div>
       </div>
       <div class="flex justify-end gap-2 pt-2">
         <button onclick="closeModal('master-modal')" class="px-4 py-2 rounded-lg bg-slate-100 text-slate-600 font-bold text-xs">ยกเลิก</button>
         <button onclick="saveMasterItem()" class="px-4 py-2 rounded-lg bg-purple-600 text-white font-bold text-xs">บันทึก</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== CUSTOMER EDIT MODAL ==================== -->
+  <div id="customer-modal" class="hidden fixed inset-0 z-[90] bg-slate-900/60 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 space-y-3 shadow-2xl">
+      <h3 class="font-extrabold text-base text-slate-800">เพิ่ม / แก้ไขข้อมูลลูกค้า (Customer)</h3>
+      <input id="cm-orig" type="hidden" />
+      <div class="space-y-2.5 text-xs">
+        <div><label class="font-bold text-slate-600">รหัสลูกค้า (Customer Code) *</label><input id="cm-code" placeholder="เช่น C0001" class="w-full mt-1 px-2.5 py-2 rounded-lg border bg-slate-50 font-num" /></div>
+        <div><label class="font-bold text-slate-600">ชื่อภาษาไทย (Name TH)</label><input id="cm-th" placeholder="เช่น บจก. ไทยวัสดุ..." class="w-full mt-1 px-2.5 py-2 rounded-lg border bg-slate-50" /></div>
+        <div><label class="font-bold text-slate-600">ชื่อภาษาอังกฤษ (Name EN)</label><input id="cm-en" placeholder="e.g. Thai Watsadu Co., Ltd." class="w-full mt-1 px-2.5 py-2 rounded-lg border bg-slate-50" /></div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeModal('customer-modal')" class="px-4 py-2 rounded-lg bg-slate-100 text-slate-600 font-bold text-xs">ยกเลิก</button>
+        <button onclick="saveCustomerItem()" class="px-4 py-2 rounded-lg bg-purple-600 text-white font-bold text-xs">บันทึก</button>
       </div>
     </div>
   </div>
@@ -836,9 +950,23 @@
     </div>
   </div>
 
+  <!-- ==================== CUSTOM CONFIRM MODAL ==================== -->
+  <div id="confirm-modal" class="hidden fixed inset-0 z-[92] bg-slate-900/60 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-xs w-full p-5 space-y-4 shadow-2xl">
+      <div class="space-y-1">
+        <h3 id="confirm-title" class="font-extrabold text-base text-slate-800">ยืนยันการทำรายการ</h3>
+        <p id="confirm-msg" class="text-xs text-slate-600"></p>
+      </div>
+      <div class="flex justify-end gap-2">
+        <button onclick="resolveConfirm(false)" class="px-4 py-2 rounded-lg bg-slate-100 text-slate-600 font-bold text-xs">ยกเลิก</button>
+        <button onclick="resolveConfirm(true)" class="px-4 py-2 rounded-lg bg-rose-600 text-white font-bold text-xs">ยืนยัน</button>
+      </div>
+    </div>
+  </div>
+
   <!-- ==================== APPLICATION SCRIPT ==================== -->
   <script>
-    const APP_VERSION = 'v2.5.0';
+    const APP_VERSION = 'v2.6.0';
     const LS_API = 'wh_api_url';
     const LS_SESSION = 'wh_session_v2';
     const LS_LOCAL_DATA = 'wh_local_db_v2';
@@ -849,12 +977,15 @@
       scriptVersion: '',
       lastSync: '',
       master: [],
+      customers: [],
       lots: [],
       transactions: [],
       users: [],
       view: 'home',
       balanceTab: 'material',
       reportTab: 'tx',
+      masterTab: 'sku',
+      reportSelectedMat: '',
       selected: { in: null, out: null },
       cart: { in: [], out: [] },
       scannerTarget: null,
@@ -864,6 +995,16 @@
     /* ==================== INIT & HELPERS ==================== */
     const $ = id => document.getElementById(id);
     const fmtNum = n => Number(n || 0).toLocaleString('th-TH');
+    const fmtTon = t => Number(t || 0).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const getMasterItem = mat => {
+      const k = String(mat || '').trim();
+      return state.master.find(m => String(m.material || '').trim() === k || (k && String(m.barcode || '').trim() === k));
+    };
+    const calcTons = (mat, qtyEa) => {
+      const m = getMasterItem(mat);
+      const unitKg = Number(m?.weight) || 0;
+      return (Number(qtyEa || 0) * unitKg) / 1000;
+    };
     const todayStr = () => {
       const d = new Date();
       return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
@@ -893,11 +1034,24 @@
 
     function closeModal(id) { $(id).classList.add('hidden'); }
 
+    let confirmResolver = null;
+    function showConfirm(msg, title = 'ยืนยันการทำรายการ') {
+      $('confirm-title').textContent = title;
+      $('confirm-msg').textContent = msg;
+      $('confirm-modal').classList.remove('hidden');
+      return new Promise(resolve => { confirmResolver = resolve; });
+    }
+    function resolveConfirm(ok) {
+      $('confirm-modal').classList.add('hidden');
+      if (confirmResolver) { confirmResolver(ok); confirmResolver = null; }
+    }
+
     function initLocalDemoData() {
       const saved = localStorage.getItem(LS_LOCAL_DATA);
       if (saved) {
         const d = JSON.parse(saved);
         state.master = d.master || [];
+        state.customers = d.customers || [];
         state.lots = d.lots || [];
         state.transactions = d.transactions || [];
         state.users = d.users || [];
@@ -907,6 +1061,11 @@
         { rank: '1', barcode: '8851234560011', material: 'CW-PLANK-01', description: 'ไม้ฝา CONWOOD 6"x305cm สีธรรมชาติ', dimension: '8x150x3050', eaPerPack: 5, packPerPallet: 40, eaPerPallet: 200, weight: 4.2, color: 'ธรรมชาติ' },
         { rank: '2', barcode: '8851234560028', material: 'CW-DECK-02', description: 'ไม้พื้น CONWOOD 8"x305cm ลายเสี้ยน', dimension: '25x200x3050', eaPerPack: 2, packPerPallet: 30, eaPerPallet: 60, weight: 12.5, color: 'ลายเสี้ยน' },
         { rank: '3', barcode: '8851234560035', material: 'CW-LATH-03', description: 'ไม้ระแนง CONWOOD 3"x305cm', dimension: '11x75x3050', eaPerPack: 10, packPerPallet: 35, eaPerPallet: 350, weight: 2.1, color: 'เทา' }
+      ];
+      state.customers = [
+        { code: '100001', nameTh: 'บจก. สยามโกลบอลเฮ้าส์', nameEn: 'Siam Global House PCL' },
+        { code: '100002', nameTh: 'บจก. ซีอาร์ซี ไทวัสดุ', nameEn: 'CRC Thai Watsadu Co., Ltd.' },
+        { code: '100003', nameTh: 'บจก. ดูโฮม', nameEn: 'Dohome Public Company Limited' }
       ];
       state.lots = [
         { lotId: 'LOT-DEMO-1', material: 'CW-PLANK-01', barcode: '8851234560011', description: 'ไม้ฝา CONWOOD 6"x305cm สีธรรมชาติ', dateReceive: '2026-11-10', qtyBalance: 450, lastIssueDate: '2026-12-01' },
@@ -925,7 +1084,7 @@
 
     function saveLocalDemoData() {
       localStorage.setItem(LS_LOCAL_DATA, JSON.stringify({
-        master: state.master, lots: state.lots, transactions: state.transactions, users: state.users
+        master: state.master, customers: state.customers, lots: state.lots, transactions: state.transactions, users: state.users
       }));
     }
 
@@ -987,6 +1146,7 @@
         state.session = res.user;
         state.scriptVersion = res.scriptVersion || '';
         state.master = res.master || [];
+        state.customers = res.customers || [];
         state.lots = res.lots || [];
         state.transactions = res.transactions || [];
         if (res.users) state.users = res.users;
@@ -1044,6 +1204,7 @@
         if (res.status !== 'ok') throw new Error(res.message || 'ซิงค์ไม่สำเร็จ');
         state.scriptVersion = res.scriptVersion || '';
         state.master = res.master || [];
+        state.customers = res.customers || [];
         state.lots = res.lots || [];
         state.transactions = res.transactions || [];
         if (res.users) state.users = res.users;
@@ -1086,7 +1247,7 @@
       });
       document.querySelectorAll('.nav-btn').forEach(btn => {
         const active = btn.dataset.nav === name;
-        btn.classList.toggle('text-blue-600', active);
+        btn.classList.toggle('text-sky-400', active);
         btn.classList.toggle('text-slate-400', !active);
       });
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1094,12 +1255,19 @@
     }
 
     function refreshAllViews() {
-      const totalBal = state.lots.reduce((s, l) => s + Number(l.qtyBalance || 0), 0);
-      $('home-balance-pill').textContent = `คงเหลือ ${fmtNum(totalBal)} แผ่น`;
-      $('home-master-count').textContent = `${fmtNum(state.master.length)} SKU`;
+      const totalBalTon = state.lots.reduce((s, l) => s + calcTons(l.material, l.qtyBalance), 0);
+      $('home-balance-pill').textContent = `คงเหลือ ${fmtTon(totalBalTon)} ตัน`;
+      $('home-master-pill').textContent = `${fmtNum(state.master.length)} SKU • ${fmtNum(state.customers.length)} ลูกค้า`;
+      if ($('out-customer-count-badge')) {
+        $('out-customer-count-badge').textContent = state.customers.length ? `ฐานข้อมูล ${fmtNum(state.customers.length)} ราย` : '';
+      }
+      populateReportFilterOptions();
       if (state.view === 'balance') renderBalance();
       if (state.view === 'report') renderReport();
-      if (state.view === 'master') renderMaster();
+      if (state.view === 'master') {
+        if (state.masterTab === 'customers') renderCustomers();
+        else renderMaster();
+      }
       if (state.view === 'settings') renderUsers();
     }
 
@@ -1129,7 +1297,81 @@
     document.addEventListener('click', e => {
       if (!e.target.closest('#in-search') && !e.target.closest('#in-dropdown')) $('in-dropdown')?.classList.add('hidden');
       if (!e.target.closest('#out-search') && !e.target.closest('#out-dropdown')) $('out-dropdown')?.classList.add('hidden');
+      if (!e.target.closest('#out-customer') && !e.target.closest('#out-cust-dropdown')) $('out-cust-dropdown')?.classList.add('hidden');
+      if (!e.target.closest('#rep-mat-search') && !e.target.closest('#rep-mat-dropdown')) $('rep-mat-dropdown')?.classList.add('hidden');
+      if (!e.target.closest('#rep-cust-search') && !e.target.closest('#rep-cust-dropdown')) $('rep-cust-dropdown')?.classList.add('hidden');
     });
+
+    /* ==================== CUSTOMER SEARCHABLE COMBOBOX (CODE / TH / EN / FREE TEXT) ==================== */
+    function formatCustomerLabel(c) {
+      const mainName = c.nameTh || c.nameEn || c.code;
+      return c.code && c.code !== mainName ? `[${c.code}] ${mainName}` : mainName;
+    }
+
+    function renderCustomerDropdown(mode) {
+      const inp = $(mode === 'out' ? 'out-customer' : 'rep-cust-search');
+      const dd = $(mode === 'out' ? 'out-cust-dropdown' : 'rep-cust-dropdown');
+      if (!inp || !dd) return;
+
+      const rawQ = inp.value.trim();
+      const terms = rawQ.toLowerCase().split(/\s+/).filter(Boolean);
+
+      // Combine Customers Master + historical transaction customers not yet in master
+      const combined = state.customers.map(c => ({ ...c, isMaster: true }));
+      const knownKeys = new Set(combined.map(c => formatCustomerLabel(c).toLowerCase()));
+      state.transactions.forEach(t => {
+        const nm = (t.customer || '').trim();
+        if (nm && !knownKeys.has(nm.toLowerCase())) {
+          knownKeys.add(nm.toLowerCase());
+          combined.push({ code: '', nameTh: nm, nameEn: '', isMaster: false });
+        }
+      });
+
+      const matches = combined.filter(c => {
+        if (!terms.length) return true;
+        const hay = `${c.code || ''} ${c.nameTh || ''} ${c.nameEn || ''}`.toLowerCase();
+        return terms.every(t => hay.includes(t));
+      }).slice(0, 30);
+
+      let html = matches.map(c => {
+        const label = formatCustomerLabel(c);
+        return `
+          <button type="button" onclick="selectCustomer('${mode}','${esc(label)}')" class="w-full text-left px-3 py-2.5 hover:bg-orange-50 flex flex-col">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-extrabold text-xs text-slate-800 truncate">${esc(c.nameTh || c.nameEn || c.code)}</span>
+              ${c.code ? `<span class="font-num text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 shrink-0">${esc(c.code)}</span>` : '<span class="text-[10px] text-slate-400 shrink-0">ประวัติเดิม</span>'}
+            </div>
+            ${c.nameEn && c.nameTh ? `<span class="text-[11px] text-slate-500 truncate">${esc(c.nameEn)}</span>` : ''}
+          </button>`;
+      }).join('');
+
+      if (!matches.length) {
+        html = mode === 'out' && rawQ
+          ? `<div class="p-3 text-xs text-orange-700 bg-orange-50/60"><i class="fa-solid fa-pen mr-1"></i>ไม่พบในรายชื่อ — สามารถใช้ชื่อ <strong>"${esc(rawQ)}"</strong> บันทึกได้ทันที</div>`
+          : `<div class="p-3 text-xs text-slate-400 text-center">ไม่พบลูกค้าที่ตรงกับคำค้นหา</div>`;
+      } else if (mode === 'out' && rawQ) {
+        html += `<div class="px-3 py-2 text-[11px] text-slate-400 bg-slate-50">หรือกดปิดเพื่อใช้ชื่อ "${esc(rawQ)}" ที่พิมพ์เองได้ทันที</div>`;
+      }
+
+      dd.innerHTML = html;
+      dd.classList.remove('hidden');
+    }
+
+    function selectCustomer(mode, value) {
+      const inp = $(mode === 'out' ? 'out-customer' : 'rep-cust-search');
+      const dd = $(mode === 'out' ? 'out-cust-dropdown' : 'rep-cust-dropdown');
+      if (inp) inp.value = value;
+      if (dd) dd.classList.add('hidden');
+      if (mode === 'rep') renderReport();
+    }
+
+    function clearCustomerInput(mode) {
+      const inp = $(mode === 'out' ? 'out-customer' : 'rep-cust-search');
+      const dd = $(mode === 'out' ? 'out-cust-dropdown' : 'rep-cust-dropdown');
+      if (inp) inp.value = '';
+      if (dd) dd.classList.add('hidden');
+      if (mode === 'rep') renderReport();
+    }
 
     function selectItem(mode, material) {
       const m = state.master.find(x => x.material === material);
@@ -1138,9 +1380,9 @@
       $(mode + '-search').value = `${m.material} — ${m.description}`;
       $(mode + '-dropdown').classList.add('hidden');
       $(mode + '-sel-mat').textContent = m.material;
-      $(mode + '-sel-bar').textContent = m.barcode ? `(${m.barcode})` : '';
+      $(mode + '-sel-bar').textContent = m.barcode ? `Barcode: ${m.barcode}` : '';
+      $(mode + '-sel-conv').textContent = `1 Pack=${m.eaPerPack} • 1 Pal=${m.eaPerPallet}`;
       $(mode + '-sel-desc').textContent = m.description;
-      $(mode + '-sel-conv').textContent = `1 Pack=${m.eaPerPack||1} | 1 Pal=${m.eaPerPallet||0}`;
       $(mode + '-selected-card').classList.remove('hidden');
 
       if (mode === 'out') {
@@ -1149,9 +1391,13 @@
           .sort((a, b) => String(a.dateReceive).localeCompare(String(b.dateReceive)));
         const sel = $('out-lot-select');
         if (lots.length) {
-          sel.innerHTML = lots.map(l => `<option value="${esc(l.lotId)}">${esc(l.dateReceive)} | คงเหลือ ${fmtNum(l.qtyBalance)} แผ่น (${diffDays(l.dateReceive)} วัน)</option>`).join('');
+          sel.innerHTML = lots.map(l => {
+            const age = diffDays(l.dateReceive);
+            const ton = calcTons(l.material, l.qtyBalance);
+            return `<option value="${esc(l.lotId)}">รับเข้า ${esc(l.dateReceive)} (${age} วัน) — คงเหลือ ${fmtTon(ton)} ตัน (${fmtNum(l.qtyBalance)} แผ่น)</option>`;
+          }).join('');
         } else {
-          sel.innerHTML = `<option value="">ไม่มีสต็อกคงเหลือ (จะบันทึกติดลบ)</option>`;
+          sel.innerHTML = `<option value="">ไม่มีสต็อกคงเหลือ (จ่ายออกจะติดธงสต็อกติดลบ)</option>`;
         }
       }
       calcQty(mode);
@@ -1324,25 +1570,32 @@
     function renderBalance() {
       const q = $('bal-search').value.trim().toLowerCase();
       const activeLots = state.lots.filter(l => Number(l.qtyBalance) !== 0);
-      const filteredLots = activeLots.filter(l =>
-        !q || (l.material||'').toLowerCase().includes(q) || (l.barcode||'').toLowerCase().includes(q) || (l.description||'').toLowerCase().includes(q)
-      );
+      const filteredLots = activeLots.filter(l => {
+        if (!q) return true;
+        const m = getMasterItem(l.material);
+        const hay = `${l.material} ${l.barcode} ${l.description} ${l.lotId} ${m?.color || ''} ${m?.dimension || ''}`.toLowerCase();
+        return hay.includes(q);
+      });
 
-      let totalEa = 0, warnCount = 0, oldCount = 0;
+      let totalEa = 0, totalTon = 0, warnCount = 0, oldCount = 0;
       const matMap = {};
       filteredLots.forEach(l => {
         const qty = Number(l.qtyBalance) || 0;
+        const ton = calcTons(l.material, qty);
         const age = diffDays(l.dateReceive);
         totalEa += qty;
+        totalTon += ton;
         if (qty > 0 && age > 60) oldCount++;
         else if (qty > 0 && age > 30) warnCount++;
-        if (!matMap[l.material]) matMap[l.material] = { material: l.material, barcode: l.barcode, description: l.description, qty: 0, oldest: l.dateReceive, lots: 0 };
+        if (!matMap[l.material]) matMap[l.material] = { material: l.material, barcode: l.barcode, description: l.description, qty: 0, ton: 0, oldest: l.dateReceive, lots: 0 };
         matMap[l.material].qty += qty;
+        matMap[l.material].ton += ton;
         matMap[l.material].lots++;
         if (l.dateReceive && l.dateReceive < matMap[l.material].oldest) matMap[l.material].oldest = l.dateReceive;
       });
 
-      $('bal-kpi-ea').textContent = fmtNum(totalEa);
+      $('bal-kpi-ton').textContent = fmtTon(totalTon);
+      $('bal-kpi-ea-sub').textContent = `${fmtNum(totalEa)} แผ่น (Ea)`;
       $('bal-kpi-sku').textContent = fmtNum(Object.keys(matMap).length);
       $('bal-kpi-warn').textContent = fmtNum(warnCount);
       $('bal-kpi-old').textContent = fmtNum(oldCount);
@@ -1354,8 +1607,8 @@
       }
 
       if (state.balanceTab === 'material') {
-        box.innerHTML = Object.values(matMap).sort((a,b) => b.qty - a.qty).map(m => {
-          const master = state.master.find(x => x.material === m.material);
+        box.innerHTML = Object.values(matMap).sort((a,b) => b.ton - a.ton).map(m => {
+          const master = getMasterItem(m.material);
           const pal = master?.eaPerPallet ? (m.qty / master.eaPerPallet).toFixed(1) : '-';
           const age = diffDays(m.oldest);
           const badge = age > 60 ? 'bg-rose-100 text-rose-700' : age > 30 ? 'bg-amber-100 text-amber-700' : 'bg-emerald-100 text-emerald-700';
@@ -1370,14 +1623,15 @@
                 <p class="font-num text-[11px] text-slate-400 mt-0.5">Barcode: ${esc(m.barcode||'-')} • ${m.lots} ล็อต • ~${pal} Pal</p>
               </div>
               <div class="text-right shrink-0">
-                <p class="font-num text-lg font-extrabold ${m.qty < 0 ? 'text-rose-600' : 'text-blue-600'}">${fmtNum(m.qty)}</p>
-                <p class="text-[10px] text-slate-400">แผ่น</p>
+                <p class="font-num text-lg font-extrabold ${m.qty < 0 ? 'text-rose-600' : 'text-blue-600'}">${fmtTon(m.ton)} <span class="text-xs font-bold">ตัน</span></p>
+                <p class="font-num text-[11px] text-slate-500 font-semibold">${fmtNum(m.qty)} แผ่น</p>
               </div>
             </div>`;
         }).join('');
       } else {
         box.innerHTML = filteredLots.sort((a,b) => String(a.dateReceive).localeCompare(String(b.dateReceive))).map(l => {
           const age = diffDays(l.dateReceive);
+          const ton = calcTons(l.material, l.qtyBalance);
           const badge = age > 60 ? 'bg-rose-100 text-rose-700' : age > 30 ? 'bg-amber-100 text-amber-700' : 'bg-emerald-100 text-emerald-700';
           return `
             <div class="bg-white rounded-xl p-3.5 border border-slate-200 shadow-xs flex items-center justify-between gap-3">
@@ -1390,15 +1644,105 @@
                 <p class="font-num text-[11px] text-slate-400 mt-0.5">รับเข้า: ${esc(l.dateReceive)} • Lot: ${esc(l.lotId)}</p>
               </div>
               <div class="text-right shrink-0">
-                <p class="font-num text-lg font-extrabold ${Number(l.qtyBalance) < 0 ? 'text-rose-600' : 'text-slate-800'}">${fmtNum(l.qtyBalance)}</p>
-                <p class="text-[10px] text-slate-400">แผ่น</p>
+                <p class="font-num text-lg font-extrabold ${Number(l.qtyBalance) < 0 ? 'text-rose-600' : 'text-slate-800'}">${fmtTon(ton)} <span class="text-xs font-bold">ตัน</span></p>
+                <p class="font-num text-[11px] text-slate-500 font-semibold">${fmtNum(l.qtyBalance)} แผ่น</p>
               </div>
             </div>`;
         }).join('');
       }
     }
 
-    /* ==================== REPORT & ANALYTICS (NEW!) ==================== */
+    /* ==================== REPORT & ANALYTICS (ENHANCED FILTERS + TON) ==================== */
+    function populateReportFilterOptions() {
+      const opSel = $('rep-filter-op');
+      if (!opSel) return;
+      const curOp = opSel.value;
+      const ops = [...new Set(state.transactions.map(t => (t.operator || '').trim()).filter(Boolean))].sort();
+      opSel.innerHTML = `<option value="">-- ทุกคน (${ops.length}) --</option>` + ops.map(o => `<option value="${esc(o)}">${esc(o)}</option>`).join('');
+      opSel.value = curOp;
+    }
+
+    function renderReportMatDropdown() {
+      const inp = $('rep-mat-search');
+      const dd = $('rep-mat-dropdown');
+      if (!inp || !dd) return;
+      const terms = inp.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+
+      // Merge Master + any Material found in Transactions/Lots
+      const matMap = new Map();
+      state.master.forEach(m => matMap.set(m.material, m));
+      state.transactions.forEach(t => {
+        if (t.material && !matMap.has(t.material)) {
+          matMap.set(t.material, { material: t.material, barcode: t.barcode || '', description: t.description || '', dimension: '', color: '' });
+        }
+      });
+      state.lots.forEach(l => {
+        if (l.material && !matMap.has(l.material)) {
+          matMap.set(l.material, { material: l.material, barcode: l.barcode || '', description: l.description || '', dimension: '', color: '' });
+        }
+      });
+
+      const list = [...matMap.values()].filter(m => {
+        if (!terms.length) return true;
+        const hay = `${m.material || ''} ${m.barcode || ''} ${m.description || ''} ${m.dimension || ''} ${m.color || ''}`.toLowerCase();
+        return terms.every(t => hay.includes(t));
+      }).slice(0, 30);
+
+      if (!list.length) {
+        dd.innerHTML = `<div class="p-3 text-xs text-slate-400 text-center">ไม่พบสินค้าที่ตรงกับคำค้นหา</div>`;
+      } else {
+        dd.innerHTML = list.map(m => `
+          <button type="button" onclick="selectReportMat('${esc(m.material)}')" class="w-full text-left px-3 py-2.5 hover:bg-sky-50 flex flex-col">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-num font-extrabold text-xs text-slate-800">${esc(m.material)}</span>
+              <span class="font-num text-[11px] text-slate-400">${esc(m.barcode || '')}</span>
+            </div>
+            <span class="text-xs text-slate-600 truncate">${esc(m.description || '')}</span>
+            ${(m.dimension || m.color) ? `<span class="text-[10px] text-slate-400 font-num">${esc(m.dimension || '')} ${esc(m.color || '')}</span>` : ''}
+          </button>`).join('');
+      }
+      dd.classList.remove('hidden');
+    }
+
+    function onReportMatInput() {
+      state.reportSelectedMat = '';
+      $('rep-mat-chip').classList.add('hidden');
+      renderReportMatDropdown();
+      renderReport();
+    }
+
+    function selectReportMat(material) {
+      const m = getMasterItem(material) || { material, description: '' };
+      state.reportSelectedMat = material;
+      $('rep-mat-search').value = `${m.material}${m.description ? ' — ' + m.description : ''}`;
+      $('rep-mat-dropdown').classList.add('hidden');
+      $('rep-mat-chip-text').textContent = `กรองเฉพาะ Material: ${m.material}`;
+      $('rep-mat-chip').classList.remove('hidden');
+      renderReport();
+    }
+
+    function clearReportMat() {
+      state.reportSelectedMat = '';
+      $('rep-mat-search').value = '';
+      $('rep-mat-dropdown').classList.add('hidden');
+      $('rep-mat-chip').classList.add('hidden');
+      renderReport();
+    }
+
+    function resetReportFilters() {
+      $('rep-date-from').value = '';
+      $('rep-date-to').value = '';
+      $('rep-type').value = 'ALL';
+      state.reportSelectedMat = '';
+      $('rep-mat-search').value = '';
+      $('rep-mat-chip').classList.add('hidden');
+      $('rep-cust-search').value = '';
+      $('rep-filter-op').value = '';
+      $('rep-search').value = '';
+      renderReport();
+      showToast('ล้างตัวกรองรายงานทั้งหมดแล้ว', 'info');
+    }
+
     function setReportDatePreset(preset) {
       const today = new Date();
       const fmt = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
@@ -1433,10 +1777,27 @@
       const from = $('rep-date-from').value;
       const to = $('rep-date-to').value;
       const type = $('rep-type').value;
-      const q = $('rep-search').value.trim().toLowerCase();
+      const fMatExact = state.reportSelectedMat;
+      const matTerms = !fMatExact ? ($('rep-mat-search')?.value || '').trim().toLowerCase().split(/\s+/).filter(Boolean) : [];
+      const custTerms = ($('rep-cust-search')?.value || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
+      const fOp = $('rep-filter-op').value;
+      const qTerms = ($('rep-search')?.value || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
 
       const masterByMat = {};
-      state.master.forEach(m => { masterByMat[m.material] = m; });
+      state.master.forEach(m => { masterByMat[String(m.material || '').trim()] = m; });
+
+      // Build customer lookup so searching by Code or EN name matches saved TH customer name too
+      const custLookupText = rawCust => {
+        const s = String(rawCust || '').trim();
+        if (!s) return '';
+        const low = s.toLowerCase();
+        const hit = state.customers.find(c =>
+          (c.code && low.includes(c.code.toLowerCase())) ||
+          (c.nameTh && low.includes(c.nameTh.toLowerCase())) ||
+          (c.nameEn && low.includes(c.nameEn.toLowerCase()))
+        );
+        return hit ? `${s} ${hit.code || ''} ${hit.nameTh || ''} ${hit.nameEn || ''}`.toLowerCase() : low;
+      };
 
       const txs = state.transactions.filter(tx => {
         const txDate = (tx.type === 'OUT' ? tx.dateIssue : tx.dateReceive) || String(tx.timestamp || '').slice(0, 10);
@@ -1445,9 +1806,21 @@
         if (type === 'IN' && tx.type !== 'IN') return false;
         if (type === 'OUT' && tx.type !== 'OUT') return false;
         if (type === 'NEG' && tx.negativeFlag !== 'YES') return false;
-        if (q) {
-          const hay = `${tx.material} ${tx.barcode} ${tx.description} ${tx.customer} ${tx.batchRef} ${tx.operator} ${tx.note}`.toLowerCase();
-          if (!hay.includes(q)) return false;
+        if (fMatExact && String(tx.material || '').trim() !== fMatExact) return false;
+
+        const m = masterByMat[String(tx.material || '').trim()] || {};
+        if (matTerms.length) {
+          const mHay = `${tx.material} ${tx.barcode} ${tx.description} ${m.dimension || ''} ${m.color || ''}`.toLowerCase();
+          if (!matTerms.every(t => mHay.includes(t))) return false;
+        }
+        if (custTerms.length) {
+          const cHay = custLookupText(tx.customer);
+          if (!custTerms.every(t => cHay.includes(t))) return false;
+        }
+        if (fOp && (tx.operator || '').trim() !== fOp) return false;
+        if (qTerms.length) {
+          const hay = `${tx.material} ${tx.barcode} ${tx.description} ${m.dimension || ''} ${m.color || ''} ${custLookupText(tx.customer)} ${tx.batchRef} ${tx.operator} ${tx.note} ${tx.lotId}`.toLowerCase();
+          if (!qTerms.every(t => hay.includes(t))) return false;
         }
         return true;
       });
@@ -1456,9 +1829,15 @@
         if (Number(l.qtyBalance) === 0) return false;
         if (from && l.dateReceive && l.dateReceive < from) return false;
         if (to && l.dateReceive && l.dateReceive > to) return false;
-        if (q) {
-          const hay = `${l.material} ${l.barcode} ${l.description} ${l.lotId}`.toLowerCase();
-          if (!hay.includes(q)) return false;
+        if (fMatExact && String(l.material || '').trim() !== fMatExact) return false;
+        const m = masterByMat[String(l.material || '').trim()] || {};
+        if (matTerms.length) {
+          const mHay = `${l.material} ${l.barcode} ${l.description} ${m.dimension || ''} ${m.color || ''}`.toLowerCase();
+          if (!matTerms.every(t => mHay.includes(t))) return false;
+        }
+        if (qTerms.length) {
+          const hay = `${l.material} ${l.barcode} ${l.description} ${m.dimension || ''} ${m.color || ''} ${l.lotId}`.toLowerCase();
+          if (!qTerms.every(t => hay.includes(t))) return false;
         }
         return true;
       });
@@ -1467,62 +1846,68 @@
       const byMat = {};
       const byCust = {};
       const byDay = {};
-      let sumIn = 0, sumOut = 0, sumWeight = 0;
+      let sumIn = 0, sumOut = 0, sumInTon = 0, sumOutTon = 0, sumWeightKg = 0;
 
       txs.forEach(tx => {
         const qty = Number(tx.totalEa) || 0;
         const unitW = Number(masterByMat[tx.material]?.weight) || 0;
-        const w = qty * unitW;
-        sumWeight += w;
+        const wKg = qty * unitW;
+        const wTon = wKg / 1000;
+        sumWeightKg += wKg;
         const txDate = (tx.type === 'OUT' ? tx.dateIssue : tx.dateReceive) || String(tx.timestamp || '').slice(0, 10) || 'ไม่ระบุ';
 
-        if (tx.type === 'IN') sumIn += qty;
-        else sumOut += qty;
+        if (tx.type === 'IN') { sumIn += qty; sumInTon += wTon; }
+        else { sumOut += qty; sumOutTon += wTon; }
 
         // 1. By Material
         if (!byMat[tx.material]) {
           const curBal = state.lots.filter(l => l.material === tx.material).reduce((s, l) => s + Number(l.qtyBalance || 0), 0);
-          byMat[tx.material] = { material: tx.material, barcode: tx.barcode, description: tx.description, inEa: 0, outEa: 0, netEa: 0, currentBal: curBal, weightKg: 0, txCount: 0 };
+          byMat[tx.material] = { material: tx.material, barcode: tx.barcode, description: tx.description, inEa: 0, outEa: 0, netEa: 0, currentBal: curBal, currentTon: (curBal * unitW) / 1000, weightKg: 0, weightTon: 0, txCount: 0 };
         }
         if (tx.type === 'IN') byMat[tx.material].inEa += qty;
         else byMat[tx.material].outEa += qty;
         byMat[tx.material].netEa = byMat[tx.material].inEa - byMat[tx.material].outEa;
-        byMat[tx.material].weightKg += w;
+        byMat[tx.material].weightKg += wKg;
+        byMat[tx.material].weightTon += wTon;
         byMat[tx.material].txCount++;
 
         // 2. By Customer (OUT)
         if (tx.type === 'OUT') {
           const cust = tx.customer || 'ไม่ระบุร้านค้า';
-          if (!byCust[cust]) byCust[cust] = { customer: cust, orders: new Set(), items: 0, totalEa: 0, weightKg: 0, lastDate: txDate };
+          if (!byCust[cust]) byCust[cust] = { customer: cust, orders: new Set(), items: 0, totalEa: 0, weightKg: 0, weightTon: 0, lastDate: txDate };
           byCust[cust].orders.add(tx.batchRef || tx.txId);
           byCust[cust].items++;
           byCust[cust].totalEa += qty;
-          byCust[cust].weightKg += w;
+          byCust[cust].weightKg += wKg;
+          byCust[cust].weightTon += wTon;
           if (txDate > byCust[cust].lastDate) byCust[cust].lastDate = txDate;
         }
 
         // 3. By Day
-        if (!byDay[txDate]) byDay[txDate] = { date: txDate, inCount: 0, inEa: 0, outCount: 0, outEa: 0 };
-        if (tx.type === 'IN') { byDay[txDate].inCount++; byDay[txDate].inEa += qty; }
-        else { byDay[txDate].outCount++; byDay[txDate].outEa += qty; }
+        if (!byDay[txDate]) byDay[txDate] = { date: txDate, inCount: 0, inEa: 0, inTon: 0, outCount: 0, outEa: 0, outTon: 0 };
+        if (tx.type === 'IN') { byDay[txDate].inCount++; byDay[txDate].inEa += qty; byDay[txDate].inTon += wTon; }
+        else { byDay[txDate].outCount++; byDay[txDate].outEa += qty; byDay[txDate].outTon += wTon; }
       });
 
       return {
         txs,
         lots,
-        byMat: Object.values(byMat).sort((a, b) => (b.inEa + b.outEa) - (a.inEa + a.outEa)),
-        byCust: Object.values(byCust).map(c => ({ ...c, orderCount: c.orders.size })).sort((a, b) => b.totalEa - a.totalEa),
+        byMat: Object.values(byMat).sort((a, b) => b.weightTon - a.weightTon || (b.inEa + b.outEa) - (a.inEa + a.outEa)),
+        byCust: Object.values(byCust).map(c => ({ ...c, orderCount: c.orders.size })).sort((a, b) => b.weightTon - a.weightTon),
         byDay: Object.values(byDay).sort((a, b) => b.date.localeCompare(a.date)),
-        kpi: { count: txs.length, sumIn, sumOut, sumWeight }
+        kpi: { count: txs.length, sumIn, sumOut, sumInTon, sumOutTon, sumWeightKg, sumWeightTon: sumWeightKg / 1000 }
       };
     }
 
     function renderReport() {
       const data = getFilteredReportData();
       $('rep-kpi-count').textContent = fmtNum(data.kpi.count);
-      $('rep-kpi-in').textContent = fmtNum(data.kpi.sumIn);
-      $('rep-kpi-out').textContent = fmtNum(data.kpi.sumOut);
-      $('rep-kpi-weight').textContent = `${data.kpi.sumWeight.toLocaleString('th-TH', { maximumFractionDigits: 1 })} kg`;
+      $('rep-kpi-in').textContent = `${fmtTon(data.kpi.sumInTon)} ตัน`;
+      $('rep-kpi-in-ea').textContent = `${fmtNum(data.kpi.sumIn)} แผ่น`;
+      $('rep-kpi-out').textContent = `${fmtTon(data.kpi.sumOutTon)} ตัน`;
+      $('rep-kpi-out-ea').textContent = `${fmtNum(data.kpi.sumOut)} แผ่น`;
+      $('rep-kpi-weight').textContent = `${fmtTon(data.kpi.sumWeightTon)} ตัน`;
+      $('rep-kpi-weight-kg').textContent = `${data.kpi.sumWeightKg.toLocaleString('th-TH', { maximumFractionDigits: 1 })} kg`;
 
       const box = $('rep-content');
 
@@ -1534,6 +1919,7 @@
         box.innerHTML = data.txs.slice(0, 150).map(tx => {
           const isIn = tx.type === 'IN';
           const dt = isIn ? tx.dateReceive : tx.dateIssue;
+          const ton = calcTons(tx.material, tx.totalEa);
           return `
             <div class="bg-white rounded-xl p-3.5 border border-slate-200 shadow-xs space-y-1">
               <div class="flex items-center justify-between gap-2">
@@ -1542,7 +1928,10 @@
                   <span class="font-num font-extrabold text-xs text-slate-800">${esc(tx.material)}</span>
                   ${tx.negativeFlag==='YES'?'<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-100 text-rose-700">ติดลบ</span>':''}
                 </div>
-                <span class="font-num font-extrabold text-sm ${isIn?'text-emerald-600':'text-orange-600'}">${isIn?'+':'-'}${fmtNum(tx.totalEa)} แผ่น</span>
+                <div class="text-right font-num">
+                  <span class="font-extrabold text-sm ${isIn?'text-emerald-600':'text-orange-600'}">${isIn?'+':'-'}${fmtTon(ton)} ตัน</span>
+                  <span class="text-[11px] text-slate-400 ml-1">(${fmtNum(tx.totalEa)} แผ่น)</span>
+                </div>
               </div>
               <p class="text-xs text-slate-700 font-medium">${esc(tx.description)}</p>
               <div class="flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-slate-500 font-num">
@@ -1571,8 +1960,8 @@
             <div class="grid grid-cols-4 gap-1.5 text-center text-[11px] bg-slate-50 rounded-lg p-2 font-num">
               <div><div class="text-slate-400">รับเข้า</div><div class="font-extrabold text-emerald-600">+${fmtNum(m.inEa)}</div></div>
               <div><div class="text-slate-400">จ่ายออก</div><div class="font-extrabold text-orange-600">-${fmtNum(m.outEa)}</div></div>
-              <div><div class="text-slate-400">คงเหลือ</div><div class="font-extrabold text-blue-600">${fmtNum(m.currentBal)}</div></div>
-              <div><div class="text-slate-400">น้ำหนัก</div><div class="font-extrabold text-slate-700">${m.weightKg.toFixed(0)} kg</div></div>
+              <div><div class="text-slate-400">คงเหลือ (ตัน)</div><div class="font-extrabold text-blue-600">${fmtTon(m.currentTon)}</div></div>
+              <div><div class="text-slate-400">เคลื่อนไหว</div><div class="font-extrabold text-slate-700">${fmtTon(m.weightTon)} ตัน</div></div>
             </div>
           </div>`).join('');
       } else if (state.reportTab === 'customer') {
@@ -1587,8 +1976,8 @@
               <p class="font-num text-xs text-slate-500 mt-0.5">${c.orderCount} ใบส่ง • ${c.items} รายการ • ล่าสุด ${esc(c.lastDate)}</p>
             </div>
             <div class="text-right shrink-0 font-num">
-              <p class="text-base font-extrabold text-orange-600">${fmtNum(c.totalEa)} แผ่น</p>
-              <p class="text-[11px] text-slate-400">${c.weightKg.toFixed(1)} kg</p>
+              <p class="text-base font-extrabold text-orange-600">${fmtTon(c.weightTon)} ตัน</p>
+              <p class="text-[11px] text-slate-400">${fmtNum(c.totalEa)} แผ่น</p>
             </div>
           </div>`).join('');
       } else if (state.reportTab === 'aging') {
@@ -1598,6 +1987,7 @@
         }
         box.innerHTML = data.lots.sort((a,b) => diffDays(b.dateReceive) - diffDays(a.dateReceive)).map(l => {
           const age = diffDays(l.dateReceive);
+          const ton = calcTons(l.material, l.qtyBalance);
           const group = age > 60 ? ['ค้างนาน >60 วัน', 'bg-rose-100 text-rose-700'] : age > 30 ? ['เฝ้าระวัง 31-60 วัน', 'bg-amber-100 text-amber-700'] : ['ปกติ 0-30 วัน', 'bg-emerald-100 text-emerald-700'];
           return `
             <div class="bg-white rounded-xl p-3.5 border border-slate-200 shadow-xs flex items-center justify-between gap-3">
@@ -1610,8 +2000,8 @@
                 <p class="font-num text-[11px] text-slate-400">รับเข้า: ${esc(l.dateReceive)} • Barcode: ${esc(l.barcode||'-')}</p>
               </div>
               <div class="text-right shrink-0 font-num">
-                <p class="text-base font-extrabold text-blue-600">${fmtNum(l.qtyBalance)}</p>
-                <p class="text-[10px] text-slate-400">แผ่น</p>
+                <p class="text-base font-extrabold text-blue-600">${fmtTon(ton)} ตัน</p>
+                <p class="text-[10px] text-slate-400">${fmtNum(l.qtyBalance)} แผ่น</p>
               </div>
             </div>`;
         }).join('');
@@ -1627,8 +2017,8 @@
               <p class="text-[11px] text-slate-500">รับเข้า ${d.inCount} รายการ • จ่ายออก ${d.outCount} รายการ</p>
             </div>
             <div class="text-right text-xs font-extrabold space-y-0.5">
-              <div class="text-emerald-600">IN: +${fmtNum(d.inEa)} แผ่น</div>
-              <div class="text-orange-600">OUT: -${fmtNum(d.outEa)} แผ่น</div>
+              <div class="text-emerald-600">IN: +${fmtTon(d.inTon)} ตัน <span class="text-[10px] font-normal text-slate-400">(${fmtNum(d.inEa)})</span></div>
+              <div class="text-orange-600">OUT: -${fmtTon(d.outTon)} ตัน <span class="text-[10px] font-normal text-slate-400">(${fmtNum(d.outEa)})</span></div>
             </div>
           </div>`).join('');
       }
@@ -1648,29 +2038,33 @@
         'Tx_ID': t.txId, 'วันที่-เวลา': t.timestamp, 'ประเภท': t.type, 'Batch_Ref': t.batchRef,
         'Material': t.material, 'Barcode': t.barcode, 'รายละเอียดสินค้า': t.description,
         'Pallet': t.pallet, 'Pack': t.pack, 'เศษ(แผ่น)': t.ea, 'รวม(แผ่น)': t.totalEa,
+        'น้ำหนัก(ตัน)': Number(calcTons(t.material, t.totalEa).toFixed(3)),
         'วันที่รับเข้า': t.dateReceive, 'วันที่จ่ายออก': t.dateIssue, 'อายุ(วัน)': t.agingDays,
         'ร้านค้า/ปลายทาง': t.customer, 'ผู้ทำรายการ': t.operator, 'หมายเหตุ': t.note, 'สต็อกติดลบ': t.negativeFlag
       }));
       const matRows = data.byMat.map(m => ({
         'Material': m.material, 'Barcode': m.barcode, 'รายละเอียดสินค้า': m.description,
         'รับเข้ารวม(แผ่น)': m.inEa, 'จ่ายออกรวม(แผ่น)': m.outEa, 'สุทธิ(แผ่น)': m.netEa,
-        'คงเหลือปัจจุบัน(แผ่น)': m.currentBal, 'น้ำหนักเคลื่อนไหว(kg)': Number(m.weightKg.toFixed(2)), 'จำนวนครั้ง': m.txCount
+        'คงเหลือปัจจุบัน(ตัน)': Number(m.currentTon.toFixed(3)), 'คงเหลือปัจจุบัน(แผ่น)': m.currentBal,
+        'น้ำหนักเคลื่อนไหว(ตัน)': Number(m.weightTon.toFixed(3)), 'จำนวนครั้ง': m.txCount
       }));
       const custRows = data.byCust.map(c => ({
         'ร้านค้า/ปลายทาง': c.customer, 'จำนวนใบส่ง': c.orderCount, 'จำนวนรายการ': c.items,
-        'รวมจำนวน(แผ่น)': c.totalEa, 'น้ำหนักรวม(kg)': Number(c.weightKg.toFixed(2)), 'วันที่ส่งล่าสุด': c.lastDate
+        'น้ำหนักรวม(ตัน)': Number(c.weightTon.toFixed(3)), 'รวมจำนวน(แผ่น)': c.totalEa, 'วันที่ส่งล่าสุด': c.lastDate
       }));
       const agingRows = data.lots.map(l => {
         const age = diffDays(l.dateReceive);
         return {
           'Lot_ID': l.lotId, 'Material': l.material, 'Barcode': l.barcode, 'รายละเอียดสินค้า': l.description,
-          'วันที่รับเข้า': l.dateReceive, 'คงเหลือ(แผ่น)': l.qtyBalance, 'อายุสินค้า(วัน)': age,
+          'วันที่รับเข้า': l.dateReceive, 'คงเหลือ(ตัน)': Number(calcTons(l.material, l.qtyBalance).toFixed(3)),
+          'คงเหลือ(แผ่น)': l.qtyBalance, 'อายุสินค้า(วัน)': age,
           'กลุ่มอายุ': age > 60 ? '> 60 วัน (ค้างนาน)' : age > 30 ? '31-60 วัน (เฝ้าระวัง)' : '0-30 วัน (ปกติ)'
         };
       });
       const dailyRows = data.byDay.map(d => ({
-        'วันที่': d.date, 'จำนวนบิลรับเข้า': d.inCount, 'ยอดรับเข้า(แผ่น)': d.inEa,
-        'จำนวนบิลจ่ายออก': d.outCount, 'ยอดจ่ายออก(แผ่น)': d.outEa, 'สุทธิรายวัน(แผ่น)': d.inEa - d.outEa
+        'วันที่': d.date, 'จำนวนบิลรับเข้า': d.inCount, 'ยอดรับเข้า(ตัน)': Number(d.inTon.toFixed(3)), 'ยอดรับเข้า(แผ่น)': d.inEa,
+        'จำนวนบิลจ่ายออก': d.outCount, 'ยอดจ่ายออก(ตัน)': Number(d.outTon.toFixed(3)), 'ยอดจ่ายออก(แผ่น)': d.outEa,
+        'สุทธิรายวัน(ตัน)': Number((d.inTon - d.outTon).toFixed(3))
       }));
 
       if (scope === 'all') {
@@ -1679,20 +2073,40 @@
         addSheet('3_By_Customer', custRows);
         addSheet('4_Stock_Aging', agingRows);
         addSheet('5_Daily_Summary', dailyRows);
+        XLSX.writeFile(wb, `Warehouse_Full_Report_${todayStr()}.xlsx`);
       } else {
-        if (state.reportTab === 'tx') addSheet('Transactions', txRows);
-        else if (state.reportTab === 'material') addSheet('By_Material', matRows);
-        else if (state.reportTab === 'customer') addSheet('By_Customer', custRows);
-        else if (state.reportTab === 'aging') addSheet('Stock_Aging', agingRows);
-        else addSheet('Daily_Summary', dailyRows);
+        const map = {
+          tx: ['Transactions', txRows],
+          material: ['By_Material', matRows],
+          customer: ['By_Customer', custRows],
+          aging: ['Stock_Aging', agingRows],
+          daily: ['Daily_Summary', dailyRows]
+        };
+        const [sheetName, rows] = map[state.reportTab] || map.tx;
+        addSheet(sheetName, rows);
+        XLSX.writeFile(wb, `Warehouse_${sheetName}_${todayStr()}.xlsx`);
       }
-
-      const fileName = `Warehouse_Report_${scope==='all'?'Full':state.reportTab}_${todayStr()}.xlsx`;
-      XLSX.writeFile(wb, fileName);
-      showToast(`ส่งออกไฟล์ ${fileName} สำเร็จ`, 'success');
+      showToast('ส่งออกไฟล์ Excel เรียบร้อยแล้ว', 'success');
     }
 
-    /* ==================== MASTER MATERIAL ==================== */
+    /* ==================== MASTER MATERIAL & CUSTOMERS ==================== */
+    function setMasterTab(tab) {
+      state.masterTab = tab;
+      const isSku = tab === 'sku';
+      $('master-tab-sku').className = `py-2 rounded-lg text-xs font-extrabold ${isSku ? 'bg-purple-600 text-white' : 'text-slate-600 hover:bg-slate-100'}`;
+      $('master-tab-cust').className = `py-2 rounded-lg text-xs font-extrabold ${!isSku ? 'bg-purple-600 text-white' : 'text-slate-600 hover:bg-slate-100'}`;
+      $('master-pane-sku').classList.toggle('hidden', !isSku);
+      $('master-pane-cust').classList.toggle('hidden', isSku);
+      $('master-add-btn').setAttribute('onclick', isSku ? 'openMasterModal()' : 'openCustomerModal()');
+      $('master-add-btn').innerHTML = isSku ? '<i class="fa-solid fa-plus mr-1"></i>เพิ่ม SKU' : '<i class="fa-solid fa-plus mr-1"></i>เพิ่มลูกค้า';
+      if (isSku) renderMaster(); else renderCustomers();
+    }
+
+    function downloadActiveMasterTemplate() {
+      if (state.masterTab === 'customers') downloadCustomerTemplate();
+      else downloadMasterTemplate();
+    }
+
     function renderMaster() {
       const q = $('master-search').value.trim().toLowerCase();
       const list = state.master.filter(m =>
@@ -1758,7 +2172,8 @@
     }
 
     async function deleteMasterItem(material) {
-      if (!confirm(`ลบสินค้า ${material} ใช่หรือไม่?`)) return;
+      const ok = await showConfirm(`ต้องการลบสินค้า ${material} ออกจาก Master ใช่หรือไม่?`, 'ยืนยันการลบข้อมูล');
+      if (!ok) return;
       if (!state.apiUrl) {
         state.master = state.master.filter(x => x.material !== material);
         saveLocalDemoData(); renderMaster(); return;
@@ -1815,7 +2230,6 @@
       } catch (err) { showToast(err.message, 'error'); } finally { setLoading(false); }
     }
 
-    /* ==================== SETTINGS & USERS ==================== */
     function openApiConfigModal() {
       $('modal-api-url').value = state.apiUrl;
       $('api-modal').classList.remove('hidden');
@@ -1967,8 +2381,12 @@
         $('bal-search').value = found ? found.material : code;
         renderBalance();
       } else if (state.scannerTarget === 'report') {
-        $('rep-search').value = found ? found.material : code;
-        renderReport();
+        if (found) {
+          selectReportMat(found.material);
+        } else {
+          $('rep-mat-search').value = code;
+          renderReport();
+        }
         showToast(`กรองรายงานด้วย ${found ? found.material : code}`, 'success');
       }
     }
