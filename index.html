@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Smart Warehouse v2.2.7 — Mobile Stock System</title>
+  <title>Smart Warehouse v2.3.0 — Mobile Stock System</title>
 
   <!-- PWA / Add to Home Screen Support (Android & iOS Standalone App Mode) -->
   <meta name="theme-color" content="#0f172a" />
@@ -113,6 +113,114 @@
     </div>
   </div>
 
+  <!-- ==================== FULL-SCREEN AUTH / LOGIN OVERLAY ==================== -->
+  <div id="auth-screen" class="fixed inset-0 z-[80] hero-warehouse-banner overflow-y-auto flex items-center justify-center p-4">
+    <div class="w-full max-w-sm my-auto space-y-4">
+      <!-- Brand Header on Login -->
+      <div class="text-center text-white space-y-2">
+        <div class="w-20 h-20 mx-auto rounded-3xl bg-white/10 border border-white/20 backdrop-blur-md p-2.5 shadow-2xl flex items-center justify-center">
+          <svg viewBox="0 0 64 64" class="w-full h-full icon-3d-stage" aria-hidden="true">
+            <defs>
+              <linearGradient id="loginRoof" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#38bdf8" /><stop offset="100%" stop-color="#2563eb" /></linearGradient>
+              <linearGradient id="loginLeft" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#60a5fa" /><stop offset="100%" stop-color="#1d4ed8" /></linearGradient>
+              <linearGradient id="loginCubeTop" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fde68a" /><stop offset="100%" stop-color="#f59e0b" /></linearGradient>
+            </defs>
+            <polygon points="32,6 58,20 32,33 6,20" fill="url(#loginRoof)" />
+            <polygon points="8,21 32,33 32,57 8,45" fill="url(#loginLeft)" />
+            <polygon points="56,21 32,33 32,57 56,45" fill="#1e1b4b" />
+            <polygon points="32,32 45,38.5 32,45 19,38.5" fill="url(#loginCubeTop)" />
+            <polygon points="19,38.5 32,45 32,56 19,49.5" fill="#f59e0b" />
+            <polygon points="45,38.5 32,45 32,56 45,49.5" fill="#92400e" />
+            <line x1="14" y1="28" x2="50" y2="28" stroke="#34d399" stroke-width="2.5" stroke-linecap="round" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-2xl font-extrabold tracking-tight">Smart Warehouse</h1>
+          <div class="flex items-center justify-center gap-2 mt-1">
+            <span class="app-version-text font-num text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-sky-500/25 text-sky-200 border border-sky-400/30">v2.3.0</span>
+            <span id="login-mode-badge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-500/25 text-amber-200 border border-amber-400/30">โหมดทดสอบ (Local)</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Login Card -->
+      <form id="login-form" onsubmit="handleLoginSubmit(event)" class="bg-white rounded-3xl p-5 shadow-2xl space-y-4">
+        <div class="text-center">
+          <h2 class="font-extrabold text-base text-slate-800">เข้าสู่ระบบคลังสินค้า</h2>
+          <p class="text-xs text-slate-500 mt-0.5">กรอก Username และ Password เพื่อเริ่มใช้งาน</p>
+        </div>
+
+        <div class="space-y-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Username (ชื่อผู้ใช้)</label>
+            <div class="relative">
+              <i class="fa-solid fa-user absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+              <input id="login-username" type="text" autocomplete="username" required placeholder="เช่น admin หรือ emp01" class="w-full pl-9 pr-3.5 py-3 rounded-xl border border-slate-300 focus:border-blue-600 focus:ring-2 focus:ring-blue-200 outline-none text-sm font-semibold" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Password (รหัสผ่าน)</label>
+            <div class="relative">
+              <i class="fa-solid fa-lock absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+              <input id="login-password" type="password" autocomplete="current-password" required placeholder="••••••••" class="w-full pl-9 pr-10 py-3 rounded-xl border border-slate-300 focus:border-blue-600 focus:ring-2 focus:ring-blue-200 outline-none text-sm font-semibold" />
+              <button type="button" onclick="togglePasswordVisibility('login-password', this)" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
+                <i class="fa-regular fa-eye text-sm"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Login Error Box (with Code.gs v3.0 upgrade helper if backend is outdated) -->
+        <div id="login-error-box" class="hidden rounded-2xl bg-rose-50 border border-rose-200 p-3 space-y-2 text-xs text-rose-700">
+          <p id="login-error-text" class="font-bold leading-snug"></p>
+          <div id="login-upgrade-helper" class="hidden pt-1 space-y-1.5 border-t border-rose-200">
+            <p class="text-[11px] text-rose-800">ฐานข้อมูล Google Sheets ยังใช้ Code.gs เวอร์ชันเก่า (ยังไม่รองรับ Login) กรุณาคัดลอก <strong>Code.gs v3.0</strong> ไปวางแล้ว Deploy เป็น <strong>New version</strong>:</p>
+            <div class="grid grid-cols-2 gap-1.5">
+              <button type="button" onclick="copyCodeGs()" class="py-2 rounded-xl bg-purple-600 text-white font-bold text-[11px]">
+                <i class="fa-regular fa-copy mr-1"></i> คัดลอก Code.gs v3.0
+              </button>
+              <button type="button" onclick="openCodeGsModal()" class="py-2 rounded-xl bg-white border border-purple-300 text-purple-700 font-bold text-[11px]">
+                <i class="fa-solid fa-eye mr-1"></i> ดูโค้ดทั้งหมด
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <button type="submit" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-700 hover:from-blue-700 hover:to-indigo-800 active:scale-[0.99] text-white font-extrabold text-sm shadow-lg shadow-blue-600/30 flex items-center justify-center gap-2 transition">
+          <i class="fa-solid fa-right-to-bracket"></i> เข้าสู่ระบบ (Sign In)
+        </button>
+
+        <!-- Demo Accounts Helper (Shown in Local Mode) -->
+        <div id="login-demo-hint" class="rounded-2xl bg-slate-50 border border-slate-200 p-3 text-[11px] text-slate-600 space-y-1.5">
+          <p class="font-bold text-slate-700"><i class="fa-solid fa-circle-info text-blue-500 mr-1"></i> บัญชีทดสอบ (รหัสผ่านทั้งหมด: <strong class="font-num text-slate-900">1234</strong>)</p>
+          <div class="grid grid-cols-3 gap-1.5">
+            <button type="button" onclick="quickFillLogin('admin', '1234')" class="py-1.5 px-2 rounded-lg bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 font-bold text-[10px]">admin (Admin)</button>
+            <button type="button" onclick="quickFillLogin('staff01', '1234')" class="py-1.5 px-2 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 font-bold text-[10px]">staff01 (Staff)</button>
+            <button type="button" onclick="quickFillLogin('viewer01', '1234')" class="py-1.5 px-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 font-bold text-[10px]">viewer01 (ดูอย่างเดียว)</button>
+          </div>
+        </div>
+
+        <!-- Collapsible Database Connection Setup before Login -->
+        <div class="pt-1 border-t border-slate-100">
+          <button type="button" onclick="toggleLoginDbSetup()" class="w-full py-1.5 text-xs font-bold text-slate-500 hover:text-blue-600 flex items-center justify-center gap-1.5">
+            <i class="fa-solid fa-database text-[11px]"></i> ตั้งค่า / เปลี่ยนลิงก์ Google Sheets
+          </button>
+          <div id="login-db-setup" class="hidden mt-2.5 p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+            <label class="block text-[11px] font-bold text-slate-600">Google Apps Script URL (/exec)</label>
+            <input id="login-api-url" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="font-num w-full px-3 py-2 rounded-xl border border-slate-300 text-xs outline-none focus:border-blue-500 bg-white" />
+            <div class="grid grid-cols-2 gap-1.5">
+              <button type="button" onclick="saveLoginApiUrl()" class="py-2 rounded-xl bg-emerald-600 text-white font-bold text-xs">บันทึก URL</button>
+              <button type="button" onclick="useLocalFromLogin()" class="py-2 rounded-xl bg-slate-200 text-slate-700 font-bold text-xs">ใช้โหมด Local</button>
+            </div>
+            <button type="button" onclick="copyCodeGs()" class="w-full py-1.5 rounded-xl bg-purple-50 text-purple-700 border border-purple-200 font-bold text-[11px]">
+              <i class="fa-regular fa-copy mr-1"></i> คัดลอก Code.gs v3.0 (สำหรับติดตั้งครั้งแรก)
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- ==================== TOP APP HEADER ==================== -->
   <header class="sticky top-0 z-40 bg-slate-900/95 backdrop-blur-md text-white shadow-lg border-b border-white/10">
     <div class="max-w-3xl mx-auto px-4 py-2.5 flex items-center justify-between gap-2">
@@ -160,7 +268,7 @@
           <div class="min-w-0">
             <div class="flex items-center gap-1 flex-wrap">
               <h1 id="header-title" class="font-extrabold text-[14px] sm:text-[15px] leading-tight truncate tracking-tight">Smart Warehouse</h1>
-              <span class="app-version-text font-num text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-sky-500/20 text-sky-300 border border-sky-400/30 shrink-0">v2.2.7</span>
+              <span class="app-version-text font-num text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-sky-500/20 text-sky-300 border border-sky-400/30 shrink-0">v2.3.0</span>
               <span id="header-codegs-badge" class="font-num text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 shrink-0">GS: Local</span>
             </div>
             <div class="flex items-center gap-1.5 text-[11px] text-slate-300 mt-0.5">
@@ -171,16 +279,16 @@
         </button>
       </div>
 
-      <!-- Right Controls: Operator, Sync, Settings -->
+      <!-- Right Controls: Logged-in User Account, Sync, Settings (Admin) -->
       <div class="flex items-center gap-1.5 shrink-0">
-        <button type="button" onclick="openOperatorModal()" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-white/10 text-xs font-semibold flex items-center gap-1.5 max-w-[105px] active:scale-95 transition">
-          <i class="fa-solid fa-user-check text-sky-400 text-[11px] shrink-0"></i>
-          <span id="header-operator" class="truncate">ตั้งชื่อผู้ใช้</span>
+        <button type="button" onclick="openAccountModal()" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-white/10 text-xs font-semibold flex items-center gap-1.5 max-w-[120px] active:scale-95 transition" title="บัญชีผู้ใช้ / เปลี่ยนรหัสผ่าน / ออกจากระบบ">
+          <span id="header-role-dot" class="w-2 h-2 rounded-full bg-sky-400 shrink-0"></span>
+          <span id="header-operator" class="truncate">ผู้ใช้</span>
         </button>
         <button type="button" onclick="syncFromCloud(true)" id="btn-header-sync" class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 border border-white/10 flex items-center justify-center active:scale-95 transition" title="ซิงค์ข้อมูลล่าสุด">
           <i id="header-sync-icon" class="fa-solid fa-arrows-rotate text-emerald-400 text-sm"></i>
         </button>
-        <button type="button" onclick="navigateTo('settings')" class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 border border-white/10 flex items-center justify-center active:scale-95 transition" title="ตั้งค่าระบบและฐานข้อมูล">
+        <button type="button" id="btn-header-settings" onclick="navigateTo('settings')" class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 border border-white/10 flex items-center justify-center active:scale-95 transition" title="ตั้งค่าระบบและฐานข้อมูล">
           <i class="fa-solid fa-gear text-slate-200 text-sm"></i>
         </button>
       </div>
@@ -258,8 +366,9 @@
 
         <div class="relative z-10 space-y-3 max-w-[80%] sm:max-w-[74%]">
           <div class="flex items-center gap-1.5 flex-wrap">
-            <span class="app-version-text font-num text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-white/15 text-sky-200 border border-white/20">App v2.2.7</span>
+            <span class="app-version-text font-num text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-white/15 text-sky-200 border border-white/20">App v2.3.0</span>
             <span id="home-hero-codegs-ver" class="font-num text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">Code.gs: Local</span>
+            <span id="home-hero-role-badge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-purple-500/30 text-purple-100 border border-purple-300/30">ADMIN</span>
           </div>
 
           <div>
@@ -290,7 +399,7 @@
       <div class="grid grid-cols-1 gap-3.5">
 
         <!-- PART 1: STOCK IN -->
-        <button type="button" onclick="navigateTo('stock-in')" class="card-3d-sheen group w-full text-left bg-gradient-to-br from-emerald-500 via-emerald-600 to-teal-700 hover:from-emerald-600 hover:to-teal-800 active:scale-[0.99] text-white rounded-3xl p-4 sm:p-5 shadow-lg shadow-emerald-600/20 transition relative overflow-hidden border border-emerald-400/30">
+        <button type="button" id="home-card-in" onclick="navigateTo('stock-in')" class="card-3d-sheen group w-full text-left bg-gradient-to-br from-emerald-500 via-emerald-600 to-teal-700 hover:from-emerald-600 hover:to-teal-800 active:scale-[0.99] text-white rounded-3xl p-4 sm:p-5 shadow-lg shadow-emerald-600/20 transition relative overflow-hidden border border-emerald-400/30">
           <div class="absolute -right-4 -bottom-4 w-28 h-28 rounded-full bg-white/10 blur-xl pointer-events-none"></div>
           <div class="flex items-center justify-between gap-3.5 relative z-10">
             <div class="flex items-center gap-3.5 sm:gap-4 min-w-0">
@@ -323,7 +432,7 @@
         </button>
 
         <!-- PART 2: STOCK BALANCE -->
-        <button type="button" onclick="navigateTo('stock-balance')" class="card-3d-sheen group w-full text-left bg-gradient-to-br from-blue-600 via-indigo-600 to-indigo-800 hover:from-blue-700 hover:to-indigo-900 active:scale-[0.99] text-white rounded-3xl p-4 sm:p-5 shadow-lg shadow-blue-700/20 transition relative overflow-hidden border border-blue-400/30">
+        <button type="button" id="home-card-balance" onclick="navigateTo('stock-balance')" class="card-3d-sheen group w-full text-left bg-gradient-to-br from-blue-600 via-indigo-600 to-indigo-800 hover:from-blue-700 hover:to-indigo-900 active:scale-[0.99] text-white rounded-3xl p-4 sm:p-5 shadow-lg shadow-blue-700/20 transition relative overflow-hidden border border-blue-400/30">
           <div class="absolute -right-4 -bottom-4 w-28 h-28 rounded-full bg-sky-300/15 blur-xl pointer-events-none"></div>
           <div class="flex items-center justify-between gap-3.5 relative z-10">
             <div class="flex items-center gap-3.5 sm:gap-4 min-w-0">
@@ -361,7 +470,7 @@
         </button>
 
         <!-- PART 3: STOCK OUT -->
-        <button type="button" onclick="navigateTo('stock-out')" class="card-3d-sheen group w-full text-left bg-gradient-to-br from-orange-500 via-orange-600 to-rose-600 hover:from-orange-600 hover:to-rose-700 active:scale-[0.99] text-white rounded-3xl p-4 sm:p-5 shadow-lg shadow-orange-600/20 transition relative overflow-hidden border border-orange-300/30">
+        <button type="button" id="home-card-out" onclick="navigateTo('stock-out')" class="card-3d-sheen group w-full text-left bg-gradient-to-br from-orange-500 via-orange-600 to-rose-600 hover:from-orange-600 hover:to-rose-700 active:scale-[0.99] text-white rounded-3xl p-4 sm:p-5 shadow-lg shadow-orange-600/20 transition relative overflow-hidden border border-orange-300/30">
           <div class="absolute -right-4 -bottom-4 w-28 h-28 rounded-full bg-amber-200/15 blur-xl pointer-events-none"></div>
           <div class="flex items-center justify-between gap-3.5 relative z-10">
             <div class="flex items-center gap-3.5 sm:gap-4 min-w-0">
@@ -416,11 +525,11 @@
           </div>
           <div class="text-left min-w-0">
             <p class="font-bold text-sm text-slate-800 truncate">Master Material</p>
-            <p class="text-xs text-slate-500 truncate">เพิ่ม/แก้/นำเข้า Excel</p>
+            <p id="home-master-sub" class="text-xs text-slate-500 truncate">เพิ่ม/แก้/นำเข้า Excel</p>
           </div>
         </button>
 
-        <button type="button" onclick="navigateTo('settings')" class="group bg-white hover:bg-sky-50/50 active:scale-[0.98] rounded-2xl p-3.5 border border-slate-200/90 shadow-sm hover:shadow-md flex items-center gap-3 transition">
+        <button type="button" id="home-btn-settings" onclick="navigateTo('settings')" class="group bg-white hover:bg-sky-50/50 active:scale-[0.98] rounded-2xl p-3.5 border border-slate-200/90 shadow-sm hover:shadow-md flex items-center gap-3 transition">
           <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-sky-100 to-blue-200 flex items-center justify-center shrink-0 p-1.5 shadow-inner">
             <svg viewBox="0 0 64 64" class="w-full h-full icon-3d-stage" aria-hidden="true">
               <defs>
@@ -438,8 +547,18 @@
             </svg>
           </div>
           <div class="text-left min-w-0">
-            <p class="font-bold text-sm text-slate-800 truncate">เชื่อมต่อฐานข้อมูล</p>
-            <p class="text-xs text-slate-500 truncate">Google Sheet &amp; QR</p>
+            <p class="font-bold text-sm text-slate-800 truncate">ตั้งค่า &amp; ผู้ใช้</p>
+            <p class="text-xs text-slate-500 truncate">ผู้ใช้, ฐานข้อมูล &amp; QR</p>
+          </div>
+        </button>
+
+        <button type="button" id="home-btn-account" onclick="openAccountModal()" class="hidden group bg-white hover:bg-sky-50/50 active:scale-[0.98] rounded-2xl p-3.5 border border-slate-200/90 shadow-sm hover:shadow-md flex items-center gap-3 transition">
+          <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-sky-100 to-indigo-200 flex items-center justify-center shrink-0 shadow-inner text-indigo-600">
+            <i class="fa-solid fa-user-shield text-xl"></i>
+          </div>
+          <div class="text-left min-w-0">
+            <p class="font-bold text-sm text-slate-800 truncate">บัญชีของฉัน</p>
+            <p class="text-xs text-slate-500 truncate">เปลี่ยนรหัส / ออกจากระบบ</p>
           </div>
         </button>
       </div>
@@ -448,7 +567,7 @@
       <div class="bg-white/85 rounded-2xl px-4 py-2.5 border border-slate-200/80 flex items-center justify-between text-[11px] text-slate-500">
         <span class="flex items-center gap-1.5 font-medium">
           <i class="fa-solid fa-shield-halved text-blue-500"></i>
-          Web App <strong class="app-version-text font-num text-slate-800">v2.2.7</strong>
+          Web App <strong class="app-version-text font-num text-slate-800">v2.3.0</strong>
         </span>
         <span class="font-num text-slate-500">Code.gs: <strong id="home-backend-ver" class="text-slate-800">Local Mode</strong></span>
       </div>
@@ -801,14 +920,14 @@
       </div>
 
       <!-- Excel Export / Bulk Import Actions -->
-      <div class="grid grid-cols-3 gap-2">
+      <div id="bal-excel-grid" class="grid grid-cols-3 gap-2">
         <button type="button" onclick="exportBalanceExcel()" class="py-2.5 px-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold text-xs shadow-sm flex items-center justify-center gap-1.5 transition">
           <i class="fa-solid fa-file-excel"></i> Export Excel
         </button>
-        <button type="button" onclick="downloadStockTemplate()" class="py-2.5 px-2 rounded-xl bg-white hover:bg-slate-50 active:scale-95 text-slate-700 border border-slate-300 font-bold text-xs shadow-sm flex items-center justify-center gap-1.5 transition">
+        <button type="button" id="btn-bal-template" onclick="downloadStockTemplate()" class="py-2.5 px-2 rounded-xl bg-white hover:bg-slate-50 active:scale-95 text-slate-700 border border-slate-300 font-bold text-xs shadow-sm flex items-center justify-center gap-1.5 transition">
           <i class="fa-solid fa-download text-blue-600"></i> โหลด Template
         </button>
-        <label class="py-2.5 px-2 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-bold text-xs shadow-sm flex items-center justify-center gap-1.5 cursor-pointer transition">
+        <label id="btn-bal-import" class="py-2.5 px-2 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-bold text-xs shadow-sm flex items-center justify-center gap-1.5 cursor-pointer transition">
           <i class="fa-solid fa-file-import"></i> Import Stock
           <input id="input-import-stock" type="file" accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" onchange="handleImportStockFile(event)" class="hidden" />
         </label>
@@ -866,13 +985,13 @@
             <p class="text-xs text-violet-100 truncate">โครงสร้างตามไฟล์ Barcode Data.xlsx (ชีต barcode)</p>
           </div>
         </div>
-        <button type="button" onclick="openMasterFormModal()" class="px-3.5 py-2 rounded-xl bg-white text-violet-700 font-bold text-xs shadow active:scale-95 flex items-center gap-1.5 shrink-0">
+        <button type="button" id="btn-master-add" onclick="openMasterFormModal()" class="px-3.5 py-2 rounded-xl bg-white text-violet-700 font-bold text-xs shadow active:scale-95 flex items-center gap-1.5 shrink-0">
           <i class="fa-solid fa-plus"></i> เพิ่มสินค้า
         </button>
       </div>
 
       <!-- Master Bulk Actions -->
-      <div class="grid grid-cols-2 gap-2.5">
+      <div id="master-bulk-actions" class="grid grid-cols-2 gap-2.5">
         <button type="button" onclick="downloadMasterTemplate()" class="py-2.5 px-3 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 font-bold text-xs shadow-sm flex items-center justify-center gap-1.5">
           <i class="fa-solid fa-download text-violet-600"></i> โหลด Template Master
         </button>
@@ -910,11 +1029,11 @@
             </svg>
           </div>
           <div class="min-w-0">
-            <h2 class="text-base sm:text-lg font-extrabold truncate">ตั้งค่าระบบ &amp; ฐานข้อมูล</h2>
-            <p class="text-xs text-slate-300 truncate">สลับฐานข้อมูล Google Sheets ได้ทันทีโดยไม่ต้องแก้ไขโค้ด</p>
+            <h2 class="text-base sm:text-lg font-extrabold truncate">ตั้งค่าระบบ &amp; ผู้ใช้งาน</h2>
+            <p class="text-xs text-slate-300 truncate">จัดการสิทธิ์พนักงาน สลับฐานข้อมูล Google Sheets และแชร์ QR</p>
           </div>
         </div>
-        <span class="app-version-text font-num text-xs font-extrabold px-2.5 py-1 rounded-xl bg-sky-500/20 text-sky-300 border border-sky-400/30 shrink-0">v2.2.7</span>
+        <span class="app-version-text font-num text-xs font-extrabold px-2.5 py-1 rounded-xl bg-sky-500/20 text-sky-300 border border-sky-400/30 shrink-0">v2.3.0</span>
       </div>
 
       <!-- 0. Application Version & Build Info Card -->
@@ -925,13 +1044,13 @@
         <div class="grid grid-cols-2 gap-2.5 text-xs">
           <div class="rounded-xl bg-indigo-50/80 border border-indigo-200/80 p-3">
             <p class="text-[11px] text-indigo-600 font-semibold">Web App Version (หน้าเว็บ)</p>
-            <p class="app-version-text font-num font-extrabold text-base text-indigo-950 mt-0.5">v2.2.7</p>
-            <p class="text-[10px] text-indigo-500 font-num mt-0.5">อัปเดต: <span id="setting-build-date">2026-12-14</span></p>
+            <p class="app-version-text font-num font-extrabold text-base text-indigo-950 mt-0.5">v2.3.0</p>
+            <p class="text-[10px] text-indigo-500 font-num mt-0.5">อัปเดต: <span id="setting-build-date">2026-12-15</span></p>
           </div>
           <div class="rounded-xl bg-slate-50 border border-slate-200 p-3">
             <p class="text-[11px] text-slate-500 font-semibold">Code.gs ที่ใช้งานใน Google Sheet</p>
             <p id="setting-backend-ver" class="font-num font-extrabold text-base text-slate-800 mt-0.5">Local Mode</p>
-            <p id="setting-backend-hint" class="text-[10px] text-slate-400 mt-0.5">เวอร์ชันล่าสุดในแอป: v2.5</p>
+            <p id="setting-backend-hint" class="text-[10px] text-slate-400 mt-0.5">เวอร์ชันล่าสุดในแอป: v3.0</p>
           </div>
         </div>
       </div>
@@ -963,15 +1082,20 @@
         </button>
       </div>
 
-      <!-- 1. Operator Profile -->
+      <!-- 1. User Management (Admin Only) -->
       <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3">
-        <h3 class="font-bold text-sm text-slate-800 flex items-center gap-2">
-          <i class="fa-solid fa-id-badge text-blue-600"></i> ชื่อ / รหัสพนักงานผู้ทำรายการ
-        </h3>
-        <div class="flex gap-2">
-          <input id="setting-operator" type="text" placeholder="เช่น สมชาย (EMP-012)" class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:border-blue-500" />
-          <button type="button" onclick="saveOperatorFromSettings()" class="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shrink-0">บันทึก</button>
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h3 class="font-bold text-sm text-slate-800 flex items-center gap-2">
+              <i class="fa-solid fa-users-gear text-blue-600"></i> จัดการผู้ใช้งาน &amp; สิทธิ์ (Users)
+            </h3>
+            <p class="text-[11px] text-slate-500 mt-0.5">รหัสผ่านเข้ารหัส SHA-256 อัตโนมัติในชีต <code class="font-num bg-slate-100 px-1 rounded">Users</code></p>
+          </div>
+          <button type="button" onclick="openUserFormModal()" class="px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-sm flex items-center gap-1.5 shrink-0">
+            <i class="fa-solid fa-user-plus"></i> เพิ่มผู้ใช้
+          </button>
         </div>
+        <div id="users-list-container" class="space-y-2"></div>
       </div>
 
       <!-- 2. Google Sheets API Connection -->
@@ -1027,7 +1151,7 @@
       <!-- 4. Code.gs Backend Script & Local Reset -->
       <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3">
         <h3 class="font-bold text-sm text-slate-800 flex items-center gap-2">
-          <i class="fa-solid fa-code text-purple-600"></i> โค้ด Google Apps Script (Code.gs v2.5)
+          <i class="fa-solid fa-code text-purple-600"></i> โค้ด Google Apps Script (Code.gs v3.0)
         </h3>
         <p class="text-xs text-slate-500">นำไปวางใน Google Sheets &gt; ส่วนขยาย &gt; Apps Script แล้วกด Deploy &gt; Manage deployments &gt; รูปดินสอ &gt; เลือก <strong>New version</strong></p>
         <div class="grid grid-cols-2 gap-2">
@@ -1051,12 +1175,12 @@
 
   <!-- ==================== BOTTOM MOBILE NAVIGATION BAR ==================== -->
   <nav class="fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-[0_-4px_16px_rgba(15,23,42,0.06)]">
-    <div class="max-w-3xl mx-auto grid grid-cols-5 px-1 py-1.5">
+    <div id="bottom-nav-grid" class="max-w-3xl mx-auto grid grid-cols-5 px-1 py-1.5">
       <button type="button" onclick="navigateTo('home')" data-nav="home" class="nav-btn flex flex-col items-center justify-center py-1 rounded-xl text-blue-600 font-bold transition">
         <i class="fa-solid fa-house text-base mb-0.5"></i>
         <span class="text-[10px]">หน้าหลัก</span>
       </button>
-      <button type="button" onclick="navigateTo('stock-in')" data-nav="stock-in" class="nav-btn flex flex-col items-center justify-center py-1 rounded-xl text-slate-500 transition">
+      <button type="button" id="nav-btn-in" onclick="navigateTo('stock-in')" data-nav="stock-in" class="nav-btn flex flex-col items-center justify-center py-1 rounded-xl text-slate-500 transition">
         <i class="fa-solid fa-box-open text-base mb-0.5"></i>
         <span class="text-[10px]">Stock In</span>
       </button>
@@ -1064,7 +1188,7 @@
         <i class="fa-solid fa-chart-pie text-base mb-0.5"></i>
         <span class="text-[10px]">Balance</span>
       </button>
-      <button type="button" onclick="navigateTo('stock-out')" data-nav="stock-out" class="nav-btn flex flex-col items-center justify-center py-1 rounded-xl text-slate-500 transition">
+      <button type="button" id="nav-btn-out" onclick="navigateTo('stock-out')" data-nav="stock-out" class="nav-btn flex flex-col items-center justify-center py-1 rounded-xl text-slate-500 transition">
         <i class="fa-solid fa-truck-fast text-base mb-0.5"></i>
         <span class="text-[10px]">Stock Out</span>
       </button>
@@ -1075,87 +1199,153 @@
     </div>
   </nav>
 
-  <!-- ==================== MODAL 1: BARCODE SCANNER (ANDROID & iOS) ==================== -->
-  <div id="modal-scanner" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white rounded-3xl w-full max-w-md overflow-hidden shadow-2xl">
-      <div class="bg-slate-900 text-white px-4 py-3 flex items-center justify-between">
+  <!-- ==================== MODAL 1: BARCODE SCANNER ==================== -->
+  <div id="modal-scanner" class="hidden fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 text-white rounded-3xl w-full max-w-md overflow-hidden shadow-2xl border border-white/10 flex flex-col max-h-[90vh]">
+      <div class="px-4 py-3 flex items-center justify-between border-b border-white/10">
         <div class="flex items-center gap-2">
           <i class="fa-solid fa-barcode text-emerald-400"></i>
-          <h3 class="font-bold text-sm">สแกน Barcode สินค้า (Android / iOS)</h3>
+          <h3 class="font-extrabold text-sm">สแกนบาร์โค้ดสินค้า</h3>
         </div>
-        <button type="button" onclick="closeScanner()" class="w-8 h-8 rounded-full bg-slate-800 hover:bg-slate-700 flex items-center justify-center">
-          <i class="fa-solid fa-xmark"></i>
+        <button type="button" onclick="closeScanner()" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center">
+          <i class="fa-solid fa-xmark text-sm"></i>
         </button>
       </div>
 
-      <div class="p-4 space-y-3">
-        <!-- Live Camera Viewport -->
-        <div class="relative w-full aspect-[4/3] bg-slate-900 rounded-2xl overflow-hidden flex items-center justify-center">
-          <video id="scanner-video" class="w-full h-full object-cover" autoplay playsinline muted></video>
+      <div class="relative bg-black aspect-[4/3] w-full overflow-hidden flex items-center justify-center">
+        <video id="scanner-video" class="w-full h-full object-cover" playsinline muted></video>
 
-          <!-- Aiming Guide Overlay -->
-          <div id="scanner-guide" class="hidden absolute inset-0 pointer-events-none flex flex-col items-center justify-center">
-            <div class="w-[82%] h-24 rounded-xl border-2 border-emerald-400/90 shadow-[0_0_0_9999px_rgba(15,23,42,0.45)] relative overflow-hidden flex items-center justify-center">
-              <div class="scanner-laser w-full h-0.5 bg-rose-500 shadow-[0_0_8px_#f43f5e]"></div>
-            </div>
-            <p class="text-[11px] text-white/90 font-semibold mt-3 bg-slate-900/70 px-3 py-1 rounded-full">เล็งแถบบาร์โค้ดแนวนอนให้อยู่ในกรอบ</p>
-          </div>
-
-          <!-- Camera Fallback Message (shown inside WebView / HTTP) -->
-          <div id="scanner-fallback" class="hidden absolute inset-0 bg-slate-900/95 text-center p-5 flex flex-col items-center justify-center text-white space-y-2">
-            <i class="fa-solid fa-video-slash text-3xl text-amber-400"></i>
-            <p class="font-bold text-sm">ไม่สามารถเปิดกล้องสดในหน้านี้ได้</p>
-            <p id="scanner-fallback-msg" class="text-xs text-slate-300 leading-relaxed">
-              หากเปิดผ่านหน้า Preview หรือ LINE ให้เปิดลิงก์ GitHub Pages ด้วย Chrome (Android) หรือ Safari (iOS) หรือใช้ปุ่มถ่ายรูปบาร์โค้ดด้านล่างแทนได้ทันที
-            </p>
-          </div>
-
-          <!-- Live Camera Controls (Lens Switch & Torch) -->
-          <div id="scanner-live-controls" class="hidden absolute top-2.5 right-2.5 flex items-center gap-2">
-            <button type="button" id="btn-switch-cam" onclick="switchCameraLens()" class="hidden px-2.5 py-1.5 rounded-xl bg-slate-900/75 text-white text-xs font-bold backdrop-blur-sm border border-white/20">
-              <i class="fa-solid fa-camera-rotate mr-1"></i> สลับเลนส์
-            </button>
-            <button type="button" id="btn-torch" onclick="toggleTorch()" class="hidden px-2.5 py-1.5 rounded-xl bg-slate-900/75 text-amber-300 text-xs font-bold backdrop-blur-sm border border-white/20">
-              <i class="fa-solid fa-bolt"></i>
-            </button>
+        <!-- Scanner Frame Overlay -->
+        <div id="scanner-guide" class="absolute inset-0 pointer-events-none flex items-center justify-center p-6">
+          <div class="relative w-full max-w-[260px] h-28 rounded-2xl border-2 border-emerald-400/90 shadow-[0_0_0_9999px_rgba(2,6,23,0.55)] overflow-hidden">
+            <div class="scanner-laser absolute inset-x-2 top-1/2 h-0.5 bg-rose-500 shadow-[0_0_10px_#f43f5e]"></div>
           </div>
         </div>
 
-        <!-- Native Mobile Camera Capture (Works on both Android & iOS everywhere) -->
-        <label class="w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-bold text-sm shadow flex items-center justify-center gap-2 cursor-pointer transition">
-          <i class="fa-solid fa-camera"></i> ถ่ายรูปบาร์โค้ดด้วยกล้องมือถือ (Android / iOS)
-          <input id="input-camera-photo" type="file" accept="image/*" capture="environment" onchange="handlePhotoScan(event)" class="hidden" />
-        </label>
+        <!-- Fallback Message when Live Camera is unavailable -->
+        <div id="scanner-fallback" class="hidden absolute inset-0 bg-slate-900/95 p-5 flex flex-col items-center justify-center text-center gap-2.5">
+          <i class="fa-solid fa-camera-rotate text-3xl text-amber-400"></i>
+          <p id="scanner-fallback-msg" class="text-xs text-slate-200 leading-relaxed"></p>
+        </div>
 
+        <!-- Live Camera Controls -->
+        <div id="scanner-live-controls" class="hidden absolute bottom-3 right-3 flex items-center gap-2">
+          <button type="button" id="btn-torch" onclick="toggleTorch()" class="hidden w-10 h-10 rounded-full bg-slate-900/80 border border-white/20 text-white flex items-center justify-center shadow" title="เปิด/ปิดไฟฉาย">
+            <i class="fa-solid fa-bolt text-sm"></i>
+          </button>
+          <button type="button" id="btn-switch-cam" onclick="switchCameraLens()" class="hidden w-10 h-10 rounded-full bg-slate-900/80 border border-white/20 text-white flex items-center justify-center shadow" title="สลับกล้อง">
+            <i class="fa-solid fa-camera-rotate text-sm"></i>
+          </button>
+        </div>
+      </div>
+
+      <div class="p-4 space-y-2.5 bg-slate-900">
+        <label class="w-full py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-bold text-xs shadow flex items-center justify-center gap-2 cursor-pointer transition">
+          <i class="fa-solid fa-camera"></i> ถ่ายรูปบาร์โค้ดด้วยกล้องมือถือ (แนะนำหากกล้องไม่โฟกัส)
+          <input type="file" accept="image/*" capture="environment" onchange="handlePhotoScan(event)" class="hidden" />
+        </label>
         <div class="grid grid-cols-2 gap-2">
-          <label class="py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer">
-            <i class="fa-regular fa-image text-blue-600"></i> เลือกรูปจากเครื่อง
-            <input id="input-gallery-photo" type="file" accept="image/*" onchange="handlePhotoScan(event)" class="hidden" />
-          </label>
-          <button type="button" onclick="simulateScan()" class="py-2.5 px-3 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-bold text-xs flex items-center justify-center gap-1.5">
-            <i class="fa-solid fa-wand-magic-sparkles"></i> จำลองสแกนทดสอบ
+          <button type="button" onclick="simulateScan()" class="py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs border border-white/10">
+            <i class="fa-solid fa-wand-magic-sparkles mr-1 text-sky-400"></i> ทดลองสแกน
+          </button>
+          <button type="button" onclick="closeScanner()" class="py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs border border-white/10">
+            ปิดกล้อง
           </button>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- ==================== MODAL 2: OPERATOR PROFILE ==================== -->
-  <div id="modal-operator" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4">
-    <div class="bg-white rounded-3xl w-full max-w-sm p-5 space-y-4 shadow-2xl">
+  <!-- ==================== MODAL 2: USER ACCOUNT & CHANGE PASSWORD ==================== -->
+  <div id="modal-account" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-3xl w-full max-w-sm p-5 space-y-4 shadow-2xl my-auto">
       <div class="flex items-center justify-between">
         <h3 class="font-extrabold text-base text-slate-800 flex items-center gap-2">
-          <i class="fa-solid fa-user-check text-blue-600"></i> ชื่อ / รหัสพนักงาน
+          <i class="fa-solid fa-user-shield text-blue-600"></i> บัญชีผู้ใช้งาน
         </h3>
-        <button type="button" onclick="closeOperatorModal()" class="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center text-slate-500">
+        <button type="button" onclick="closeAccountModal()" class="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center text-slate-500">
           <i class="fa-solid fa-xmark"></i>
         </button>
       </div>
-      <p class="text-xs text-slate-500">ระบบจะบันทึกชื่อพนักงานลง Google Sheets ทุกครั้งที่มีการรับเข้า (Stock In) และจ่ายออก (Stock Out)</p>
-      <input id="modal-operator-input" type="text" placeholder="เช่น สมชาย (EMP-012)" class="w-full px-3.5 py-3 rounded-xl border border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 outline-none text-sm font-semibold" />
-      <div class="flex gap-2">
-        <button type="button" onclick="closeOperatorModal()" class="flex-1 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold text-sm">ยกเลิก</button>
-        <button type="button" onclick="saveOperatorFromModal()" class="flex-1 py-2.5 rounded-xl bg-blue-600 text-white font-bold text-sm shadow">บันทึกชื่อ</button>
+
+      <!-- Current User Summary -->
+      <div class="rounded-2xl bg-slate-50 border border-slate-200 p-3.5 flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <p id="acc-display-name" class="font-extrabold text-sm text-slate-900 truncate">-</p>
+          <p class="font-num text-xs text-slate-500">Username: <strong id="acc-username">-</strong></p>
+        </div>
+        <span id="acc-role-badge" class="text-[11px] font-extrabold px-2.5 py-1 rounded-full bg-purple-100 text-purple-700 shrink-0">ADMIN</span>
+      </div>
+
+      <!-- Change Password Form -->
+      <form onsubmit="handleChangePassword(event)" class="space-y-2.5 pt-1 border-t border-slate-100">
+        <p class="text-xs font-bold text-slate-700"><i class="fa-solid fa-key text-amber-500 mr-1"></i> เปลี่ยนรหัสผ่านส่วนตัว</p>
+        <input id="chg-old-pw" type="password" required placeholder="รหัสผ่านปัจจุบัน" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-blue-500 outline-none text-xs font-semibold" />
+        <input id="chg-new-pw" type="password" required minlength="4" placeholder="รหัสผ่านใหม่ (อย่างน้อย 4 ตัวอักษร)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-blue-500 outline-none text-xs font-semibold" />
+        <input id="chg-confirm-pw" type="password" required minlength="4" placeholder="ยืนยันรหัสผ่านใหม่อีกครั้ง" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-blue-500 outline-none text-xs font-semibold" />
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow">บันทึกรหัสผ่านใหม่</button>
+      </form>
+
+      <!-- Logout Button -->
+      <div class="pt-2 border-t border-slate-100">
+        <button type="button" onclick="logoutUser()" class="w-full py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-xs flex items-center justify-center gap-1.5">
+          <i class="fa-solid fa-right-from-bracket"></i> ออกจากระบบ (Sign Out)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 2B: ADMIN ADD / EDIT USER ==================== -->
+  <div id="modal-user-form" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-3xl w-full max-w-sm p-5 space-y-3.5 shadow-2xl my-auto">
+      <div class="flex items-center justify-between">
+        <h3 id="user-modal-title" class="font-extrabold text-base text-slate-800">เพิ่มผู้ใช้งานใหม่</h3>
+        <button type="button" onclick="closeUserFormModal()" class="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center text-slate-500">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <input type="hidden" id="uf-orig-username" />
+      <div>
+        <label class="block text-[11px] font-bold text-slate-600 mb-1">Username (ภาษาอังกฤษ/ตัวเลข ไม่มีเว้นวรรค) *</label>
+        <input id="uf-username" type="text" placeholder="เช่น emp01" class="font-num w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs font-bold outline-none focus:border-blue-500" />
+      </div>
+      <div>
+        <label class="block text-[11px] font-bold text-slate-600 mb-1">ชื่อที่แสดง / รหัสพนักงาน (บันทึกลง Log) *</label>
+        <input id="uf-display" type="text" placeholder="เช่น สมชาย (EMP-01)" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs font-semibold outline-none focus:border-blue-500" />
+      </div>
+      <div class="grid grid-cols-2 gap-2.5">
+        <div>
+          <label class="block text-[11px] font-bold text-slate-600 mb-1">สิทธิ์ (Role) *</label>
+          <select id="uf-role" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs font-bold bg-white outline-none focus:border-blue-500">
+            <option value="STAFF">STAFF (รับ-จ่าย)</option>
+            <option value="VIEWER">VIEWER (ดูอย่างเดียว)</option>
+            <option value="ADMIN">ADMIN (หัวหน้า/ทั้งหมด)</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold text-slate-600 mb-1">สถานะ (Status)</label>
+          <select id="uf-status" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs font-bold bg-white outline-none focus:border-blue-500">
+            <option value="ACTIVE">ACTIVE (ใช้งานได้)</option>
+            <option value="DISABLED">DISABLED (ระงับสิทธิ์)</option>
+          </select>
+        </div>
+      </div>
+      <div>
+        <label id="uf-pw-label" class="block text-[11px] font-bold text-slate-600 mb-1">รหัสผ่าน (Password) *</label>
+        <input id="uf-password" type="password" placeholder="อย่างน้อย 4 ตัวอักษร" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs font-semibold outline-none focus:border-blue-500" />
+      </div>
+
+      <div class="rounded-xl bg-slate-50 border border-slate-200 p-2.5 text-[10px] text-slate-600 leading-relaxed">
+        <strong>สิทธิ์แต่ละระดับ:</strong><br/>
+        • <strong>ADMIN:</strong> ทำได้ทุกเมนู + Master + ตั้งค่า + จัดการผู้ใช้<br/>
+        • <strong>STAFF:</strong> Stock In / Stock Out / ดู Balance / Export Excel<br/>
+        • <strong>VIEWER:</strong> ดู Balance / ดู Log / Export Excel เท่านั้น
+      </div>
+
+      <div class="flex gap-2 pt-1">
+        <button type="button" onclick="closeUserFormModal()" class="flex-1 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold text-sm">ยกเลิก</button>
+        <button type="button" onclick="saveUserForm()" class="flex-1 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm shadow">บันทึกผู้ใช้</button>
       </div>
     </div>
   </div>
@@ -1272,10 +1462,10 @@
   </div>
 
   <!-- ==================== MODAL 6: VIEW CODE.GS ==================== -->
-  <div id="modal-codegs" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4">
+  <div id="modal-codegs" class="hidden fixed inset-0 z-[90] bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden shadow-2xl">
       <div class="bg-slate-900 text-white px-4 py-3 flex items-center justify-between">
-        <h3 class="font-bold text-sm">Google Apps Script (Code.gs v2.5)</h3>
+        <h3 class="font-bold text-sm">Google Apps Script (Code.gs v3.0 — Auth &amp; RBAC)</h3>
         <div class="flex items-center gap-2">
           <button type="button" onclick="copyCodeGs()" class="px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-700 text-xs font-bold">
             <i class="fa-regular fa-copy mr-1"></i> คัดลอก
@@ -1324,30 +1514,56 @@
      * 1. OPTIONAL DEFAULT DATABASE URL & APP VERSION
      *************************************************************************/
     const DEFAULT_API_URL = '';
-    const APP_VERSION = 'v2.2.7';
-    const LATEST_CODE_GS_VERSION = '2.5';
-    const APP_BUILD_DATE = '2026-12-14';
+    const APP_VERSION = 'v2.3.0';
+    const LATEST_CODE_GS_VERSION = '3.0';
+    const APP_BUILD_DATE = '2026-12-15';
 
     const STORAGE_KEYS = {
       API_URL: 'wh_api_url_v1',
-      OPERATOR: 'wh_operator_v1',
+      AUTH_SESSION: 'wh_auth_session_v1',
       SYNC_SEC: 'wh_sync_sec_v1',
       MASTER: 'wh_local_master_v1',
       LOTS: 'wh_local_lots_v1',
-      TXS: 'wh_local_txs_v1'
+      TXS: 'wh_local_txs_v1',
+      USERS: 'wh_local_users_v1'
     };
 
+    const ROLE_PERMS = {
+      ADMIN:  { stockIn: true,  stockOut: true,  balance: true, export: true, bulkImport: true,  masterWrite: true,  settings: true,  users: true  },
+      STAFF:  { stockIn: true,  stockOut: true,  balance: true, export: true, bulkImport: false, masterWrite: false, settings: false, users: false },
+      VIEWER: { stockIn: false, stockOut: false, balance: true, export: true, bulkImport: false, masterWrite: false, settings: false, users: false }
+    };
+
+    function buildDefaultLocalUsers() {
+      return [
+        { username: 'admin',    passwordHash: localHash('admin', '1234'),    displayName: 'หัวหน้าคลัง (Admin)',   role: 'ADMIN',  status: 'ACTIVE', lastLogin: '' },
+        { username: 'staff01',  passwordHash: localHash('staff01', '1234'),  displayName: 'สมชาย (Staff-01)',      role: 'STAFF',  status: 'ACTIVE', lastLogin: '' },
+        { username: 'viewer01', passwordHash: localHash('viewer01', '1234'), displayName: 'ฝ่ายบัญชี (Viewer)',    role: 'VIEWER', status: 'ACTIVE', lastLogin: '' }
+      ];
+    }
+
+    function localHash(username, password) {
+      const str = 'WH_LOCAL_SALT_2026:' + String(username || '').trim().toLowerCase() + ':' + String(password || '');
+      let h1 = 0x811c9dc5, h2 = 0x1000193;
+      for (let i = 0; i < str.length; i++) {
+        h1 ^= str.charCodeAt(i);
+        h1 = Math.imul(h1, 0x01000193);
+        h2 ^= (str.charCodeAt(i) + i);
+        h2 = Math.imul(h2, 0x85ebca6b);
+      }
+      return 'LH:' + ((h1 >>> 0).toString(16).padStart(8, '0')) + ((h2 >>> 0).toString(16).padStart(8, '0'));
+    }
+
     /*************************************************************************
-     * 2. SAFE LOCAL STORAGE WRAPPER (Prevents crashes on strict mobile WebViews)
+     * 2. SAFE STORAGE WRAPPER (Fallback to Memory if localStorage is blocked)
      *************************************************************************/
     const memStore = {};
     function safeStorageGet(key, fallback = '') {
       try {
         const val = window.localStorage.getItem(key);
-        return val !== null ? val : fallback;
-      } catch (e) {
-        return key in memStore ? memStore[key] : fallback;
-      }
+        if (val !== null) return val;
+      } catch (e) {}
+      return Object.prototype.hasOwnProperty.call(memStore, key) ? memStore[key] : fallback;
     }
     function safeStorageSet(key, value) {
       memStore[key] = String(value);
@@ -1401,6 +1617,7 @@
       historyFilter: 'all',
       apiUrl: '',
       backendVersion: '',
+      currentUser: null, // { username, displayName, role, token }
       operator: '',
       syncSec: 60,
       syncTimerId: null,
@@ -1409,6 +1626,7 @@
       master: [],
       lots: [],
       transactions: [],
+      users: [],
       selectedInMat: null,
       selectedOutMat: null,
       selectedOutLotId: null
@@ -1556,13 +1774,16 @@
         const m = JSON.parse(safeStorageGet(STORAGE_KEYS.MASTER, 'null'));
         const l = JSON.parse(safeStorageGet(STORAGE_KEYS.LOTS, 'null'));
         const t = JSON.parse(safeStorageGet(STORAGE_KEYS.TXS, 'null'));
+        const u = JSON.parse(safeStorageGet(STORAGE_KEYS.USERS, 'null'));
         state.master = Array.isArray(m) && m.length > 0 ? m : JSON.parse(JSON.stringify(SAMPLE_MASTER));
         state.lots = Array.isArray(l) ? l : buildSampleLots();
         state.transactions = Array.isArray(t) ? t : buildSampleTransactions();
+        state.users = Array.isArray(u) && u.length > 0 ? u : buildDefaultLocalUsers();
       } catch (e) {
         state.master = JSON.parse(JSON.stringify(SAMPLE_MASTER));
         state.lots = buildSampleLots();
         state.transactions = buildSampleTransactions();
+        state.users = buildDefaultLocalUsers();
       }
     }
 
@@ -1570,6 +1791,22 @@
       safeStorageSet(STORAGE_KEYS.MASTER, JSON.stringify(state.master));
       safeStorageSet(STORAGE_KEYS.LOTS, JSON.stringify(state.lots));
       safeStorageSet(STORAGE_KEYS.TXS, JSON.stringify(state.transactions));
+      if (!state.apiUrl) {
+        safeStorageSet(STORAGE_KEYS.USERS, JSON.stringify(state.users));
+      }
+    }
+
+    function canDo(perm) {
+      const role = state.currentUser ? String(state.currentUser.role || 'VIEWER').toUpperCase() : 'VIEWER';
+      const map = ROLE_PERMS[role] || ROLE_PERMS.VIEWER;
+      return !!map[perm];
+    }
+
+    function getRoleBadgeHtml(role) {
+      const r = String(role || 'VIEWER').toUpperCase();
+      if (r === 'ADMIN') return '<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-purple-100 text-purple-700 border border-purple-200">ADMIN</span>';
+      if (r === 'STAFF') return '<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 border border-blue-200">STAFF</span>';
+      return '<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-slate-200 text-slate-700 border border-slate-300">VIEWER</span>';
     }
 
     function initApp() {
@@ -1578,13 +1815,16 @@
         const params = new URLSearchParams(window.location.search);
         const sharedApi = params.get('api');
         if (sharedApi && sharedApi.startsWith('https://script.google.com/')) {
+          const prevApi = safeStorageGet(STORAGE_KEYS.API_URL, '').trim();
           safeStorageSet(STORAGE_KEYS.API_URL, sharedApi.trim());
-          showToast('เชื่อมต่อฐานข้อมูลจากลิงก์แชร์อัตโนมัติแล้ว', 'success');
+          if (prevApi && prevApi !== sharedApi.trim()) {
+            safeStorageRemove(STORAGE_KEYS.AUTH_SESSION);
+          }
+          showToast('เชื่อมต่อฐานข้อมูลจากลิงก์แชร์อัตโนมัติแล้ว กรุณาเข้าสู่ระบบ', 'success');
         }
 
         // 2. Load saved configuration
         state.apiUrl = safeStorageGet(STORAGE_KEYS.API_URL, DEFAULT_API_URL || '').trim();
-        state.operator = safeStorageGet(STORAGE_KEYS.OPERATOR, '').trim();
         state.syncSec = parseInt(safeStorageGet(STORAGE_KEYS.SYNC_SEC, '60'), 10);
         if (isNaN(state.syncSec)) state.syncSec = 60;
 
@@ -1595,24 +1835,275 @@
         document.getElementById('in-date').value = todayStr();
         document.getElementById('out-date').value = todayStr();
         document.getElementById('setting-api-url').value = state.apiUrl;
-        document.getElementById('setting-operator').value = state.operator;
+        document.getElementById('login-api-url').value = state.apiUrl;
         document.getElementById('setting-sync-sec').value = String(state.syncSec);
 
-        // 5. Render UI immediately
-        setupPwaAppIconAndManifest();
-        updateVersionBadges();
-        updateHeaderUI();
-        refreshAllViews();
+        // 5. Restore saved auth session if matches current apiUrl
+        try {
+          const savedSess = JSON.parse(safeStorageGet(STORAGE_KEYS.AUTH_SESSION, 'null'));
+          if (savedSess && savedSess.username && savedSess.token && (savedSess.apiUrl || '') === state.apiUrl) {
+            state.currentUser = savedSess;
+            state.operator = savedSess.displayName || savedSess.username;
+          }
+        } catch (e) {}
 
-        // 6. Start Cloud Sync if API URL configured
-        if (state.apiUrl) {
-          syncFromCloud(false);
-          startAutoSyncTimer();
+        // 6. Render UI immediately
+        setupPwaAppIconAndManifest();
+        updateLoginScreenModeUI();
+        updateVersionBadges();
+
+        if (state.currentUser) {
+          document.getElementById('auth-screen').classList.add('hidden');
+          applyRolePermissions();
+          updateHeaderUI();
+          refreshAllViews();
+          if (state.apiUrl) {
+            syncFromCloud(false);
+            startAutoSyncTimer();
+          }
+        } else {
+          document.getElementById('auth-screen').classList.remove('hidden');
+          updateHeaderUI();
         }
       } catch (err) {
         console.error('Init error:', err);
         showToast('เกิดข้อผิดพลาดในการเริ่มต้นระบบ: ' + err.message, 'error');
       }
+    }
+
+    /*************************************************************************
+     * 7B. AUTHENTICATION, LOGIN, LOGOUT & ROLE-BASED ACCESS CONTROL (RBAC)
+     *************************************************************************/
+    function updateLoginScreenModeUI() {
+      const badge = document.getElementById('login-mode-badge');
+      const demoHint = document.getElementById('login-demo-hint');
+      const apiInput = document.getElementById('login-api-url');
+      if (apiInput) apiInput.value = state.apiUrl;
+      if (state.apiUrl) {
+        if (badge) {
+          badge.textContent = 'Google Sheets (ออนไลน์)';
+          badge.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/25 text-emerald-200 border border-emerald-400/30';
+        }
+        if (demoHint) demoHint.classList.add('hidden');
+      } else {
+        if (badge) {
+          badge.textContent = 'โหมดทดสอบ (Local)';
+          badge.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-500/25 text-amber-200 border border-amber-400/30';
+        }
+        if (demoHint) demoHint.classList.remove('hidden');
+      }
+    }
+
+    function quickFillLogin(u, p) {
+      document.getElementById('login-username').value = u;
+      document.getElementById('login-password').value = p;
+    }
+
+    function togglePasswordVisibility(inputId, btn) {
+      const el = document.getElementById(inputId);
+      if (!el) return;
+      const isPw = el.type === 'password';
+      el.type = isPw ? 'text' : 'password';
+      btn.innerHTML = isPw ? '<i class="fa-regular fa-eye-slash text-sm"></i>' : '<i class="fa-regular fa-eye text-sm"></i>';
+    }
+
+    function toggleLoginDbSetup() {
+      document.getElementById('login-db-setup').classList.toggle('hidden');
+    }
+
+    function saveLoginApiUrl() {
+      const url = document.getElementById('login-api-url').value.trim();
+      if (!url || !url.startsWith('https://script.google.com/')) {
+        showToast('URL ต้องขึ้นต้นด้วย https://script.google.com/ และลงท้าย /exec', 'warn');
+        return;
+      }
+      state.apiUrl = url;
+      safeStorageSet(STORAGE_KEYS.API_URL, url);
+      document.getElementById('setting-api-url').value = url;
+      document.getElementById('login-error-box').classList.add('hidden');
+      updateLoginScreenModeUI();
+      showToast('บันทึก Google Sheets URL แล้ว กรุณาเข้าสู่ระบบ (ค่าเริ่มต้น: admin / 1234)', 'success');
+    }
+
+    function useLocalFromLogin() {
+      state.apiUrl = '';
+      state.backendVersion = '';
+      safeStorageRemove(STORAGE_KEYS.API_URL);
+      document.getElementById('setting-api-url').value = '';
+      document.getElementById('login-error-box').classList.add('hidden');
+      updateLoginScreenModeUI();
+      showToast('สลับเป็นโหมดทดสอบ Local แล้ว', 'info');
+    }
+
+    async function handleLoginSubmit(event) {
+      event.preventDefault();
+      const username = document.getElementById('login-username').value.trim().toLowerCase();
+      const password = document.getElementById('login-password').value;
+      const errBox = document.getElementById('login-error-box');
+      const errTxt = document.getElementById('login-error-text');
+      const upgBox = document.getElementById('login-upgrade-helper');
+      errBox.classList.add('hidden');
+      upgBox.classList.add('hidden');
+
+      if (!username || !password) return;
+
+      setLoading(true, 'กำลังตรวจสอบสิทธิ์ผู้ใช้งาน...');
+      try {
+        if (state.apiUrl) {
+          const res = await fetch(state.apiUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({ action: 'login', username, password }),
+            redirect: 'follow'
+          });
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          const raw = await res.text();
+          let json;
+          try { json = JSON.parse(raw); } catch (e) { throw new Error('คำตอบจาก Google Sheets ไม่ใช่ JSON (ตรวจสอบสิทธิ์ Anyone)'); }
+
+          if (json.status !== 'ok') {
+            const msg = json.message || 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง';
+            if (msg.indexOf('Unknown action') !== -1 || !json.scriptVersion || parseFloat(json.scriptVersion) < 3.0) {
+              upgBox.classList.remove('hidden');
+            }
+            throw new Error(msg);
+          }
+
+          state.currentUser = {
+            username: json.user.username,
+            displayName: json.user.displayName || json.user.username,
+            role: String(json.user.role || 'VIEWER').toUpperCase(),
+            token: json.user.token,
+            apiUrl: state.apiUrl
+          };
+          state.operator = state.currentUser.displayName;
+          state.backendVersion = json.scriptVersion ? String(json.scriptVersion).replace(/^v/i, '') : '3.0';
+          if (Array.isArray(json.master)) state.master = json.master;
+          if (Array.isArray(json.lots)) state.lots = json.lots;
+          if (Array.isArray(json.transactions)) state.transactions = json.transactions;
+          if (Array.isArray(json.users)) state.users = json.users;
+          state.lastSyncedAt = new Date();
+          state.syncError = '';
+          safeStorageSet(STORAGE_KEYS.AUTH_SESSION, JSON.stringify(state.currentUser));
+          saveLocalData();
+          startAutoSyncTimer();
+        } else {
+          // Local Demo Mode Authentication
+          const found = state.users.find(u => String(u.username).toLowerCase() === username);
+          if (!found) throw new Error('ไม่พบชื่อผู้ใช้ "' + username + '" ในระบบทดสอบ');
+          if (String(found.status).toUpperCase() !== 'ACTIVE') throw new Error('บัญชีนี้ถูกระงับการใช้งาน (DISABLED)');
+          if (found.passwordHash !== localHash(username, password)) throw new Error('รหัสผ่านไม่ถูกต้อง');
+
+          found.lastLogin = nowTimestampStr();
+          state.currentUser = {
+            username: found.username,
+            displayName: found.displayName || found.username,
+            role: String(found.role || 'VIEWER').toUpperCase(),
+            token: 'LOCAL-' + Date.now(),
+            apiUrl: ''
+          };
+          state.operator = state.currentUser.displayName;
+          safeStorageSet(STORAGE_KEYS.AUTH_SESSION, JSON.stringify(state.currentUser));
+          saveLocalData();
+        }
+
+        document.getElementById('login-password').value = '';
+        document.getElementById('auth-screen').classList.add('hidden');
+        applyRolePermissions();
+        updateHeaderUI();
+        refreshAllViews();
+        navigateTo('home');
+        showToast(`ยินดีต้อนรับ ${state.currentUser.displayName} (${state.currentUser.role})`, 'success');
+      } catch (err) {
+        errTxt.textContent = err.message || 'เข้าสู่ระบบไม่สำเร็จ';
+        errBox.classList.remove('hidden');
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    function logoutUser(reasonMsg = '') {
+      if (state.syncTimerId) clearInterval(state.syncTimerId);
+      state.currentUser = null;
+      state.operator = '';
+      safeStorageRemove(STORAGE_KEYS.AUTH_SESSION);
+      closeAccountModal();
+      document.getElementById('login-error-box').classList.add('hidden');
+      updateLoginScreenModeUI();
+      document.getElementById('auth-screen').classList.remove('hidden');
+      if (reasonMsg) {
+        document.getElementById('login-error-text').textContent = reasonMsg;
+        document.getElementById('login-error-box').classList.remove('hidden');
+        showToast(reasonMsg, 'warn');
+      } else {
+        showToast('ออกจากระบบเรียบร้อยแล้ว', 'info');
+      }
+    }
+
+    function applyRolePermissions() {
+      const isAdmin = canDo('settings');
+      const canIn = canDo('stockIn');
+      const canOut = canDo('stockOut');
+      const canMasterW = canDo('masterWrite');
+      const canBulk = canDo('bulkImport');
+
+      // Header settings gear & role dot
+      const setBtn = document.getElementById('btn-header-settings');
+      if (setBtn) setBtn.classList.toggle('hidden', !isAdmin);
+
+      const role = state.currentUser ? state.currentUser.role : 'VIEWER';
+      const roleDot = document.getElementById('header-role-dot');
+      if (roleDot) {
+        roleDot.className = role === 'ADMIN'
+          ? 'w-2 h-2 rounded-full bg-purple-400 shrink-0'
+          : (role === 'STAFF' ? 'w-2 h-2 rounded-full bg-sky-400 shrink-0' : 'w-2 h-2 rounded-full bg-slate-400 shrink-0');
+      }
+      const heroRole = document.getElementById('home-hero-role-badge');
+      if (heroRole) {
+        heroRole.textContent = `${role} • ${state.currentUser ? state.currentUser.displayName : ''}`;
+      }
+
+      // Home cards
+      const cardIn = document.getElementById('home-card-in');
+      const cardOut = document.getElementById('home-card-out');
+      if (cardIn) cardIn.classList.toggle('hidden', !canIn);
+      if (cardOut) cardOut.classList.toggle('hidden', !canOut);
+
+      const homeSet = document.getElementById('home-btn-settings');
+      const homeAcc = document.getElementById('home-btn-account');
+      if (homeSet) homeSet.classList.toggle('hidden', !isAdmin);
+      if (homeAcc) homeAcc.classList.toggle('hidden', isAdmin);
+
+      const mstSub = document.getElementById('home-master-sub');
+      if (mstSub) mstSub.textContent = canMasterW ? 'เพิ่ม/แก้/นำเข้า Excel' : 'ดูข้อมูลสินค้า (อ่านอย่างเดียว)';
+
+      // Bottom navigation
+      const navIn = document.getElementById('nav-btn-in');
+      const navOut = document.getElementById('nav-btn-out');
+      const navGrid = document.getElementById('bottom-nav-grid');
+      if (navIn) navIn.classList.toggle('hidden', !canIn);
+      if (navOut) navOut.classList.toggle('hidden', !canOut);
+      if (navGrid) {
+        navGrid.classList.remove('grid-cols-5', 'grid-cols-3');
+        navGrid.classList.add(canIn && canOut ? 'grid-cols-5' : 'grid-cols-3');
+      }
+
+      // Balance import buttons
+      const tplBtn = document.getElementById('btn-bal-template');
+      const impBtn = document.getElementById('btn-bal-import');
+      const excelGrid = document.getElementById('bal-excel-grid');
+      if (tplBtn) tplBtn.classList.toggle('hidden', !canBulk);
+      if (impBtn) impBtn.classList.toggle('hidden', !canBulk);
+      if (excelGrid) {
+        excelGrid.classList.remove('grid-cols-3', 'grid-cols-1');
+        excelGrid.classList.add(canBulk ? 'grid-cols-3' : 'grid-cols-1');
+      }
+
+      // Master CRUD buttons
+      const mstAdd = document.getElementById('btn-master-add');
+      const mstBulk = document.getElementById('master-bulk-actions');
+      if (mstAdd) mstAdd.classList.toggle('hidden', !canMasterW);
+      if (mstBulk) mstBulk.classList.toggle('hidden', !canMasterW);
     }
 
     window.addEventListener('DOMContentLoaded', initApp);
@@ -1754,6 +2245,23 @@
      * 8. NAVIGATION & HEADER / VERSION UPDATES (INCLUDING CODE.GS VERSION)
      *************************************************************************/
     function navigateTo(view) {
+      if (!state.currentUser) {
+        document.getElementById('auth-screen').classList.remove('hidden');
+        return;
+      }
+      if (view === 'stock-in' && !canDo('stockIn')) {
+        showToast('สิทธิ์ VIEWER ไม่สามารถทำรายการ Stock In ได้', 'warn');
+        return;
+      }
+      if (view === 'stock-out' && !canDo('stockOut')) {
+        showToast('สิทธิ์ VIEWER ไม่สามารถทำรายการ Stock Out ได้', 'warn');
+        return;
+      }
+      if (view === 'settings' && !canDo('settings')) {
+        showToast('เฉพาะสิทธิ์ ADMIN เท่านั้นที่เข้าถึงหน้าตั้งค่าได้', 'warn');
+        return;
+      }
+
       state.currentView = view;
       const allViews = ['home', 'stock-in', 'stock-out', 'stock-balance', 'master-data', 'settings'];
       allViews.forEach(v => {
@@ -1776,6 +2284,7 @@
       if (view === 'home') renderHomeSummary();
       if (view === 'stock-balance') renderBalanceView();
       if (view === 'master-data') renderMasterList();
+      if (view === 'settings') renderUsersList();
       if (view === 'stock-out' && state.selectedOutMat) renderOutLotsList(state.selectedOutMat.material);
 
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1866,6 +2375,7 @@
       renderHomeSummary();
       renderBalanceView();
       renderMasterList();
+      if (canDo('users')) renderUsersList();
       if (state.selectedOutMat) renderOutLotsList(state.selectedOutMat.material);
     }
 
@@ -1903,27 +2413,44 @@
 
     async function syncFromCloud(showFeedback = false) {
       if (!state.apiUrl) {
-        if (showFeedback) showToast('ขณะนี้ใช้งานในโหมดทดสอบ Local (ตั้งค่า Google Sheets ได้ที่ปุ่มเฟือง)', 'info');
+        if (showFeedback) showToast('ขณะนี้ใช้งานในโหมดทดสอบ Local', 'info');
         return false;
       }
+      if (!state.currentUser) return false;
+
       const icon = document.getElementById('header-sync-icon');
       if (icon) icon.classList.add('fa-spin');
       try {
-        const url = state.apiUrl + (state.apiUrl.includes('?') ? '&' : '?') + 'action=all&_t=' + Date.now();
+        const authQs = `&username=${encodeURIComponent(state.currentUser.username)}&token=${encodeURIComponent(state.currentUser.token)}`;
+        const url = state.apiUrl + (state.apiUrl.includes('?') ? '&' : '?') + 'action=all' + authQs + '&_t=' + Date.now();
         const res = await fetch(url, { method: 'GET', redirect: 'follow' });
         if (!res.ok) throw new Error('HTTP ' + res.status);
         const text = await res.text();
         let json;
         try { json = JSON.parse(text); } catch (e) { throw new Error('คำตอบไม่ใช่ JSON (ตรวจสอบสิทธิ์ Anyone)'); }
+
+        if (json && (json.status === 'auth_error' || json.status === 'auth_required')) {
+          logoutUser(json.message || 'เซสชันหมดอายุหรือถูกระงับสิทธิ์ กรุณาเข้าสู่ระบบใหม่');
+          return false;
+        }
+
         const isValidPayload = json && (json.status === 'ok' || json.success === true || Array.isArray(json.master));
         if (!isValidPayload) {
           const detail = (json && (json.message || json.error)) || JSON.stringify(json).slice(0, 120);
-          throw new Error(detail || 'รูปแบบข้อมูลไม่ตรง (โปรด Deploy Code.gs v2.5 เป็น New version)');
+          throw new Error(detail || 'รูปแบบข้อมูลไม่ตรง (โปรด Deploy Code.gs v3.0 เป็น New version)');
         }
 
         if (Array.isArray(json.master)) state.master = json.master;
         if (Array.isArray(json.lots)) state.lots = json.lots;
         if (Array.isArray(json.transactions)) state.transactions = json.transactions;
+        if (Array.isArray(json.users)) state.users = json.users;
+        if (json.user && json.user.role) {
+          state.currentUser.role = String(json.user.role).toUpperCase();
+          state.currentUser.displayName = json.user.displayName || state.currentUser.displayName;
+          state.operator = state.currentUser.displayName;
+          safeStorageSet(STORAGE_KEYS.AUTH_SESSION, JSON.stringify(state.currentUser));
+          applyRolePermissions();
+        }
         state.backendVersion = json.scriptVersion ? String(json.scriptVersion).replace(/^v/i, '') : '1.x';
         state.lastSyncedAt = new Date();
         state.syncError = '';
@@ -1945,10 +2472,14 @@
 
     async function postToCloud(payload) {
       if (!state.apiUrl) return { localOnly: true };
+      const bodyObj = {
+        ...payload,
+        auth: state.currentUser ? { username: state.currentUser.username, token: state.currentUser.token } : null
+      };
       const res = await fetch(state.apiUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify(payload),
+        body: JSON.stringify(bodyObj),
         redirect: 'follow'
       });
       if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -1957,7 +2488,11 @@
       try {
         json = JSON.parse(text);
       } catch (e) {
-        throw new Error('Google Apps Script ตอบกลับไม่ใช่ JSON (กรุณา Deploy Code.gs v2.5 ใหม่แบบ New version และสิทธิ์ Anyone)');
+        throw new Error('Google Apps Script ตอบกลับไม่ใช่ JSON (กรุณา Deploy Code.gs v3.0 ใหม่แบบ New version และสิทธิ์ Anyone)');
+      }
+      if (json.status === 'auth_error' || json.status === 'auth_required') {
+        logoutUser(json.message || 'เซสชันหมดอายุหรือสิทธิ์ถูกเปลี่ยนแปลง กรุณาเข้าสู่ระบบใหม่');
+        throw new Error(json.message || 'Authentication required');
       }
       if (json.status !== 'ok') {
         throw new Error(json.message || 'Google Sheets ปฏิเสธการบันทึกข้อมูล');
@@ -1967,12 +2502,16 @@
         state.backendVersion = String(json.scriptVersion).replace(/^v/i, '');
       }
 
+      if (Array.isArray(json.users)) {
+        state.users = json.users;
+      }
+
       // If Code.gs returned full updated state, apply immediately; otherwise fetch fresh state via GET
       if (Array.isArray(json.lots) && Array.isArray(json.transactions)) {
         if (payload.txId) {
           const foundTx = json.transactions.some(t => String(t.txId) === String(payload.txId));
           if (!foundTx) {
-            throw new Error(`Google Sheets (Code.gs v${state.backendVersion || '?'}) ยังไม่ได้บันทึกรายการลงตาราง กรุณาอัปเดต Code.gs เป็น v2.5 และเลือก New version ตอน Deploy`);
+            throw new Error(`Google Sheets (Code.gs v${state.backendVersion || '?'}) ยังไม่ได้บันทึกรายการลงตาราง กรุณาอัปเดต Code.gs เป็น v3.0 และเลือก New version ตอน Deploy`);
           }
         }
         if (Array.isArray(json.master)) state.master = json.master;
@@ -1983,7 +2522,7 @@
         saveLocalData();
         updateHeaderUI();
         refreshAllViews();
-      } else {
+      } else if (!Array.isArray(json.users)) {
         await syncFromCloud(false);
       }
       return json;
@@ -2085,9 +2624,11 @@
                   <i class="fa-solid fa-arrows-rotate"></i> ดึงข้อมูลจาก Google Sheets ตอนนี้
                 </button>
               ` : ''}
-              <button type="button" onclick="quickAddMissingBarcode('${cleanDisplay}')" class="px-3 py-1.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white font-bold text-xs inline-flex items-center gap-1.5 shadow-xs">
-                <i class="fa-solid fa-plus"></i> เพิ่มบาร์โค้ดนี้เข้า Master
-              </button>
+              ${canDo('masterWrite') ? `
+                <button type="button" onclick="quickAddMissingBarcode('${cleanDisplay}')" class="px-3 py-1.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white font-bold text-xs inline-flex items-center gap-1.5 shadow-xs">
+                  <i class="fa-solid fa-plus"></i> เพิ่มบาร์โค้ดนี้เข้า Master
+                </button>
+              ` : ''}
             </div>
           </div>
         `;
@@ -2721,9 +3262,11 @@
               </div>
               <div class="text-right shrink-0">
                 <p class="font-num font-extrabold text-base ${bal < 0 ? 'text-rose-600' : 'text-blue-700'}">${formatNum(bal)}</p>
-                <button type="button" onclick="jumpToStockOutLot('${escapeHtml(r.material)}', '${escapeHtml(r.lotId)}')" class="mt-1 px-2.5 py-1 rounded-lg bg-orange-50 hover:bg-orange-100 text-orange-700 border border-orange-200 text-[10px] font-bold">
-                  จ่ายล็อตนี้
-                </button>
+                ${canDo('stockOut') ? `
+                  <button type="button" onclick="jumpToStockOutLot('${escapeHtml(r.material)}', '${escapeHtml(r.lotId)}')" class="mt-1 px-2.5 py-1 rounded-lg bg-orange-50 hover:bg-orange-100 text-orange-700 border border-orange-200 text-[10px] font-bold">
+                    จ่ายล็อตนี้
+                  </button>
+                ` : ''}
               </div>
             </div>
           </div>
@@ -3001,7 +3544,7 @@
         container.innerHTML = `<div class="py-8 text-center text-xs text-slate-400">ไม่พบข้อมูลสินค้า Master</div>`;
         return;
       }
-
+      const allowEdit = canDo('masterWrite');
       container.innerHTML = display.map(m => `
         <div class="rounded-2xl border border-slate-200 p-3 bg-slate-50/60 space-y-1.5">
           <div class="flex items-start justify-between gap-2">
@@ -3016,14 +3559,16 @@
                 ${m.eaPerPack || 0} แผ่น/Pack • ${m.packPerPallet || '-'} Pack/Pal • ${m.eaPerPallet || '-'} แผ่น/Pal • ${m.weight || 0} kg
               </p>
             </div>
-            <div class="flex items-center gap-1 shrink-0">
-              <button type="button" onclick="openMasterFormModal('${escapeHtml(m.material)}')" class="w-8 h-8 rounded-lg bg-white border border-slate-200 text-blue-600 hover:bg-blue-50 flex items-center justify-center" title="แก้ไข">
-                <i class="fa-solid fa-pen text-xs"></i>
-              </button>
-              <button type="button" onclick="confirmDeleteMaster('${escapeHtml(m.material)}')" class="w-8 h-8 rounded-lg bg-white border border-slate-200 text-rose-600 hover:bg-rose-50 flex items-center justify-center" title="ลบ">
-                <i class="fa-solid fa-trash text-xs"></i>
-              </button>
-            </div>
+            ${allowEdit ? `
+              <div class="flex items-center gap-1 shrink-0">
+                <button type="button" onclick="openMasterFormModal('${escapeHtml(m.material)}')" class="w-8 h-8 rounded-lg bg-white border border-slate-200 text-blue-600 hover:bg-blue-50 flex items-center justify-center" title="แก้ไข">
+                  <i class="fa-solid fa-pen text-xs"></i>
+                </button>
+                <button type="button" onclick="confirmDeleteMaster('${escapeHtml(m.material)}')" class="w-8 h-8 rounded-lg bg-white border border-slate-200 text-rose-600 hover:bg-rose-50 flex items-center justify-center" title="ลบ">
+                  <i class="fa-solid fa-trash text-xs"></i>
+                </button>
+              </div>
+            ` : ''}
           </div>
         </div>
       `).join('') + (list.length > 80 ? `<p class="text-center text-xs text-slate-400 py-2">แสดง 80 รายการแรก จากทั้งหมด ${formatNum(list.length)} รายการ (พิมพ์ค้นหาเพื่อกรอง)</p>` : '');
@@ -3276,16 +3821,276 @@
     }
 
     /*************************************************************************
-     * 16. BARCODE SCANNER (LIVE CAMERA + PHOTO FALLBACK FOR ANDROID & iOS)
+     * 17. ACCOUNT, USER MANAGEMENT (ADMIN), SETTINGS, DIAGNOSTICS & CODE.GS
      *************************************************************************/
-    async function openScanner(target) {
+    function openAccountModal() {
+      if (!state.currentUser) return;
+      document.getElementById('acc-display-name').textContent = state.currentUser.displayName || state.currentUser.username;
+      document.getElementById('acc-username').textContent = state.currentUser.username;
+      const badge = document.getElementById('acc-role-badge');
+      const r = state.currentUser.role;
+      badge.textContent = r;
+      badge.className = r === 'ADMIN'
+        ? 'text-[11px] font-extrabold px-2.5 py-1 rounded-full bg-purple-100 text-purple-700 shrink-0'
+        : (r === 'STAFF'
+          ? 'text-[11px] font-extrabold px-2.5 py-1 rounded-full bg-blue-100 text-blue-700 shrink-0'
+          : 'text-[11px] font-extrabold px-2.5 py-1 rounded-full bg-slate-200 text-slate-700 shrink-0');
+      document.getElementById('chg-old-pw').value = '';
+      document.getElementById('chg-new-pw').value = '';
+      document.getElementById('chg-confirm-pw').value = '';
+      document.getElementById('modal-account').classList.remove('hidden');
+    }
+
+    function closeAccountModal() {
+      document.getElementById('modal-account').classList.add('hidden');
+    }
+
+    async function handleChangePassword(event) {
+      event.preventDefault();
+      if (!state.currentUser) return;
+      const oldPassword = document.getElementById('chg-old-pw').value;
+      const newPassword = document.getElementById('chg-new-pw').value;
+      const confirmPw = document.getElementById('chg-confirm-pw').value;
+      if (newPassword.length < 4) {
+        showToast('รหัสผ่านใหม่ต้องมีอย่างน้อย 4 ตัวอักษร', 'warn');
+        return;
+      }
+      if (newPassword !== confirmPw) {
+        showToast('ยืนยันรหัสผ่านใหม่ไม่ตรงกัน', 'warn');
+        return;
+      }
+
+      setLoading(true, 'กำลังเปลี่ยนรหัสผ่าน...');
+      try {
+        if (state.apiUrl) {
+          await postToCloud({ action: 'changePassword', oldPassword, newPassword });
+        } else {
+          const u = state.users.find(x => String(x.username).toLowerCase() === state.currentUser.username.toLowerCase());
+          if (!u || u.passwordHash !== localHash(u.username, oldPassword)) {
+            throw new Error('รหัสผ่านปัจจุบันไม่ถูกต้อง');
+          }
+          u.passwordHash = localHash(u.username, newPassword);
+          saveLocalData();
+        }
+        closeAccountModal();
+        showToast('เปลี่ยนรหัสผ่านเรียบร้อยแล้ว!', 'success');
+      } catch (err) {
+        showToast('เปลี่ยนรหัสผ่านไม่สำเร็จ: ' + err.message, 'error');
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    function renderUsersList() {
+      const container = document.getElementById('users-list-container');
+      if (!container) return;
+      if (!state.users || state.users.length === 0) {
+        container.innerHTML = `<p class="text-xs text-slate-400 text-center py-4">ยังไม่มีรายชื่อผู้ใช้งาน (กดรีเฟรชเพื่อซิงค์จาก Google Sheets)</p>`;
+        return;
+      }
+      const myUser = state.currentUser ? state.currentUser.username.toLowerCase() : '';
+      container.innerHTML = state.users.map(u => {
+        const isMe = String(u.username).toLowerCase() === myUser;
+        const isActive = String(u.status || 'ACTIVE').toUpperCase() === 'ACTIVE';
+        return `
+          <div class="rounded-2xl border p-3 flex items-center justify-between gap-2 ${isActive ? 'border-slate-200 bg-slate-50/70' : 'border-rose-200 bg-rose-50/60'}">
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="font-bold text-xs text-slate-900 truncate">${escapeHtml(u.displayName || u.username)}</span>
+                ${getRoleBadgeHtml(u.role)}
+                ${isMe ? '<span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-sky-100 text-sky-700">คุณ</span>' : ''}
+                ${!isActive ? '<span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-rose-600 text-white">ระงับสิทธิ์</span>' : ''}
+              </div>
+              <p class="font-num text-[11px] text-slate-500 mt-0.5">
+                @${escapeHtml(u.username)} ${u.lastLogin ? `• ล่าสุด: ${escapeHtml(String(u.lastLogin).slice(0, 16))}` : ''}
+              </p>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <button type="button" onclick="openUserFormModal('${escapeHtml(u.username)}')" class="w-8 h-8 rounded-lg bg-white border border-slate-200 text-blue-600 hover:bg-blue-50 flex items-center justify-center" title="แก้ไข / รีเซ็ตรหัสผ่าน">
+                <i class="fa-solid fa-pen text-xs"></i>
+              </button>
+              ${!isMe ? `
+                <button type="button" onclick="toggleUserStatus('${escapeHtml(u.username)}')" class="w-8 h-8 rounded-lg bg-white border border-slate-200 ${isActive ? 'text-amber-600 hover:bg-amber-50' : 'text-emerald-600 hover:bg-emerald-50'} flex items-center justify-center" title="${isActive ? 'ระงับสิทธิ์' : 'เปิดใช้งาน'}">
+                  <i class="fa-solid ${isActive ? 'fa-ban' : 'fa-circle-check'} text-xs"></i>
+                </button>
+                <button type="button" onclick="confirmDeleteUser('${escapeHtml(u.username)}')" class="w-8 h-8 rounded-lg bg-white border border-slate-200 text-rose-600 hover:bg-rose-50 flex items-center justify-center" title="ลบผู้ใช้">
+                  <i class="fa-solid fa-trash text-xs"></i>
+                </button>
+              ` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function openUserFormModal(username = '') {
+      const existing = username ? state.users.find(u => String(u.username).toLowerCase() === String(username).toLowerCase()) : null;
+      document.getElementById('user-modal-title').textContent = existing ? 'แก้ไขข้อมูล / รีเซ็ตรหัสผ่าน' : 'เพิ่มผู้ใช้งานใหม่';
+      document.getElementById('uf-orig-username').value = existing ? existing.username : '';
+      const uInput = document.getElementById('uf-username');
+      uInput.value = existing ? existing.username : '';
+      uInput.readOnly = !!existing;
+      uInput.classList.toggle('bg-slate-100', !!existing);
+      document.getElementById('uf-display').value = existing ? (existing.displayName || '') : '';
+      document.getElementById('uf-role').value = existing ? String(existing.role || 'STAFF').toUpperCase() : 'STAFF';
+      document.getElementById('uf-status').value = existing ? String(existing.status || 'ACTIVE').toUpperCase() : 'ACTIVE';
+      document.getElementById('uf-password').value = '';
+      document.getElementById('uf-pw-label').textContent = existing
+        ? 'ตั้งรหัสผ่านใหม่ (เว้นว่างไว้หากไม่ต้องการเปลี่ยน)'
+        : 'รหัสผ่าน (Password) *';
+      document.getElementById('modal-user-form').classList.remove('hidden');
+    }
+
+    function closeUserFormModal() {
+      document.getElementById('modal-user-form').classList.add('hidden');
+    }
+
+    async function saveUserForm() {
+      const origUsername = document.getElementById('uf-orig-username').value.trim().toLowerCase();
+      const username = document.getElementById('uf-username').value.trim().toLowerCase().replace(/\s+/g, '');
+      const displayName = document.getElementById('uf-display').value.trim();
+      const role = document.getElementById('uf-role').value;
+      const status = document.getElementById('uf-status').value;
+      const password = document.getElementById('uf-password').value;
+
+      if (!username || !/^[a-z0-9._-]{3,30}$/i.test(username)) {
+        showToast('Username ต้องเป็นภาษาอังกฤษ/ตัวเลข 3–30 ตัวอักษร', 'warn');
+        return;
+      }
+      if (!displayName) {
+        showToast('กรุณากรอกชื่อที่แสดง / รหัสพนักงาน', 'warn');
+        return;
+      }
+      if (!origUsername && password.length < 4) {
+        showToast('กรุณาตั้งรหัสผ่านอย่างน้อย 4 ตัวอักษร', 'warn');
+        return;
+      }
+      if (password && password.length < 4) {
+        showToast('รหัสผ่านใหม่ต้องมีอย่างน้อย 4 ตัวอักษร', 'warn');
+        return;
+      }
+
+      setLoading(true, 'กำลังบันทึกข้อมูลผู้ใช้งาน...');
+      try {
+        if (state.apiUrl) {
+          await postToCloud({
+            action: 'upsertUser',
+            origUsername,
+            user: { username, displayName, role, status, password }
+          });
+          renderUsersList();
+        } else {
+          const idx = state.users.findIndex(u => String(u.username).toLowerCase() === (origUsername || username));
+          if (idx >= 0) {
+            state.users[idx].displayName = displayName;
+            state.users[idx].role = role;
+            state.users[idx].status = status;
+            if (password) state.users[idx].passwordHash = localHash(username, password);
+          } else {
+            state.users.push({ username, passwordHash: localHash(username, password), displayName, role, status, lastLogin: '' });
+          }
+          saveLocalData();
+          renderUsersList();
+        }
+        closeUserFormModal();
+        showToast(`บันทึกผู้ใช้ @${username} เรียบร้อย`, 'success');
+      } catch (err) {
+        showToast('บันทึกผู้ใช้ไม่สำเร็จ: ' + err.message, 'error');
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    async function toggleUserStatus(username) {
+      const target = state.users.find(u => String(u.username).toLowerCase() === String(username).toLowerCase());
+      if (!target) return;
+      const nextStatus = String(target.status).toUpperCase() === 'ACTIVE' ? 'DISABLED' : 'ACTIVE';
+      setLoading(true, 'กำลังอัปเดตสถานะผู้ใช้...');
+      try {
+        if (state.apiUrl) {
+          await postToCloud({
+            action: 'upsertUser',
+            origUsername: target.username,
+            user: { username: target.username, displayName: target.displayName, role: target.role, status: nextStatus, password: '' }
+          });
+        } else {
+          target.status = nextStatus;
+          saveLocalData();
+        }
+        renderUsersList();
+        showToast(nextStatus === 'ACTIVE' ? `เปิดใช้งาน @${target.username} แล้ว` : `ระงับสิทธิ์ @${target.username} แล้ว`, 'success');
+      } catch (err) {
+        showToast('อัปเดตสถานะไม่สำเร็จ: ' + err.message, 'error');
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    function confirmDeleteUser(username) {
+      openConfirmModal({
+        title: 'ยืนยันลบผู้ใช้งาน',
+        message: `ต้องการลบบัญชี "@${username}" ออกจากระบบหรือไม่? (ประวัติการทำงานเดิมใน Transactions จะยังคงอยู่)`,
+        okText: 'ลบผู้ใช้',
+        okClass: 'bg-rose-600 hover:bg-rose-700',
+        onConfirm: async () => {
+          setLoading(true, 'กำลังลบผู้ใช้งาน...');
+          try {
+            if (state.apiUrl) {
+              await postToCloud({ action: 'deleteUser', username });
+            } else {
+              state.users = state.users.filter(u => String(u.username).toLowerCase() !== String(username).toLowerCase());
+              saveLocalData();
+            }
+            renderUsersList();
+            showToast(`ลบผู้ใช้ @${username} เรียบร้อย`, 'success');
+          } catch (err) {
+            showToast('ลบผู้ใช้ไม่สำเร็จ: ' + err.message, 'error');
+          } finally {
+            setLoading(false);
+          }
+        }
+      });
+    }
+
+    async function saveAndConnectApi() {
+      const url = document.getElementById('setting-api-url').value.trim();
+      if (!url || !url.startsWith('https://script.google.com/')) {
+        showToast('กรุณาวางลิงก์ Web App URL ที่ขึ้นต้นด้วย https://script.google.com/', 'warn');
+        return;
+      }
+      const changed = url !== state.apiUrl;
+      state.apiUrl = url;
+      safeStorageSet(STORAGE_KEYS.API_URL, url);
+      if (changed) {
+        logoutUser('เปลี่ยนฐานข้อมูลใหม่แล้ว กรุณาเข้าสู่ระบบด้วยบัญชีของฐานข้อมูลนี้ (ค่าเริ่มต้น: admin / 1234)');
+        return;
+      }
+      setLoading(true, 'กำลังเชื่อมต่อ Google Sheets...');
+      const ok = await syncFromCloud(true);
+      setLoading(false);
+      if (ok) startAutoSyncTimer();
+    }
+
+    function disconnectApiUrl() {
+      state.apiUrl = '';
+      state.backendVersion = '';
+      safeStorageRemove(STORAGE_KEYS.API_URL);
+      document.getElementById('setting-api-url').value = '';
+      if (state.syncTimerId) clearInterval(state.syncTimerId);
+      logoutUser('สลับกลับมาใช้โหมดทดสอบ Local แล้ว กรุณาเข้าสู่ระบบ');
+    }
+
+    /*************************************************************************
+     * 16. BARCODE SCANNER (LIVE CAMERA + PHOTO FALLBACK)
+     *************************************************************************/
+    function openScanner(target) {
       scannerTarget = target;
       lastScanLock = false;
-      document.getElementById('modal-scanner').classList.remove('hidden');
       document.getElementById('scanner-fallback').classList.add('hidden');
-      document.getElementById('scanner-guide').classList.add('hidden');
       document.getElementById('scanner-live-controls').classList.add('hidden');
-      await startLiveCamera();
+      document.getElementById('scanner-guide').classList.remove('hidden');
+      document.getElementById('modal-scanner').classList.remove('hidden');
+      startLiveCamera();
     }
 
     async function startLiveCamera(deviceId = null) {
@@ -3527,61 +4332,6 @@
       }
     }
 
-    /*************************************************************************
-     * 17. SETTINGS, OPERATOR, DIAGNOSTICS, QR SHARE & CODE.GS
-     *************************************************************************/
-    function openOperatorModal() {
-      document.getElementById('modal-operator-input').value = state.operator || '';
-      document.getElementById('modal-operator').classList.remove('hidden');
-      setTimeout(() => document.getElementById('modal-operator-input').focus(), 100);
-    }
-
-    function closeOperatorModal() {
-      document.getElementById('modal-operator').classList.add('hidden');
-    }
-
-    function saveOperatorFromModal() {
-      const name = document.getElementById('modal-operator-input').value.trim();
-      state.operator = name;
-      safeStorageSet(STORAGE_KEYS.OPERATOR, name);
-      document.getElementById('setting-operator').value = name;
-      updateHeaderUI();
-      closeOperatorModal();
-      showToast(name ? `ตั้งชื่อผู้ทำรายการเป็น "${name}" แล้ว` : 'ล้างชื่อผู้ทำรายการแล้ว', 'success');
-    }
-
-    function saveOperatorFromSettings() {
-      const name = document.getElementById('setting-operator').value.trim();
-      state.operator = name;
-      safeStorageSet(STORAGE_KEYS.OPERATOR, name);
-      updateHeaderUI();
-      showToast('บันทึกชื่อพนักงานเรียบร้อย', 'success');
-    }
-
-    async function saveAndConnectApi() {
-      const url = document.getElementById('setting-api-url').value.trim();
-      if (!url || !url.startsWith('https://script.google.com/')) {
-        showToast('กรุณาวางลิงก์ Web App URL ที่ขึ้นต้นด้วย https://script.google.com/', 'warn');
-        return;
-      }
-      state.apiUrl = url;
-      safeStorageSet(STORAGE_KEYS.API_URL, url);
-      setLoading(true, 'กำลังเชื่อมต่อ Google Sheets...');
-      const ok = await syncFromCloud(true);
-      setLoading(false);
-      if (ok) startAutoSyncTimer();
-    }
-
-    function disconnectApiUrl() {
-      state.apiUrl = '';
-      state.backendVersion = '';
-      safeStorageRemove(STORAGE_KEYS.API_URL);
-      document.getElementById('setting-api-url').value = '';
-      if (state.syncTimerId) clearInterval(state.syncTimerId);
-      updateHeaderUI();
-      showToast('สลับกลับมาใช้โหมดทดสอบ Local แล้ว', 'info');
-    }
-
     function saveSyncInterval() {
       state.syncSec = parseInt(document.getElementById('setting-sync-sec').value, 10) || 0;
       safeStorageSet(STORAGE_KEYS.SYNC_SEC, String(state.syncSec));
@@ -3615,9 +4365,10 @@
 
       // Step 2: GET check
       try {
-        const res = await fetch(url + '?action=all&_t=' + Date.now(), { redirect: 'follow' });
+        const authQs = state.currentUser ? `&username=${encodeURIComponent(state.currentUser.username)}&token=${encodeURIComponent(state.currentUser.token)}` : '';
+        const res = await fetch(url + '?action=all' + authQs + '&_t=' + Date.now(), { redirect: 'follow' });
         const json = JSON.parse(await res.text());
-        const isValid = json && (json.status === 'ok' || json.success === true || Array.isArray(json.master));
+        const isValid = json && (json.status === 'ok' || json.status === 'auth_required' || json.success === true || Array.isArray(json.master));
         if (!isValid) {
           const detail = (json && (json.message || json.error)) || JSON.stringify(json).slice(0, 120);
           throw new Error(detail || 'Code.gs ยังไม่เป็นเวอร์ชันล่าสุด');
@@ -3626,7 +4377,8 @@
         state.backendVersion = ver;
         updateVersionBadges();
         const verWarn = ver !== LATEST_CODE_GS_VERSION ? ` ⚠️ (เก่ากว่า v${LATEST_CODE_GS_VERSION})` : '';
-        steps[1] = { ok: true, text: `อ่านข้อมูลสำเร็จ! Code.gs ปัจจุบันคือ v${ver}${verWarn} • Master ${json.master ? json.master.length : 0} รายการ` };
+        const extra = json.status === 'auth_required' ? 'ระบบ Login เปิดทำงานอยู่' : `Master ${json.master ? json.master.length : 0} รายการ`;
+        steps[1] = { ok: true, text: `อ่านข้อมูลสำเร็จ! Code.gs ปัจจุบันคือ v${ver}${verWarn} • ${extra}` };
       } catch (e) {
         steps[1] = { ok: false, text: 'อ่านข้อมูลไม่สำเร็จ: ' + e.message + ' (ตรวจสอบ Deploy > Who has access = Anyone)' };
         renderSteps();
@@ -3693,13 +4445,14 @@
     function confirmResetLocalDemo() {
       openConfirmModal({
         title: 'รีเซ็ตข้อมูลทดสอบ Local?',
-        message: 'ข้อมูลตัวอย่างในเครื่องจะถูกคืนค่าเริ่มต้น (ไม่กระทบข้อมูลใน Google Sheets)',
+        message: 'ข้อมูลตัวอย่างและบัญชีทดสอบในเครื่องจะถูกคืนค่าเริ่มต้น (ไม่กระทบข้อมูลใน Google Sheets)',
         okText: 'รีเซ็ตเลย',
         okClass: 'bg-rose-600 hover:bg-rose-700',
         onConfirm: () => {
           state.master = JSON.parse(JSON.stringify(SAMPLE_MASTER));
           state.lots = buildSampleLots();
           state.transactions = buildSampleTransactions();
+          if (!state.apiUrl) state.users = buildDefaultLocalUsers();
           saveLocalData();
           refreshAllViews();
           showToast('รีเซ็ตข้อมูลทดสอบ Local เรียบร้อย', 'success');
@@ -3708,20 +4461,18 @@
     }
 
     /*************************************************************************
-     * 18. UNIVERSAL CONFIRMATION MODAL
+     * 18. UNIVERSAL CONFIRMATION / NEGATIVE STOCK MODAL
      *************************************************************************/
-    function openConfirmModal(opts) {
-      document.getElementById('confirm-title').textContent = opts.title || 'ยืนยัน';
+    function openConfirmModal(opts = {}) {
+      document.getElementById('confirm-title').textContent = opts.title || 'ยืนยันการทำรายการ';
       document.getElementById('confirm-message').textContent = opts.message || '';
       const okBtn = document.getElementById('confirm-ok-btn');
       okBtn.textContent = opts.okText || 'ยืนยัน';
       okBtn.className = `flex-1 py-2.5 rounded-xl text-white font-bold text-sm shadow ${opts.okClass || 'bg-blue-600 hover:bg-blue-700'}`;
 
       confirmRequireReason = !!opts.requireReason;
-      const reasonWrap = document.getElementById('confirm-reason-wrap');
-      const reasonInput = document.getElementById('confirm-reason-input');
-      reasonWrap.classList.toggle('hidden', !confirmRequireReason);
-      reasonInput.value = '';
+      document.getElementById('confirm-reason-wrap').classList.toggle('hidden', !confirmRequireReason);
+      document.getElementById('confirm-reason-input').value = '';
 
       const extraEl = document.getElementById('confirm-extra-options');
       if (opts.extraHtml) {
@@ -3759,31 +4510,52 @@
     }
 
     /*************************************************************************
-     * 19. EMBEDDED GOOGLE APPS SCRIPT (Code.gs v2.5)
+     * 19. EMBEDDED GOOGLE APPS SCRIPT (Code.gs v3.0 — Auth, SHA-256 & RBAC)
      *************************************************************************/
     const CODE_GS_TEMPLATE = `/**
- * Smart Warehouse Backend — Google Apps Script (Code.gs v2.5)
- * Supports Stock In, Stock Out (manual lot + negative log), Master CRUD & Excel Import
+ * Smart Warehouse Backend — Google Apps Script (Code.gs v3.0)
+ * Supports Username/Password (SHA-256), Role-Based Access (ADMIN/STAFF/VIEWER),
+ * Session Token Validation, Stock In/Out (Manual Lot + Negative Log) & Master CRUD
  */
-const SCRIPT_VERSION = '2.5';
+const SCRIPT_VERSION = '3.0';
+const AUTH_SALT = 'WH_SMART_SALT_2026_V3:';
 const SHEET_LOTS = 'Stock_Lots';
 const SHEET_TX = 'Transactions';
+const SHEET_USERS = 'Users';
 
 const MASTER_HEADERS = ['Rank','Barcode no.','Material','Description','Dimension','Ea./Pack','No. Pack/Pallet','Ea./Pallet','Weight(kg.)','Color'];
 const LOTS_HEADERS = ['Lot_ID','Material','Barcode','Description','Date_Receive','Qty_Balance','Last_Issue_Date'];
 const TX_HEADERS = ['Tx_ID','Timestamp','Type','Lot_ID','Material','Barcode','Description','Pallet','Pack','Ea','Total_Ea','Date_Receive','Date_Issue','Aging_Days','Operator','Note','Negative_Flag','Negative_Log'];
+const USERS_HEADERS = ['Username','Password_Hash','Display_Name','Role','Status','Session_Token','Last_Login','Created_At'];
 
 function doGet(e) {
   try {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     ensureSheets(ss);
-    return jsonResponse({
+    const params = (e && e.parameter) ? e.parameter : {};
+    const username = cleanStr(params.username).toLowerCase();
+    const token = cleanStr(params.token);
+
+    if (!username || !token) {
+      return jsonResponse({ status: 'auth_required', scriptVersion: SCRIPT_VERSION, message: 'กรุณาเข้าสู่ระบบก่อนใช้งาน' });
+    }
+    const authUser = verifySession(ss, username, token);
+    if (!authUser) {
+      return jsonResponse({ status: 'auth_error', scriptVersion: SCRIPT_VERSION, message: 'เซสชันหมดอายุหรือบัญชีถูกระงับสิทธิ์ กรุณาเข้าสู่ระบบใหม่' });
+    }
+
+    const res = {
       status: 'ok',
       scriptVersion: SCRIPT_VERSION,
+      user: { username: authUser.username, displayName: authUser.displayName, role: authUser.role },
       master: readMaster(ss),
       lots: readLots(ss),
       transactions: readTransactions(ss)
-    });
+    };
+    if (authUser.role === 'ADMIN') {
+      res.users = readUsersPublic(ss);
+    }
+    return jsonResponse(res);
   } catch (err) {
     return jsonResponse({ status: 'error', scriptVersion: SCRIPT_VERSION, message: err.toString() });
   }
@@ -3803,35 +4575,87 @@ function doPost(e) {
       return jsonResponse({ status: 'ok', scriptVersion: SCRIPT_VERSION, message: 'pong' });
     }
 
+    if (action === 'login') {
+      const loginRes = handleLogin(ss, body.username, body.password);
+      SpreadsheetApp.flush();
+      const out = {
+        status: 'ok',
+        scriptVersion: SCRIPT_VERSION,
+        user: loginRes,
+        master: readMaster(ss),
+        lots: readLots(ss),
+        transactions: readTransactions(ss)
+      };
+      if (loginRes.role === 'ADMIN') out.users = readUsersPublic(ss);
+      return jsonResponse(out);
+    }
+
+    // All other actions require valid session token
+    const auth = body.auth || {};
+    const authUser = verifySession(ss, cleanStr(auth.username).toLowerCase(), cleanStr(auth.token));
+    if (!authUser) {
+      return jsonResponse({ status: 'auth_error', scriptVersion: SCRIPT_VERSION, message: 'เซสชันหมดอายุหรือบัญชีถูกระงับสิทธิ์ กรุณาเข้าสู่ระบบใหม่' });
+    }
+
+    if (action === 'changePassword') {
+      handleChangePassword(ss, authUser.username, body.oldPassword, body.newPassword);
+      SpreadsheetApp.flush();
+      return jsonResponse({ status: 'ok', scriptVersion: SCRIPT_VERSION, message: 'Password updated' });
+    }
+
     if (action === 'stockIn') {
+      requireRole(authUser, ['ADMIN', 'STAFF']);
+      body.operator = authUser.displayName;
       handleStockIn(ss, body);
     } else if (action === 'stockOut') {
+      requireRole(authUser, ['ADMIN', 'STAFF']);
+      body.operator = authUser.displayName;
       handleStockOut(ss, body);
     } else if (action === 'bulkStock') {
+      requireRole(authUser, ['ADMIN']);
       (body.entries || []).forEach(function(en) {
+        en.operator = authUser.displayName;
         if (en.type === 'OUT') handleStockOut(ss, en);
         else handleStockIn(ss, en);
       });
     } else if (action === 'upsertMaster') {
+      requireRole(authUser, ['ADMIN']);
       handleUpsertMaster(ss, body.origMaterial || '', body.item || {});
     } else if (action === 'deleteMaster') {
+      requireRole(authUser, ['ADMIN']);
       handleDeleteMaster(ss, body.material || '');
     } else if (action === 'importMaster') {
+      requireRole(authUser, ['ADMIN']);
       handleImportMaster(ss, body.mode || 'merge', body.items || []);
+    } else if (action === 'listUsers') {
+      requireRole(authUser, ['ADMIN']);
+      return jsonResponse({ status: 'ok', scriptVersion: SCRIPT_VERSION, users: readUsersPublic(ss) });
+    } else if (action === 'upsertUser') {
+      requireRole(authUser, ['ADMIN']);
+      handleUpsertUser(ss, authUser, body.origUsername || '', body.user || {});
+      SpreadsheetApp.flush();
+      return jsonResponse({ status: 'ok', scriptVersion: SCRIPT_VERSION, users: readUsersPublic(ss) });
+    } else if (action === 'deleteUser') {
+      requireRole(authUser, ['ADMIN']);
+      handleDeleteUser(ss, authUser, body.username || '');
+      SpreadsheetApp.flush();
+      return jsonResponse({ status: 'ok', scriptVersion: SCRIPT_VERSION, users: readUsersPublic(ss) });
     } else {
       throw new Error('Unknown action: ' + action);
     }
 
     SpreadsheetApp.flush();
 
-    return jsonResponse({
+    const resp = {
       status: 'ok',
       scriptVersion: SCRIPT_VERSION,
       savedTxId: body.txId || '',
       master: readMaster(ss),
       lots: readLots(ss),
       transactions: readTransactions(ss)
-    });
+    };
+    if (authUser.role === 'ADMIN') resp.users = readUsersPublic(ss);
+    return jsonResponse(resp);
   } catch (err) {
     return jsonResponse({ status: 'error', scriptVersion: SCRIPT_VERSION, message: err.toString() });
   } finally {
@@ -3841,6 +4665,27 @@ function doPost(e) {
 
 function jsonResponse(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function sha256Password(username, password) {
+  const raw = AUTH_SALT + String(username || '').toLowerCase().trim() + ':' + String(password || '');
+  const bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, raw, Utilities.Charset.UTF_8);
+  var hex = '';
+  for (var i = 0; i < bytes.length; i++) {
+    var b = (bytes[i] < 0 ? bytes[i] + 256 : bytes[i]).toString(16);
+    hex += (b.length === 1 ? '0' + b : b);
+  }
+  return 'SHA256:' + hex;
+}
+
+function requireRole(authUser, allowedRoles) {
+  if (allowedRoles.indexOf(authUser.role) === -1) {
+    throw new Error('สิทธิ์ ' + authUser.role + ' ไม่มีสิทธิ์ทำรายการนี้');
+  }
+}
+
+function nowIsoStr() {
+  return Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm:ss');
 }
 
 function findSheetInsensitive(ss, name) {
@@ -3858,7 +4703,7 @@ function getMasterSheet(ss) {
   const sheets = ss.getSheets();
   for (var j = 0; j < sheets.length; j++) {
     var nameLow = sheets[j].getName().toLowerCase().trim();
-    if (nameLow === SHEET_LOTS.toLowerCase() || nameLow === SHEET_TX.toLowerCase()) continue;
+    if (nameLow === SHEET_LOTS.toLowerCase() || nameLow === SHEET_TX.toLowerCase() || nameLow === SHEET_USERS.toLowerCase()) continue;
     var rMax = Math.min(sheets[j].getLastRow(), 5);
     var cMax = Math.min(sheets[j].getLastColumn(), 15);
     if (rMax >= 1 && cMax >= 2) {
@@ -3903,10 +4748,206 @@ function getTxSheet(ss) {
   return sh;
 }
 
+function getUsersSheet(ss) {
+  var sh = findSheetInsensitive(ss, SHEET_USERS);
+  if (!sh) {
+    sh = ss.insertSheet(SHEET_USERS);
+    sh.appendRow(USERS_HEADERS);
+    sh.setFrozenRows(1);
+  } else if (sh.getLastRow() === 0) {
+    sh.appendRow(USERS_HEADERS);
+    sh.setFrozenRows(1);
+  }
+  if (sh.getLastRow() < 2) {
+    sh.appendRow([
+      toTextCell('admin'),
+      toTextCell(sha256Password('admin', '1234')),
+      'ผู้ดูแลระบบ (Admin)',
+      'ADMIN',
+      'ACTIVE',
+      '',
+      '',
+      toTextCell(nowIsoStr())
+    ]);
+  }
+  return sh;
+}
+
 function ensureSheets(ss) {
   getMasterSheet(ss);
   getLotsSheet(ss);
   getTxSheet(ss);
+  getUsersSheet(ss);
+}
+
+function verifyPasswordCell(sh, rowNum, username, storedHash, plainPassword) {
+  var stored = cleanStr(storedHash);
+  var expected = sha256Password(username, plainPassword);
+  if (stored.indexOf('SHA256:') === 0) {
+    return stored === expected;
+  }
+  // Support manual plain-text password reset directly in Google Sheet, then auto-upgrade to SHA-256
+  if (stored && stored === String(plainPassword)) {
+    sh.getRange(rowNum, 2).setValue(toTextCell(expected));
+    return true;
+  }
+  return false;
+}
+
+function handleLogin(ss, rawUsername, rawPassword) {
+  const sh = getUsersSheet(ss);
+  const username = cleanStr(rawUsername).toLowerCase();
+  const password = String(rawPassword || '');
+  const lastRow = sh.getLastRow();
+  if (lastRow < 2) throw new Error('ยังไม่มีข้อมูลผู้ใช้ในระบบ');
+  const rows = sh.getRange(2, 1, lastRow - 1, 8).getDisplayValues();
+  for (var i = 0; i < rows.length; i++) {
+    var rowUser = cleanStr(rows[i][0]).toLowerCase();
+    if (rowUser === username) {
+      var status = cleanStr(rows[i][4] || 'ACTIVE').toUpperCase();
+      if (status !== 'ACTIVE') throw new Error('บัญชีนี้ถูกระงับการใช้งาน กรุณาติดต่อ Admin');
+      if (!verifyPasswordCell(sh, i + 2, username, rows[i][1], password)) {
+        throw new Error('ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง');
+      }
+      var existingToken = cleanStr(rows[i][5]);
+      var token = existingToken || (Utilities.getUuid() + '-' + Date.now());
+      if (!existingToken) sh.getRange(i + 2, 6).setValue(toTextCell(token));
+      sh.getRange(i + 2, 7).setValue(toTextCell(nowIsoStr()));
+      return {
+        username: rowUser,
+        displayName: cleanStr(rows[i][2]) || rowUser,
+        role: cleanStr(rows[i][3] || 'VIEWER').toUpperCase(),
+        token: token
+      };
+    }
+  }
+  throw new Error('ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง');
+}
+
+function verifySession(ss, username, token) {
+  if (!username || !token) return null;
+  const sh = getUsersSheet(ss);
+  const lastRow = sh.getLastRow();
+  if (lastRow < 2) return null;
+  const rows = sh.getRange(2, 1, lastRow - 1, 8).getDisplayValues();
+  for (var i = 0; i < rows.length; i++) {
+    if (cleanStr(rows[i][0]).toLowerCase() === username) {
+      var status = cleanStr(rows[i][4] || 'ACTIVE').toUpperCase();
+      var savedToken = cleanStr(rows[i][5]);
+      if (status !== 'ACTIVE' || !savedToken || savedToken !== token) return null;
+      return {
+        rowNum: i + 2,
+        username: username,
+        displayName: cleanStr(rows[i][2]) || username,
+        role: cleanStr(rows[i][3] || 'VIEWER').toUpperCase()
+      };
+    }
+  }
+  return null;
+}
+
+function handleChangePassword(ss, username, oldPassword, newPassword) {
+  if (!newPassword || String(newPassword).length < 4) {
+    throw new Error('รหัสผ่านใหม่ต้องมีอย่างน้อย 4 ตัวอักษร');
+  }
+  const sh = getUsersSheet(ss);
+  const lastRow = sh.getLastRow();
+  const rows = sh.getRange(2, 1, lastRow - 1, 8).getDisplayValues();
+  for (var i = 0; i < rows.length; i++) {
+    if (cleanStr(rows[i][0]).toLowerCase() === username) {
+      if (!verifyPasswordCell(sh, i + 2, username, rows[i][1], oldPassword)) {
+        throw new Error('รหัสผ่านปัจจุบันไม่ถูกต้อง');
+      }
+      sh.getRange(i + 2, 2).setValue(toTextCell(sha256Password(username, newPassword)));
+      return;
+    }
+  }
+  throw new Error('ไม่พบบัญชีผู้ใช้');
+}
+
+function readUsersPublic(ss) {
+  const sh = getUsersSheet(ss);
+  const lastRow = sh.getLastRow();
+  if (lastRow < 2) return [];
+  const rows = sh.getRange(2, 1, lastRow - 1, 8).getDisplayValues();
+  const out = [];
+  for (var i = 0; i < rows.length; i++) {
+    var u = cleanStr(rows[i][0]).toLowerCase();
+    if (!u) continue;
+    out.push({
+      username: u,
+      displayName: cleanStr(rows[i][2]) || u,
+      role: cleanStr(rows[i][3] || 'STAFF').toUpperCase(),
+      status: cleanStr(rows[i][4] || 'ACTIVE').toUpperCase(),
+      lastLogin: cleanStr(rows[i][6]),
+      createdAt: cleanStr(rows[i][7])
+    });
+  }
+  return out;
+}
+
+function handleUpsertUser(ss, authUser, origUsername, u) {
+  const sh = getUsersSheet(ss);
+  const username = cleanStr(u.username).toLowerCase();
+  if (!username) throw new Error('กรุณาระบุ Username');
+  const displayName = cleanStr(u.displayName) || username;
+  const role = cleanStr(u.role || 'STAFF').toUpperCase();
+  const status = cleanStr(u.status || 'ACTIVE').toUpperCase();
+  const newPassword = String(u.password || '');
+
+  if (username === authUser.username && status !== 'ACTIVE') {
+    throw new Error('ไม่สามารถระงับสิทธิ์บัญชีของตัวเองได้');
+  }
+
+  const lastRow = sh.getLastRow();
+  const target = cleanStr(origUsername || username).toLowerCase();
+  if (lastRow >= 2) {
+    const rows = sh.getRange(2, 1, lastRow - 1, 8).getDisplayValues();
+    for (var i = 0; i < rows.length; i++) {
+      if (cleanStr(rows[i][0]).toLowerCase() === target) {
+        sh.getRange(i + 2, 3).setValue(displayName);
+        sh.getRange(i + 2, 4).setValue(role);
+        sh.getRange(i + 2, 5).setValue(status);
+        if (newPassword) {
+          sh.getRange(i + 2, 2).setValue(toTextCell(sha256Password(username, newPassword)));
+        }
+        // Invalidate token immediately if disabled
+        if (status !== 'ACTIVE') {
+          sh.getRange(i + 2, 6).setValue('');
+        }
+        return;
+      }
+    }
+  }
+  if (!newPassword || newPassword.length < 4) {
+    throw new Error('กรุณาตั้งรหัสผ่านอย่างน้อย 4 ตัวอักษรสำหรับผู้ใช้ใหม่');
+  }
+  sh.appendRow([
+    toTextCell(username),
+    toTextCell(sha256Password(username, newPassword)),
+    displayName,
+    role,
+    status,
+    '',
+    '',
+    toTextCell(nowIsoStr())
+  ]);
+}
+
+function handleDeleteUser(ss, authUser, username) {
+  const target = cleanStr(username).toLowerCase();
+  if (!target) return;
+  if (target === authUser.username) throw new Error('ไม่สามารถลบบัญชีที่กำลังใช้งานอยู่ได้');
+  const sh = getUsersSheet(ss);
+  const lastRow = sh.getLastRow();
+  if (lastRow < 2) return;
+  const rows = sh.getRange(2, 1, lastRow - 1, 1).getDisplayValues();
+  for (var i = rows.length - 1; i >= 0; i--) {
+    if (cleanStr(rows[i][0]).toLowerCase() === target) {
+      sh.deleteRow(i + 2);
+      return;
+    }
+  }
 }
 
 function toTextCell(val) {
@@ -4197,7 +5238,7 @@ function handleImportMaster(ss, mode, items) {
 
     function copyCodeGs() {
       copyTextFallback(CODE_GS_TEMPLATE);
-      showToast('คัดลอกโค้ด Code.gs v2.5 เรียบร้อย นำไปวางใน Apps Script ได้เลย!', 'success');
+      showToast('คัดลอกโค้ด Code.gs v3.0 เรียบร้อย นำไปวางใน Apps Script ได้เลย!', 'success');
     }
 
     function openCodeGsModal() {
