@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Smart Warehouse v3.0.0-p1 — Mobile Stock System</title>
+  <title>Smart Warehouse v3.0.0-p2 — Mobile Stock System</title>
 
   <meta name="theme-color" content="#0f172a" />
   <meta name="mobile-web-app-capable" content="yes" />
@@ -192,7 +192,7 @@
         <div>
           <h1 class="text-2xl font-extrabold tracking-tight">Smart Warehouse</h1>
           <div class="flex items-center justify-center gap-2 mt-1">
-            <span class="app-version-text font-num text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-sky-500/25 text-sky-200 border border-sky-400/30">v3.0.0-p1</span>
+            <span class="app-version-text font-num text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-sky-500/25 text-sky-200 border border-sky-400/30">v3.0.0-p2</span>
             <span id="login-mode-badge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-500/25 text-amber-200 border border-amber-400/30">โหมดทดสอบ (Local)</span>
           </div>
         </div>
@@ -258,7 +258,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-1.5 flex-wrap">
             <span class="font-extrabold text-sm tracking-tight truncate">Smart Warehouse</span>
-            <span class="app-version-text font-num text-[10px] font-bold px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-400/30">v3.0.0-p1</span>
+            <span class="app-version-text font-num text-[10px] font-bold px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-400/30">v3.0.0-p2</span>
             <span id="header-gs-badge" class="hidden font-num text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">GS</span>
           </div>
           <div class="flex items-center gap-1.5 text-[11px] text-slate-400 truncate">
@@ -368,7 +368,7 @@
               <span id="home-ld-pill" class="whitespace-nowrap truncate font-num text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-cyan-600/85 text-white">0 เที่ยวรอเทียบ</span>
             </div>
             <h2 class="text-xl sm:text-2xl font-extrabold text-white banner-text-shadow leading-tight truncate">4. Logistic LD</h2>
-            <p class="text-xs sm:text-sm text-white/95 font-medium banner-text-shadow leading-snug banner-desc-clamp">อัปโหลดไฟล์เอกสาร LD • ติดตามสถานะเที่ยวรถ • รายงาน LD (Phase 2)</p>
+            <p class="text-xs sm:text-sm text-white/95 font-medium banner-text-shadow leading-snug banner-desc-clamp">อัปโหลดไฟล์เอกสาร LD (14 คอลัมน์) • ติดตามสถานะเที่ยวรถ • Export รายงาน LD</p>
           </div>
           <div class="w-9 h-9 rounded-full bg-black/35 border border-white/30 text-white flex items-center justify-center shrink-0 backdrop-blur-xs group-hover:translate-x-0.5 transition">
             <i class="fa-solid fa-chevron-right text-sm"></i>
@@ -649,124 +649,124 @@
           <label class="block text-xs font-bold text-slate-600 mb-1">วันที่จ่ายออก (Date Issue)</label>
           <input id="out-date" type="date" class="w-full px-3 py-2 rounded-lg bg-slate-50 border border-slate-200 text-sm font-semibold font-num" />
         </div>
-        <div>
-          <label class="block text-xs font-bold text-slate-600 mb-1">เลขที่ใบส่งของ (Batch Ref)</label>
-          <input id="out-batch-ref" type="text" placeholder="เช่น DO-20261216-01" class="w-full px-3 py-2 rounded-lg bg-slate-50 border border-slate-200 text-sm font-semibold" />
-        </div>
-        <div class="sm:col-span-2">
-          <label class="block text-xs font-bold text-slate-600 mb-1">ปลายทาง / ชื่อร้านค้า (พิมพ์อิสระ — Phase 3 จะดึงจาก LD อัตโนมัติ)</label>
-          <input id="out-customer" type="text" placeholder="ระบุปลายทางหรือเว้นว่างหากเทียบ LD ใน Phase 3..."
-            class="w-full px-3 py-2 rounded-lg bg-orange-50/40 border border-orange-200 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-orange-500 focus:bg-white" />
-        </div>
-        <div class="sm:col-span-2">
-          <label class="block text-xs font-bold text-slate-600 mb-1">หมายเหตุ / ทะเบียนรถ</label>
-          <input id="out-note" type="text" placeholder="ระบุข้อมูลเพิ่มเติม..." class="w-full px-3 py-2 rounded-lg bg-slate-50 border border-slate-200 text-sm" />
-        </div>
-      </div>
-
-      <!-- Product Picker & Lot Selector -->
-      <div class="bg-white rounded-xl p-4 shadow-sm border border-slate-200 space-y-3">
-        <label class="block text-xs font-bold text-slate-600">ค้นหาสินค้าที่จะจ่ายออก</label>
-        <div class="relative">
-          <i class="fa-solid fa-magnifying-glass text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 text-sm"></i>
-          <input id="out-search" type="text" oninput="renderSearchDropdown('out')" onfocus="renderSearchDropdown('out')" placeholder="พิมพ์รหัส Material / Barcode..."
-            class="w-full pl-9 pr-9 py-2.5 rounded-lg bg-slate-50 border border-slate-200 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-orange-500" />
-          <button type="button" onclick="clearSelectedItem('out')" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
-            <i class="fa-solid fa-xmark"></i>
-          </button>
-          <div id="out-dropdown" class="hidden absolute z-30 left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-xl max-h-60 overflow-y-auto divide-y divide-slate-100"></div>
-        </div>
-
-        <div id="out-selected-card" class="hidden bg-orange-50 border border-orange-200 rounded-xl p-3 text-xs space-y-2">
-          <div class="flex items-start justify-between gap-2">
-            <div>
-              <span id="out-sel-mat" class="font-num font-extrabold text-orange-800 text-sm"></span>
-              <span id="out-sel-bar" class="font-num text-orange-700 ml-2"></span>
-            </div>
-            <span id="out-sel-conv" class="font-num bg-white text-orange-700 px-2 py-0.5 rounded border border-orange-200 font-bold"></span>
-          </div>
-          <p id="out-sel-desc" class="font-semibold text-slate-700"></p>
-          <div>
-            <label class="block text-[11px] font-bold text-orange-800 mb-1">เลือกล็อตที่ต้องการตัดสต็อก (เรียงเก่าสุดก่อน FIFO)</label>
-            <select id="out-lot-select" class="w-full px-2.5 py-2 rounded-lg bg-white border border-orange-300 text-xs font-bold text-slate-800"></select>
-          </div>
-        </div>
-
-        <div class="grid grid-cols-3 gap-2.5">
-          <div>
-            <label class="block text-[11px] font-bold text-slate-500 mb-1">Pallet</label>
-            <input id="out-pallet" type="number" min="0" step="1" value="0" oninput="calcQty('out')" class="w-full px-3 py-2 rounded-lg bg-slate-50 border border-slate-200 text-center font-num font-bold text-base" />
-          </div>
-          <div>
-            <label class="block text-[11px] font-bold text-slate-500 mb-1">Pack</label>
-            <input id="out-pack" type="number" min="0" step="1" value="0" oninput="calcQty('out')" class="w-full px-3 py-2 rounded-lg bg-slate-50 border border-slate-200 text-center font-num font-bold text-base" />
-          </div>
-          <div>
-            <label class="block text-[11px] font-bold text-slate-500 mb-1">เศษ (แผ่น)</label>
-            <input id="out-ea" type="number" min="0" step="1" value="0" oninput="calcQty('out')" class="w-full px-3 py-2 rounded-lg bg-slate-50 border border-slate-200 text-center font-num font-bold text-base" />
-          </div>
-        </div>
-
-        <div class="flex items-center justify-between bg-slate-900 text-white rounded-xl px-4 py-3">
-          <span class="text-xs font-bold text-slate-300">ยอดรวมจ่ายออก</span>
-          <div class="text-right font-num">
-            <span class="text-xl font-extrabold text-orange-400"><span id="out-total-ea">0</span> <span class="text-xs font-normal text-slate-300">แผ่น</span></span>
-            <span id="out-total-ton" class="block text-[11px] text-slate-400">0.00 ตัน</span>
-          </div>
-        </div>
-
-        <button onclick="addToCart('out')" class="w-full py-2.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-bold text-sm shadow flex items-center justify-center gap-2">
-          <i class="fa-solid fa-cart-plus"></i> เพิ่มลงรายการจ่ายออก
-        </button>
-      </div>
-
-      <div class="bg-white rounded-xl p-4 shadow-sm border border-slate-200 space-y-3">
-        <div class="flex items-center justify-between">
-          <h3 class="font-extrabold text-sm text-slate-800"><i class="fa-solid fa-truck-ramp-box text-orange-600 mr-1.5"></i>ตะกร้าจ่ายออก (<span id="out-cart-count" class="font-num">0</span> รายการ)</h3>
-          <button onclick="clearCart('out')" class="text-xs font-bold text-rose-500 hover:underline">ล้างตะกร้า</button>
-        </div>
-        <div id="out-cart-list" class="space-y-2 text-xs text-slate-500">ยังไม่มีรายการในตะกร้า</div>
-        <button id="out-submit-btn" onclick="submitCart('out')" disabled
-          class="w-full py-3 rounded-xl bg-slate-900 disabled:bg-slate-300 text-white font-bold text-sm shadow-lg flex items-center justify-center gap-2">
-          <i class="fa-solid fa-paper-plane"></i> ยืนยันบันทึกจ่ายออกทั้งหมด
-        </button>
-      </div>
-    </section>
-
-    <!-- ==================== VIEW 5: LOGISTIC LD (PHASE 2 READY SHELL) ==================== -->
+    <!-- ==================== VIEW 5: LOGISTIC LD (PHASE 2 FULL FEATURE) ==================== -->
     <section id="view-logistic" class="hidden space-y-4">
-      <div class="bg-gradient-to-r from-sky-700 to-indigo-700 text-white rounded-xl p-4 shadow-md flex items-center justify-between">
+      <!-- Top Banner -->
+      <div class="bg-gradient-to-r from-sky-700 to-indigo-700 text-white rounded-xl p-4 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <p class="text-[11px] font-bold uppercase tracking-wider text-sky-200">Part 4 • Logistic Loading Plan</p>
           <h2 class="text-xl font-extrabold">จัดการเอกสาร LD ขนส่ง</h2>
         </div>
-        <span class="font-num text-[11px] font-bold px-2.5 py-1 rounded-lg bg-white/15 border border-white/25">Phase 2 Ready</span>
-      </div>
-
-      <div class="grid grid-cols-3 gap-2 text-center font-num">
-        <div class="bg-white rounded-xl p-3 border border-amber-200">
-          <p class="text-[11px] font-bold text-slate-500">รอเทียบ (PENDING)</p>
-          <p id="ld-shell-pending" class="text-lg font-extrabold text-amber-600">0 คัน</p>
-        </div>
-        <div class="bg-white rounded-xl p-3 border border-slate-200">
-          <p class="text-[11px] font-bold text-slate-500">รายการ LD ทั้งหมด</p>
-          <p id="ld-shell-total" class="text-lg font-extrabold text-slate-800">0 แถว</p>
-        </div>
-        <div class="bg-white rounded-xl p-3 border border-emerald-200">
-          <p class="text-[11px] font-bold text-slate-500">สิทธิ์เข้าถึง</p>
-          <p class="text-sm font-extrabold text-emerald-600 mt-1">เชื่อมต่อแล้ว</p>
+        <div class="flex flex-wrap gap-1.5">
+          <button onclick="downloadLdTemplate()" title="ดาวน์โหลดไฟล์ตัวอย่าง 14 คอลัมน์" class="ld-write-only px-3 py-2 rounded-lg bg-white/15 hover:bg-white/25 border border-white/25 text-white font-bold text-xs flex items-center gap-1.5">
+            <i class="fa-solid fa-download"></i> Template
+          </button>
+          <button onclick="exportLdExcel()" class="px-3 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-xs shadow flex items-center gap-1.5">
+            <i class="fa-solid fa-file-excel"></i> Export รายงาน LD
+          </button>
         </div>
       </div>
 
-      <div class="bg-white rounded-xl p-6 border border-slate-200 text-center space-y-2">
-        <div class="w-12 h-12 mx-auto rounded-2xl bg-sky-50 text-sky-600 flex items-center justify-center text-xl">
-          <i class="fa-solid fa-file-arrow-up"></i>
+      <!-- Upload Excel LD Card (ADMIN & LOGISTIC only) -->
+      <div class="ld-write-only bg-white rounded-xl p-4 shadow-sm border border-slate-200 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h3 class="font-extrabold text-sm text-slate-800"><i class="fa-solid fa-cloud-arrow-up text-sky-600 mr-1.5"></i>อัปโหลดไฟล์เอกสาร LD (Excel 14 คอลัมน์)</h3>
+            <p class="text-[11px] text-slate-500">รองรับไฟล์ <code>LD1.xlsx / LD2.xlsx</code> • จัดกลุ่มตามทะเบียนรถ (`Means of Trans. ID`) + วันที่แผนโหลดอัตโนมัติ • กันข้อมูลซ้ำ</p>
+          </div>
         </div>
-        <h3 class="font-extrabold text-sm text-slate-800">หน้าจอ Logistic LD พร้อมสร้างใน Phase 2</h3>
-        <p class="text-xs text-slate-500 max-w-md mx-auto">
-          ใน Phase 1 ระบบสิทธิ์ <strong>LOGISTIC</strong> และการซิงค์ฐานข้อมูล <code>LD_Plans</code> กับ <code>Code.gs v4.0</code> พร้อมใช้งานแล้ว — เมื่อเริ่ม <strong>Phase 2</strong> จะเพิ่มส่วนอัปโหลดไฟล์ Excel LD (14 คอลัมน์), ติดตามสถานะรายคัน และ Export รายงาน LD ในหน้านี้ครับ
-        </p>
+        <label class="cursor-pointer block border-2 border-dashed border-sky-300 hover:border-sky-500 bg-sky-50/60 hover:bg-sky-50 transition rounded-xl p-4 text-center space-y-1.5">
+          <div class="w-10 h-10 mx-auto rounded-full bg-sky-100 text-sky-600 flex items-center justify-center text-lg">
+            <i class="fa-solid fa-file-excel"></i>
+          </div>
+          <p class="text-xs font-extrabold text-sky-900">คลิกเพื่อเลือกไฟล์ Excel LD (.xlsx / .xls / .csv)</p>
+          <p class="text-[11px] text-slate-500">ตรวจสอบรหัส Material กับตาราง Master อัตโนมัติ และบันทึกขึ้น Google Sheets ทันที</p>
+          <input id="ld-file-input" type="file" accept=".xlsx,.xls,.csv" class="hidden" onchange="handleImportLdExcel(event)" />
+        </label>
+
+        <!-- Post-Upload Summary & Unknown Material Alert -->
+        <div id="ld-import-alert" class="hidden rounded-xl p-3 border text-xs space-y-1.5"></div>
       </div>
+
+      <!-- KPI Summary Cards -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 font-num">
+        <div class="bg-white rounded-xl p-3 border border-amber-200 shadow-xs">
+          <p class="text-[11px] font-bold text-amber-700">รอเทียบ (PENDING)</p>
+          <p id="ld-kpi-pending" class="text-xl font-extrabold text-amber-600">0 คัน</p>
+          <p id="ld-kpi-pending-sub" class="text-[10px] text-slate-400">0 ใบส่ง</p>
+        </div>
+        <div class="bg-white rounded-xl p-3 border border-emerald-200 shadow-xs">
+          <p class="text-[11px] font-bold text-emerald-700">ตรง 100% (COMPLETED)</p>
+          <p id="ld-kpi-completed" class="text-xl font-extrabold text-emerald-600">0 คัน</p>
+          <p class="text-[10px] text-slate-400">ปิดงานสมบูรณ์</p>
+        </div>
+        <div class="bg-white rounded-xl p-3 border border-rose-200 shadow-xs">
+          <p class="text-[11px] font-bold text-rose-700">ไม่ครบ / ส่วนต่าง</p>
+          <p id="ld-kpi-variance" class="text-xl font-extrabold text-rose-600">0 คัน</p>
+          <p class="text-[10px] text-slate-400">PARTIAL / VARIANCE</p>
+        </div>
+        <div class="bg-white rounded-xl p-3 border border-sky-200 shadow-xs">
+          <p class="text-[11px] font-bold text-sky-700">น้ำหนักแผนรวม</p>
+          <p id="ld-kpi-ton" class="text-xl font-extrabold text-sky-700">0.00 ตัน</p>
+          <p id="ld-kpi-qty-sub" class="text-[10px] text-slate-400">0 แผ่น (EA)</p>
+        </div>
+      </div>
+
+      <!-- Filter & View Mode Card -->
+      <div class="bg-white rounded-xl p-4 shadow-sm border border-slate-200 space-y-3">
+        <div class="flex items-center justify-between flex-wrap gap-2">
+          <span class="text-xs font-extrabold text-slate-700"><i class="fa-solid fa-filter text-sky-600 mr-1.5"></i>ค้นหาและกรองเอกสาร LD</span>
+          <div class="flex gap-1 flex-wrap">
+            <button onclick="setLdDatePreset('today')" class="px-2.5 py-1 rounded-md bg-slate-100 hover:bg-sky-100 hover:text-sky-700 text-[11px] font-bold text-slate-600">วันนี้</button>
+            <button onclick="setLdDatePreset('7d')" class="px-2.5 py-1 rounded-md bg-slate-100 hover:bg-sky-100 hover:text-sky-700 text-[11px] font-bold text-slate-600">7 วัน</button>
+            <button onclick="setLdDatePreset('month')" class="px-2.5 py-1 rounded-md bg-slate-100 hover:bg-sky-100 hover:text-sky-700 text-[11px] font-bold text-slate-600">เดือนนี้</button>
+            <button onclick="setLdDatePreset('all')" class="px-2.5 py-1 rounded-md bg-slate-100 hover:bg-sky-100 hover:text-sky-700 text-[11px] font-bold text-slate-600">ทั้งหมด</button>
+            <button onclick="resetLdFilters()" class="px-2.5 py-1 rounded-md bg-rose-50 hover:bg-rose-100 text-[11px] font-bold text-rose-600"><i class="fa-solid fa-rotate-left mr-1"></i>ล้างค่า</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+          <div>
+            <label class="block text-[11px] font-bold text-slate-500 mb-1">แผนโหลดตั้งแต่</label>
+            <input id="ld-date-from" type="date" onchange="renderLogistic()" class="w-full px-2.5 py-2 rounded-lg bg-slate-50 border border-slate-200 text-xs font-bold font-num" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-500 mb-1">ถึงวันที่</label>
+            <input id="ld-date-to" type="date" onchange="renderLogistic()" class="w-full px-2.5 py-2 rounded-lg bg-slate-50 border border-slate-200 text-xs font-bold font-num" />
+          </div>
+          <div class="col-span-2 sm:col-span-1">
+            <label class="block text-[11px] font-bold text-slate-500 mb-1">สถานะเที่ยวรถ</label>
+            <select id="ld-status-filter" onchange="renderLogistic()" class="w-full px-2.5 py-2 rounded-lg bg-slate-50 border border-slate-200 text-xs font-bold">
+              <option value="ALL">ทุกสถานะ</option>
+              <option value="PENDING">รอเทียบ (PENDING)</option>
+              <option value="COMPLETED">ตรง 100% (COMPLETED)</option>
+              <option value="PARTIAL">ส่งไม่ครบ (PARTIAL)</option>
+              <option value="VARIANCE">มีส่วนต่าง (VARIANCE)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="relative">
+          <i class="fa-solid fa-magnifying-glass text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 text-xs"></i>
+          <input id="ld-search" type="text" oninput="renderLogistic()" placeholder="ค้นหา ทะเบียนรถ / เลข Delivery / Material / ชื่อร้านค้า (Sold-to, Ship-to) / Ref..."
+            class="w-full pl-8 pr-8 py-2 rounded-lg bg-slate-50 border border-slate-200 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-sky-500 focus:bg-white" />
+          <button type="button" onclick="$('ld-search').value='';renderLogistic();" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
+            <i class="fa-solid fa-xmark text-xs"></i>
+          </button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-xl">
+          <button id="ld-mode-trip" onclick="setLdViewMode('trip')" class="py-1.5 rounded-lg text-xs font-extrabold bg-slate-900 text-white">
+            <i class="fa-solid fa-truck mr-1"></i>จัดกลุ่มตามเที่ยวรถ
+          </button>
+          <button id="ld-mode-lines" onclick="setLdViewMode('lines')" class="py-1.5 rounded-lg text-xs font-extrabold text-slate-600">
+            <i class="fa-solid fa-table-list mr-1"></i>ตารางรายการทั้งหมด
+          </button>
+        </div>
+      </div>
+
+      <!-- LD Content List / Table -->
+      <div id="ld-content" class="space-y-2.5"></div>
     </section>
 
     <!-- ==================== VIEW 6: REPORT & ANALYTICS ==================== -->
@@ -1138,9 +1138,9 @@
     </div>
   </div>
 
-  <!-- ==================== APPLICATION SCRIPT (v3.0.0-p1) ==================== -->
+  <!-- ==================== APPLICATION SCRIPT (v3.0.0-p2) ==================== -->
   <script>
-    const APP_VERSION = 'v3.0.0-p1';
+    const APP_VERSION = 'v3.0.0-p2';
     const LS_API = 'wh_api_url';
     const LS_SESSION = 'wh_session_v2';
     const LS_LOCAL_DATA = 'wh_local_db_v3';
@@ -1167,12 +1167,12 @@
         badgeClass: 'bg-indigo-100 text-indigo-700',
         dotClass: 'bg-indigo-400',
         defaultView: 'home',
-        views: ['home', 'balance', 'report', 'master', 'settings'],
+        views: ['home', 'balance', 'logistic', 'report', 'master', 'settings'],
         nav: [
           { view: 'home', icon: 'fa-house', label: 'หน้าหลัก' },
           { view: 'balance', icon: 'fa-boxes-stacked', label: 'Balance' },
+          { view: 'logistic', icon: 'fa-clipboard-list', label: 'LD' },
           { view: 'report', icon: 'fa-chart-column', label: 'Report' },
-          { view: 'master', icon: 'fa-barcode', label: 'Master' },
           { view: 'settings', icon: 'fa-gear', label: 'บัญชี' }
         ]
       },
@@ -1233,10 +1233,11 @@
         badgeClass: 'bg-slate-200 text-slate-700',
         dotClass: 'bg-slate-400',
         defaultView: 'home',
-        views: ['home', 'balance', 'report', 'master', 'settings'],
+        views: ['home', 'balance', 'logistic', 'report', 'master', 'settings'],
         nav: [
           { view: 'home', icon: 'fa-house', label: 'หน้าหลัก' },
           { view: 'balance', icon: 'fa-boxes-stacked', label: 'Balance' },
+          { view: 'logistic', icon: 'fa-clipboard-list', label: 'LD' },
           { view: 'report', icon: 'fa-chart-column', label: 'Report' },
           { view: 'settings', icon: 'fa-gear', label: 'บัญชี' }
         ]
@@ -1258,6 +1259,8 @@
       view: 'home',
       stockInTab: 'entry',
       balanceTab: 'material',
+      ldViewMode: 'trip',
+      ldExpandedTrips: {},
       reportTab: 'tx',
       reportSelectedMat: '',
       selected: { in: null, out: null },
@@ -1378,8 +1381,14 @@
       state.transactions = [
         { txId: 'IN-DEMO-1', timestamp: `${todayStr()} 09:30:00`, type: 'IN', lotId: 'LOT-DEMO-1', material: '10018890', barcode: '8851234560011', description: 'Lap Siding 8" G2 GR 3050x11mm P5', pallet: 2, pack: 5, ea: 0, totalEa: 425, dateReceive: todayStr(), dateIssue: '', agingDays: 0, operator: 'พนักงานรับเข้า (Stock In)', note: 'รับเข้ากะเช้า', negativeFlag: 'NO', negativeLog: '', customer: '', batchRef: 'GR-DEMO-01', ldVerified: '', ldTruckId: '', ldDeliveries: '', ldVerifyAttempts: 0, ldVarianceReason: '' }
       ];
-      state.ldPlans = [];
-      state.pendingTrips = [];
+      const demoPlanDate = todayStr();
+      state.ldPlans = [
+        { delivery: '3060179026', actGdsDate: demoPlanDate, soldToParty: '110006193', soldToName: 'DOHOME PLC.', shipToParty: '250006053', shipToName: 'DOHOME (Maptaphut)', material: '10012345', itemDescription: 'Stair Tread 10" 1200x25mm N2', deliveryQty: 80, salesUnit: 'EA', netWeight: 768, truckId: 'สร70-3128', transptnPlanDate: demoPlanDate, refDocument: 'SO-88001', ldRowKey: '3060179026|10012345#1', planDate: demoPlanDate, tripKey: `สร70-3128|${demoPlanDate}`, status: 'PENDING', actualQty: 0, diffQty: -80, verifyAttempts: 0, varianceReason: '', verifiedBy: '', verifiedAt: '', uploadedBy: 'จัดส่ง LD (Logistic)', uploadedAt: `${demoPlanDate} 08:15:00`, batchRef: '' },
+        { delivery: '3060179027', actGdsDate: demoPlanDate, soldToParty: '110006193', soldToName: 'DOHOME PLC.', shipToParty: '250006455', shipToName: 'DOHOME (Borwin)', material: '10018890', itemDescription: 'Lap Siding 8" G2 GR 3050x11mm P5', deliveryQty: 200, salesUnit: 'EA', netWeight: 1742, truckId: 'สร70-3128', transptnPlanDate: demoPlanDate, refDocument: 'SO-88002', ldRowKey: '3060179027|10018890#1', planDate: demoPlanDate, tripKey: `สร70-3128|${demoPlanDate}`, status: 'PENDING', actualQty: 0, diffQty: -200, verifyAttempts: 0, varianceReason: '', verifiedBy: '', verifiedAt: '', uploadedBy: 'จัดส่ง LD (Logistic)', uploadedAt: `${demoPlanDate} 08:15:00`, batchRef: '' },
+        { delivery: '3060179028', actGdsDate: demoPlanDate, soldToParty: '110006193', soldToName: 'DOHOME PLC.', shipToParty: '250006455', shipToName: 'DOHOME (Borwin)', material: '10012345', itemDescription: 'Stair Tread 10" 1200x25mm N2', deliveryQty: 80, salesUnit: 'EA', netWeight: 768, truckId: 'สร70-3128', transptnPlanDate: demoPlanDate, refDocument: 'SO-88002', ldRowKey: '3060179028|10012345#1', planDate: demoPlanDate, tripKey: `สร70-3128|${demoPlanDate}`, status: 'PENDING', actualQty: 0, diffQty: -80, verifyAttempts: 0, varianceReason: '', verifiedBy: '', verifiedAt: '', uploadedBy: 'จัดส่ง LD (Logistic)', uploadedAt: `${demoPlanDate} 08:15:00`, batchRef: '' },
+        { delivery: '3060179025', actGdsDate: demoPlanDate, soldToParty: '110000039', soldToName: 'JARAYRAT KAVATSDU CO.,LTD.', shipToParty: '250008777', shipToName: 'Atlantic air field', material: '10018890', itemDescription: 'Lap Siding 8" G2 GR 3050x11mm P5', deliveryQty: 655, salesUnit: 'EA', netWeight: 5705.05, truckId: 'สร70-3128', transptnPlanDate: demoPlanDate, refDocument: 'SO-88003', ldRowKey: '3060179025|10018890#1', planDate: demoPlanDate, tripKey: `สร70-3128|${demoPlanDate}`, status: 'PENDING', actualQty: 0, diffQty: -655, verifyAttempts: 0, varianceReason: '', verifiedBy: '', verifiedAt: '', uploadedBy: 'จัดส่ง LD (Logistic)', uploadedAt: `${demoPlanDate} 08:15:00`, batchRef: '' }
+      ];
+      state.pendingTrips = rebuildLocalPendingTrips(state.ldPlans);
       state.users = [
         { username: 'admin', displayName: 'ผู้ดูแลระบบ (Admin)', role: 'ADMIN', status: 'ACTIVE' },
         { username: 'exec01', displayName: 'ผู้บริหาร (Executive)', role: 'EXECUTIVE', status: 'ACTIVE' },
@@ -1499,6 +1508,10 @@
 
       // Admin-only elements
       document.querySelectorAll('.admin-only').forEach(el => el.classList.toggle('hidden', !isAdmin));
+
+      // Logistic write-only elements (ADMIN & LOGISTIC can upload/delete LD; EXECUTIVE is read-only)
+      const canWriteLd = role === 'ADMIN' || role === 'LOGISTIC';
+      document.querySelectorAll('.ld-write-only').forEach(el => el.classList.toggle('hidden', !canWriteLd));
 
       // Home banners & cross-view buttons based on Role permissions
       document.querySelectorAll('[data-role-view]').forEach(el => {
@@ -1638,15 +1651,605 @@
       $('home-ld-pill').textContent = `${fmtNum(pendingTripsCount)} เที่ยวรอเทียบ`;
       $('home-pending-trips-pill').textContent = pendingTripsCount ? `${fmtNum(pendingTripsCount)} คันรอเทียบ LD` : 'จ่ายหลายสินค้า';
 
-      if ($('ld-shell-pending')) $('ld-shell-pending').textContent = `${fmtNum(pendingTripsCount)} คัน`;
-      if ($('ld-shell-total')) $('ld-shell-total').textContent = `${fmtNum(state.ldPlans.length)} แถว`;
-
       populateReportFilterOptions();
       if (state.view === 'stock-in' && state.stockInTab === 'history') renderStockInHistory();
       if (state.view === 'balance') renderBalance();
+      if (state.view === 'logistic') renderLogistic();
       if (state.view === 'report') renderReport();
       if (state.view === 'master') renderMaster();
       if (state.view === 'settings') renderUsers();
+    }
+
+    /* ==================== PHASE 2: LOGISTIC LD MANAGEMENT ==================== */
+    function normalizeClientDate(v) {
+      if (v === null || v === undefined || v === '') return '';
+      if (v instanceof Date && !isNaN(v.getTime())) {
+        return `${v.getFullYear()}-${String(v.getMonth() + 1).padStart(2, '0')}-${String(v.getDate()).padStart(2, '0')}`;
+      }
+      if (typeof v === 'number' && v > 20000 && v < 80000) {
+        const dt = new Date(Math.round((v - 25569) * 86400 * 1000));
+        if (!isNaN(dt.getTime())) {
+          return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}-${String(dt.getUTCDate()).padStart(2, '0')}`;
+        }
+      }
+      const s = String(v).trim();
+      const mIso = s.match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})/);
+      if (mIso) return `${mIso[1]}-${String(mIso[2]).padStart(2, '0')}-${String(mIso[3]).padStart(2, '0')}`;
+      const mDmy4 = s.match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4})$/);
+      if (mDmy4) {
+        let yr = parseInt(mDmy4[3], 10);
+        if (yr > 2400) yr -= 543;
+        return `${yr}-${String(mDmy4[2]).padStart(2, '0')}-${String(mDmy4[1]).padStart(2, '0')}`;
+      }
+      const mDmy2 = s.match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{2})$/);
+      if (mDmy2) {
+        return `${2000 + parseInt(mDmy2[3], 10)}-${String(mDmy2[2]).padStart(2, '0')}-${String(mDmy2[1]).padStart(2, '0')}`;
+      }
+      return s.slice(0, 10);
+    }
+
+    function rebuildLocalPendingTrips(ldPlans) {
+      const tripMap = {};
+      (ldPlans || []).forEach(ld => {
+        if (String(ld.status || '').toUpperCase() !== 'PENDING') return;
+        const tk = ld.tripKey || `${ld.truckId}|${ld.planDate}`;
+        if (!tripMap[tk]) {
+          tripMap[tk] = { tripKey: tk, truckId: ld.truckId || 'ไม่ระบุทะเบียนรถ', planDate: ld.planDate || '', deliveriesMap: {}, lineCount: 0 };
+        }
+        tripMap[tk].lineCount++;
+        const dk = ld.delivery || 'NO-DELIVERY';
+        if (!tripMap[tk].deliveriesMap[dk]) {
+          tripMap[tk].deliveriesMap[dk] = {
+            delivery: dk, soldToParty: ld.soldToParty, soldToName: ld.soldToName,
+            shipToParty: ld.shipToParty, shipToName: ld.shipToName, lineCount: 0
+          };
+        }
+        tripMap[tk].deliveriesMap[dk].lineCount++;
+      });
+      return Object.values(tripMap).map(t => {
+        const dels = Object.values(t.deliveriesMap).sort((a, b) => a.delivery.localeCompare(b.delivery));
+        return { tripKey: t.tripKey, truckId: t.truckId, planDate: t.planDate, deliveryCount: dels.length, lineCount: t.lineCount, deliveries: dels };
+      }).sort((a, b) => (b.planDate || '').localeCompare(a.planDate || '') || (a.truckId || '').localeCompare(b.truckId || ''));
+    }
+
+    function downloadLdTemplate() {
+      if (typeof XLSX === 'undefined') return showToast('กำลังโหลดตัวสร้าง Excel กรุณาลองอีกครั้ง', 'warn');
+      const wb = XLSX.utils.book_new();
+      const ws = XLSX.utils.json_to_sheet([{
+        'Delivery': '3060179026',
+        'Act. Gds Mvmnt Date': todayStr(),
+        'Sold-to Party': '110006193',
+        'Sold-to Party Name': 'DOHOME PLC.',
+        'Ship-to Party': '250006053',
+        'Name ship-to party': 'DOHOME (Maptaphut)',
+        'Material': '10012345',
+        'Item Description': 'Stair Tread 10" 1200x25mm N2',
+        'Delivery Quantity': 80,
+        'Sales Unit': 'EA',
+        'Net Weight': 768,
+        'Means of Trans. ID': 'สร70-3128',
+        'Transptn Plang Date': todayStr(),
+        'Reference Document': 'SO-88001'
+      }]);
+      XLSX.utils.book_append_sheet(wb, ws, 'LD_Data');
+      XLSX.writeFile(wb, `LD_Upload_Template_${todayStr()}.xlsx`);
+      showToast('ดาวน์โหลดไฟล์ตัวอย่าง LD 14 คอลัมน์เรียบร้อย', 'success');
+    }
+
+    function pickLdCol(row, aliases) {
+      const keys = Object.keys(row);
+      for (const alias of aliases) {
+        const target = alias.toLowerCase().replace(/\s+/g, ' ').trim();
+        for (const k of keys) {
+          if (k.toLowerCase().replace(/\s+/g, ' ').trim() === target) return row[k];
+        }
+      }
+      for (const alias of aliases) {
+        const target = alias.toLowerCase().replace(/[^a-z0-9]/g, '');
+        for (const k of keys) {
+          if (k.toLowerCase().replace(/[^a-z0-9]/g, '').includes(target)) return row[k];
+        }
+      }
+      return '';
+    }
+
+    function showLdImportSummary(summary) {
+      const box = $('ld-import-alert');
+      if (!box || !summary) return;
+      const unk = summary.unknownMaterials || [];
+      const hasUnk = unk.length > 0;
+      box.className = `rounded-xl p-3 border text-xs space-y-1.5 ${hasUnk ? 'bg-amber-50 border-amber-300 text-amber-900' : 'bg-emerald-50 border-emerald-200 text-emerald-900'}`;
+      box.innerHTML = `
+        <div class="flex items-start justify-between gap-2">
+          <div class="font-extrabold">
+            <i class="fa-solid ${hasUnk ? 'fa-triangle-exclamation text-amber-600' : 'fa-circle-check text-emerald-600'} mr-1"></i>
+            นำเข้าสำเร็จ <span class="font-num">${fmtNum(summary.addedCount)}</span> รายการ
+            ${summary.skippedCount ? `<span class="font-normal text-slate-600"> (ข้ามข้อมูลซ้ำ ${fmtNum(summary.skippedCount)} รายการ)</span>` : ''}
+          </div>
+          <button type="button" onclick="$('ld-import-alert').classList.add('hidden')" class="text-slate-400 hover:text-slate-700"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        ${hasUnk ? `
+          <div class="pt-1 border-t border-amber-200 space-y-1">
+            <p class="font-bold text-amber-800">พบ ${fmtNum(unk.length)} รหัส Material ที่ยังไม่มีในตาราง Master (barcode) — ควรแจ้ง Admin เพิ่มเพื่อให้สแกนบาร์โค้ดได้:</p>
+            <div class="max-h-28 overflow-y-auto space-y-0.5 font-num text-[11px]">
+              ${unk.map(u => `<div>• <strong>${esc(u.material)}</strong> — ${esc(u.itemDescription || '-')}</div>`).join('')}
+            </div>
+          </div>` : ''}`;
+      box.classList.remove('hidden');
+    }
+
+    async function handleImportLdExcel(e) {
+      const file = e.target.files[0];
+      e.target.value = '';
+      if (!file) return;
+      if (typeof XLSX === 'undefined') return showToast('กำลังโหลดตัวอ่านไฟล์ Excel กรุณาลองอีกครั้ง', 'warn');
+
+      setLoading(true, 'กำลังอ่านไฟล์เอกสาร LD...');
+      try {
+        const buf = await file.arrayBuffer();
+        const wb = XLSX.read(buf, { cellDates: false });
+        const sheet = wb.Sheets[wb.SheetNames[0]];
+        const rows = XLSX.utils.sheet_to_json(sheet, { defval: '' });
+
+        const items = rows.map(r => {
+          const delivery = String(pickLdCol(r, ['Delivery', 'Delivery No']) || '').trim();
+          const material = String(pickLdCol(r, ['Material', 'Mat No', 'Material No']) || '').trim();
+          const qtyRaw = String(pickLdCol(r, ['Delivery Quantity', 'Delivery Qty', 'Quantity']) || '0').replace(/,/g, '').trim();
+          const weightRaw = String(pickLdCol(r, ['Net Weight', 'Weight']) || '0').replace(/,/g, '').trim();
+          return {
+            delivery,
+            actGdsDate: normalizeClientDate(pickLdCol(r, ['Act. Gds Mvmnt Date', 'Act Gds Mvmnt Date', 'Material Avail. Date'])),
+            soldToParty: String(pickLdCol(r, ['Sold-to Party', 'Sold to Party']) || '').trim(),
+            soldToName: String(pickLdCol(r, ['Sold-to Party Name', 'Sold to Party Name']) || '').trim(),
+            shipToParty: String(pickLdCol(r, ['Ship-to Party', 'Ship to Party']) || '').trim(),
+            shipToName: String(pickLdCol(r, ['Name ship-to party', 'Ship-to Party Name']) || '').trim(),
+            material,
+            itemDescription: String(pickLdCol(r, ['Item Description', 'Description']) || '').trim(),
+            deliveryQty: parseFloat(qtyRaw) || 0,
+            salesUnit: String(pickLdCol(r, ['Sales Unit', 'Unit']) || 'EA').trim() || 'EA',
+            netWeight: parseFloat(weightRaw) || 0,
+            truckId: String(pickLdCol(r, ['Means of Trans. ID', 'Means of Trans ID', 'Truck ID']) || '').trim(),
+            transptnPlanDate: normalizeClientDate(pickLdCol(r, ['Transptn Plang Date', 'Transptn Plan Date', 'Plan Date'])),
+            refDocument: String(pickLdCol(r, ['Reference Document', 'Ref Document']) || '').trim()
+          };
+        }).filter(it => it.delivery || it.material);
+
+        if (!items.length) {
+          throw new Error('ไม่พบข้อมูลแถวเอกสาร LD ในไฟล์ (ตรวจสอบหัวคอลัมน์ Delivery / Material)');
+        }
+
+        if (!state.apiUrl) {
+          // Local Demo Mode import with duplicate check & unknown material detection
+          const existingKeys = new Set(state.ldPlans.map(x => x.ldRowKey).filter(Boolean));
+          const masterSet = new Set(state.master.map(m => String(m.material || '').trim().toUpperCase()));
+          const occur = {};
+          const nowStr = `${todayStr()} ${new Date().toTimeString().slice(0, 8)}`;
+          let addedCount = 0, skippedCount = 0;
+          const unkMap = {};
+
+          items.forEach(it => {
+            const planDate = it.transptnPlanDate || it.actGdsDate || todayStr();
+            const tripKey = `${it.truckId || 'NO-TRUCK'}|${planDate}`;
+            const baseKey = `${it.delivery}|${it.material.toUpperCase()}`;
+            occur[baseKey] = (occur[baseKey] || 0) + 1;
+            const ldRowKey = `${baseKey}#${occur[baseKey]}`;
+            if (existingKeys.has(ldRowKey)) { skippedCount++; return; }
+            existingKeys.add(ldRowKey);
+            if (it.material && !masterSet.has(it.material.toUpperCase())) unkMap[it.material] = it.itemDescription;
+            state.ldPlans.unshift({
+              ...it, ldRowKey, planDate, tripKey, status: 'PENDING',
+              actualQty: 0, diffQty: -it.deliveryQty, verifyAttempts: 0,
+              varianceReason: '', verifiedBy: '', verifiedAt: '',
+              uploadedBy: state.session.displayName, uploadedAt: nowStr, batchRef: ''
+            });
+            addedCount++;
+          });
+          state.pendingTrips = rebuildLocalPendingTrips(state.ldPlans);
+          saveLocalDemoData();
+          const summary = {
+            addedCount, skippedCount,
+            unknownMaterials: Object.keys(unkMap).map(material => ({ material, itemDescription: unkMap[material] }))
+          };
+          showLdImportSummary(summary);
+          refreshAllViews();
+          showToast(`อัปโหลด LD สำเร็จ +${addedCount} รายการ (Local)`, 'success');
+          return;
+        }
+
+        setLoading(true, `กำลังบันทึกเอกสาร LD ${fmtNum(items.length)} รายการขึ้น Google Sheets...`);
+        const res = await apiPost({
+          action: 'importLdPlans',
+          auth: { username: state.session.username, token: state.session.token },
+          items
+        });
+        if (res.status !== 'ok') throw new Error(res.message || 'อัปโหลดเอกสาร LD ไม่สำเร็จ');
+        applyServerPayload(res);
+        showLdImportSummary(res.importSummary);
+        updateSyncHeader();
+        refreshAllViews();
+        showToast(`อัปโหลด LD สำเร็จ +${fmtNum(res.importSummary?.addedCount || 0)} รายการ`, 'success');
+      } catch (err) {
+        showToast(err.message || 'ไม่สามารถอ่านไฟล์ LD ได้', 'error');
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    function setLdDatePreset(preset) {
+      const today = new Date();
+      const fmt = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      if (preset === 'today') { $('ld-date-from').value = fmt(today); $('ld-date-to').value = fmt(today); }
+      else if (preset === '7d') { const d = new Date(today); d.setDate(d.getDate() - 6); $('ld-date-from').value = fmt(d); $('ld-date-to').value = fmt(today); }
+      else if (preset === 'month') { const d = new Date(today.getFullYear(), today.getMonth(), 1); $('ld-date-from').value = fmt(d); $('ld-date-to').value = fmt(today); }
+      else { $('ld-date-from').value = ''; $('ld-date-to').value = ''; }
+      renderLogistic();
+    }
+
+    function resetLdFilters() {
+      $('ld-date-from').value = '';
+      $('ld-date-to').value = '';
+      $('ld-status-filter').value = 'ALL';
+      $('ld-search').value = '';
+      renderLogistic();
+      showToast('ล้างตัวกรอง LD แล้ว', 'info');
+    }
+
+    function setLdViewMode(mode) {
+      state.ldViewMode = mode;
+      $('ld-mode-trip').className = `py-1.5 rounded-lg text-xs font-extrabold ${mode === 'trip' ? 'bg-slate-900 text-white' : 'text-slate-600'}`;
+      $('ld-mode-lines').className = `py-1.5 rounded-lg text-xs font-extrabold ${mode === 'lines' ? 'bg-slate-900 text-white' : 'text-slate-600'}`;
+      renderLogistic();
+    }
+
+    function toggleLdTripExpand(tripKey) {
+      state.ldExpandedTrips[tripKey] = !state.ldExpandedTrips[tripKey];
+      renderLogistic();
+    }
+
+    function getLdStatusMeta(status) {
+      const s = String(status || 'PENDING').toUpperCase();
+      if (s === 'COMPLETED') return { label: 'ตรง 100%', cls: 'bg-emerald-100 text-emerald-700', border: 'border-emerald-200', icon: 'fa-circle-check text-emerald-600' };
+      if (s === 'PARTIAL') return { label: 'ส่งไม่ครบ (PARTIAL)', cls: 'bg-orange-100 text-orange-700', border: 'border-orange-200', icon: 'fa-circle-half-stroke text-orange-600' };
+      if (s === 'VARIANCE') return { label: 'มีส่วนต่าง (VARIANCE)', cls: 'bg-rose-100 text-rose-700', border: 'border-rose-200', icon: 'fa-triangle-exclamation text-rose-600' };
+      return { label: 'รอเทียบ (PENDING)', cls: 'bg-amber-100 text-amber-700', border: 'border-slate-200', icon: 'fa-clock text-amber-500' };
+    }
+
+    function getFilteredLdData() {
+      const from = $('ld-date-from')?.value || '';
+      const to = $('ld-date-to')?.value || '';
+      const statusFilter = $('ld-status-filter')?.value || 'ALL';
+      const terms = ($('ld-search')?.value || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
+
+      const lines = (state.ldPlans || []).filter(ld => {
+        const dt = ld.planDate || ld.transptnPlanDate || ld.actGdsDate || '';
+        if (from && dt && dt < from) return false;
+        if (to && dt && dt > to) return false;
+        if (statusFilter !== 'ALL' && String(ld.status || 'PENDING').toUpperCase() !== statusFilter) return false;
+        if (terms.length) {
+          const hay = `${ld.truckId} ${ld.delivery} ${ld.material} ${ld.itemDescription} ${ld.soldToParty} ${ld.soldToName} ${ld.shipToParty} ${ld.shipToName} ${ld.refDocument} ${ld.batchRef} ${ld.verifiedBy} ${ld.varianceReason}`.toLowerCase();
+          if (!terms.every(t => hay.includes(t))) return false;
+        }
+        return true;
+      });
+
+      const tripMap = {};
+      lines.forEach(ld => {
+        const tk = ld.tripKey || `${ld.truckId || 'NO-TRUCK'}|${ld.planDate || ''}`;
+        if (!tripMap[tk]) {
+          tripMap[tk] = {
+            tripKey: tk,
+            truckId: ld.truckId || 'ไม่ระบุทะเบียนรถ',
+            planDate: ld.planDate || '',
+            lines: [],
+            deliveriesSet: new Set(),
+            customersSet: new Set(),
+            statuses: new Set(),
+            planQty: 0,
+            actualQty: 0,
+            netWeightKg: 0,
+            pendingCount: 0,
+            verifyAttempts: 0,
+            verifiedBy: '',
+            verifiedAt: '',
+            varianceReason: '',
+            batchRefs: new Set()
+          };
+        }
+        const t = tripMap[tk];
+        const st = String(ld.status || 'PENDING').toUpperCase();
+        t.lines.push(ld);
+        if (ld.delivery) t.deliveriesSet.add(ld.delivery);
+        if (ld.soldToName) t.customersSet.add(ld.soldToName);
+        else if (ld.shipToName) t.customersSet.add(ld.shipToName);
+        t.statuses.add(st);
+        t.planQty += Number(ld.deliveryQty) || 0;
+        t.actualQty += Number(ld.actualQty) || 0;
+        t.netWeightKg += Number(ld.netWeight) || 0;
+        if (st === 'PENDING') t.pendingCount++;
+        if (Number(ld.verifyAttempts) > t.verifyAttempts) t.verifyAttempts = Number(ld.verifyAttempts);
+        if (ld.verifiedBy && !t.verifiedBy) t.verifiedBy = ld.verifiedBy;
+        if (ld.verifiedAt && ld.verifiedAt > t.verifiedAt) t.verifiedAt = ld.verifiedAt;
+        if (ld.varianceReason && !t.varianceReason) t.varianceReason = ld.varianceReason;
+        if (ld.batchRef) t.batchRefs.add(ld.batchRef);
+      });
+
+      const trips = Object.values(tripMap).map(t => {
+        let overallStatus = 'COMPLETED';
+        if (t.pendingCount === t.lines.length) overallStatus = 'PENDING';
+        else if (t.pendingCount > 0) overallStatus = 'PARTIAL';
+        else if (t.statuses.has('VARIANCE')) overallStatus = 'VARIANCE';
+        else if (t.statuses.has('PARTIAL')) overallStatus = 'PARTIAL';
+        return {
+          ...t,
+          overallStatus,
+          deliveries: [...t.deliveriesSet].sort(),
+          customers: [...t.customersSet],
+          batchRefList: [...t.batchRefs],
+          netWeightTon: t.netWeightKg / 1000
+        };
+      }).sort((a, b) => {
+        // PENDING trips on top, then newest plan date first
+        const aP = a.overallStatus === 'PENDING' ? 0 : 1;
+        const bP = b.overallStatus === 'PENDING' ? 0 : 1;
+        return aP - bP || (b.planDate || '').localeCompare(a.planDate || '') || (a.truckId || '').localeCompare(b.truckId || '');
+      });
+
+      return { lines, trips };
+    }
+
+    function renderLogistic() {
+      const { lines, trips } = getFilteredLdData();
+      const canWriteLd = state.session?.role === 'ADMIN' || state.session?.role === 'LOGISTIC';
+
+      let pendingTrips = 0, pendingDels = 0, completedTrips = 0, varianceTrips = 0, totalQty = 0, totalKg = 0;
+      trips.forEach(t => {
+        if (t.overallStatus === 'PENDING') { pendingTrips++; pendingDels += t.deliveries.length; }
+        else if (t.overallStatus === 'COMPLETED') completedTrips++;
+        else varianceTrips++;
+        totalQty += t.planQty;
+        totalKg += t.netWeightKg;
+      });
+
+      $('ld-kpi-pending').textContent = `${fmtNum(pendingTrips)} คัน`;
+      $('ld-kpi-pending-sub').textContent = `${fmtNum(pendingDels)} ใบส่ง`;
+      $('ld-kpi-completed').textContent = `${fmtNum(completedTrips)} คัน`;
+      $('ld-kpi-variance').textContent = `${fmtNum(varianceTrips)} คัน`;
+      $('ld-kpi-ton').textContent = `${fmtTon(totalKg / 1000)} ตัน`;
+      $('ld-kpi-qty-sub').textContent = `${fmtNum(totalQty)} แผ่น (EA)`;
+
+      const box = $('ld-content');
+      if (!lines.length) {
+        box.innerHTML = `<div class="bg-white rounded-xl p-8 text-center text-sm text-slate-400 border border-slate-200">ไม่พบเอกสาร LD ตามเงื่อนไขที่เลือก</div>`;
+        return;
+      }
+
+      const masterSet = new Set(state.master.map(m => String(m.material || '').trim().toUpperCase()));
+
+      if (state.ldViewMode === 'trip') {
+        box.innerHTML = trips.map(t => {
+          const meta = getLdStatusMeta(t.overallStatus);
+          const expanded = !!state.ldExpandedTrips[t.tripKey];
+          const encodedKey = encodeURIComponent(t.tripKey);
+          const encodedTruck = encodeURIComponent(t.truckId);
+
+          let detailHtml = '';
+          if (expanded) {
+            // Group lines by Delivery inside expanded Trip card
+            const byDel = {};
+            t.lines.forEach(l => {
+              const dk = l.delivery || 'ไม่ระบุเลข Delivery';
+              if (!byDel[dk]) byDel[dk] = { delivery: dk, soldToName: l.soldToName, shipToName: l.shipToName, rows: [] };
+              byDel[dk].rows.push(l);
+            });
+            detailHtml = `
+              <div class="pt-2.5 mt-2.5 border-t border-slate-100 space-y-2">
+                ${Object.values(byDel).map(d => `
+                  <div class="bg-slate-50 rounded-xl p-2.5 border border-slate-200 space-y-1.5">
+                    <div class="flex items-center justify-between flex-wrap gap-1 text-[11px]">
+                      <span class="font-num font-extrabold text-sky-800"><i class="fa-solid fa-file-invoice mr-1"></i>Delivery: ${esc(d.delivery)}</span>
+                      <span class="font-bold text-slate-600 truncate max-w-[240px]">${esc(d.shipToName || d.soldToName || '-')}</span>
+                    </div>
+                    <div class="space-y-1">
+                      ${d.rows.map(r => {
+                        const rMeta = getLdStatusMeta(r.status);
+                        const inMaster = !r.material || masterSet.has(String(r.material).trim().toUpperCase());
+                        const isClosed = String(r.status).toUpperCase() !== 'PENDING';
+                        return `
+                          <div class="bg-white rounded-lg p-2 border border-slate-200/80 flex items-center justify-between gap-2 text-[11px]">
+                            <div class="min-w-0">
+                              <div class="flex items-center gap-1.5 flex-wrap font-num">
+                                <span class="font-extrabold text-slate-800">${esc(r.material || '-')}</span>
+                                ${!inMaster ? `<span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">ไม่อยู่ใน Master</span>` : ''}
+                                ${r.refDocument ? `<span class="text-[10px] text-slate-400">Ref: ${esc(r.refDocument)}</span>` : ''}
+                              </div>
+                              <p class="text-slate-600 truncate">${esc(r.itemDescription || '-')}</p>
+                            </div>
+                            <div class="text-right font-num shrink-0">
+                              <div class="font-extrabold text-slate-800">
+                                แผน ${fmtNum(r.deliveryQty)} ${esc(r.salesUnit || 'EA')}
+                                ${isClosed ? `<span class="${Number(r.diffQty) === 0 ? 'text-emerald-600' : 'text-rose-600'}"> / จริง ${fmtNum(r.actualQty)}</span>` : ''}
+                              </div>
+                              <div class="text-[10px] text-slate-400">${fmtTon((Number(r.netWeight) || 0) / 1000)} ตัน • <span class="font-bold ${rMeta.cls} px-1 rounded">${esc(r.status)}</span></div>
+                            </div>
+                          </div>`;
+                      }).join('')}
+                    </div>
+                  </div>`).join('')}
+              </div>`;
+          }
+
+          return `
+            <div class="bg-white rounded-xl p-3.5 border ${meta.border} shadow-xs">
+              <div class="flex items-start justify-between gap-2">
+                <button type="button" onclick="toggleLdTripExpand(decodeURIComponent('${encodedKey}'))" class="text-left min-w-0 flex-1 space-y-1">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span class="font-num font-extrabold text-sm text-slate-900"><i class="fa-solid fa-truck text-sky-600 mr-1.5"></i>${esc(t.truckId)}</span>
+                    <span class="font-num text-[10px] font-extrabold px-2 py-0.5 rounded-full ${meta.cls}">${meta.label}</span>
+                    ${t.verifyAttempts ? `<span class="font-num text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">ตรวจ ${t.verifyAttempts} ครั้ง</span>` : ''}
+                  </div>
+                  <div class="flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-slate-500 font-num">
+                    <span><i class="fa-regular fa-calendar mr-1"></i>แผนโหลด: <strong>${esc(t.planDate || '-')}</strong></span>
+                    <span>${t.deliveries.length} ใบส่ง • ${t.lines.length} รายการ</span>
+                    <span class="font-bold text-sky-700">${fmtTon(t.netWeightTon)} ตัน (${fmtNum(t.planQty)} แผ่น)</span>
+                  </div>
+                  ${t.customers.length ? `<p class="text-[11px] text-slate-600 truncate"><i class="fa-solid fa-store text-slate-400 mr-1"></i>${esc(t.customers.join(', '))}</p>` : ''}
+                  ${t.verifiedBy ? `<p class="text-[10px] text-slate-500 font-num">เทียบโดย: <strong>${esc(t.verifiedBy)}</strong> (${esc(t.verifiedAt)}) ${t.batchRefList.length ? `• Ref: ${esc(t.batchRefList.join(', '))}` : ''}</p>` : ''}
+                  ${t.varianceReason ? `<p class="text-[11px] text-rose-600 font-bold"><i class="fa-solid fa-comment-dots mr-1"></i>เหตุผลส่วนต่าง: ${esc(t.varianceReason)}</p>` : ''}
+                </button>
+                <div class="flex items-center gap-1 shrink-0">
+                  ${canWriteLd && t.pendingCount > 0 ? `
+                    <button type="button" onclick="deleteLdTrip(decodeURIComponent('${encodedKey}'), decodeURIComponent('${encodedTruck}'))" title="ลบรายการ PENDING ของเที่ยวรถนี้" class="w-8 h-8 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 flex items-center justify-center">
+                      <i class="fa-solid fa-trash-can text-xs"></i>
+                    </button>` : ''}
+                  <button type="button" onclick="toggleLdTripExpand(decodeURIComponent('${encodedKey}'))" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center">
+                    <i class="fa-solid ${expanded ? 'fa-chevron-up' : 'fa-chevron-down'} text-xs"></i>
+                  </button>
+                </div>
+              </div>
+              ${detailHtml}
+            </div>`;
+        }).join('');
+      } else {
+        // Horizontal scrollable table of all 14+ columns
+        box.innerHTML = `
+          <div class="bg-white rounded-xl border border-slate-200 shadow-xs overflow-x-auto">
+            <table class="w-full text-left border-collapse text-[11px] whitespace-nowrap">
+              <thead class="bg-slate-900 text-white font-bold">
+                <tr>
+                  <th class="px-3 py-2.5">สถานะ</th>
+                  <th class="px-3 py-2.5">ทะเบียนรถ</th>
+                  <th class="px-3 py-2.5">แผนโหลด</th>
+                  <th class="px-3 py-2.5">Delivery</th>
+                  <th class="px-3 py-2.5">Material</th>
+                  <th class="px-3 py-2.5">Item Description</th>
+                  <th class="px-3 py-2.5 text-right">แผน (EA)</th>
+                  <th class="px-3 py-2.5 text-right">จ่ายจริง</th>
+                  <th class="px-3 py-2.5 text-right">ส่วนต่าง</th>
+                  <th class="px-3 py-2.5 text-right">Net Weight (kg)</th>
+                  <th class="px-3 py-2.5">Sold-to Name</th>
+                  <th class="px-3 py-2.5">Ship-to Name</th>
+                  <th class="px-3 py-2.5">Ref Doc</th>
+                  <th class="px-3 py-2.5">ผู้เทียบ / เหตุผล</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100 font-num">
+                ${lines.slice(0, 300).map(r => {
+                  const m = getLdStatusMeta(r.status);
+                  const isClosed = String(r.status).toUpperCase() !== 'PENDING';
+                  return `
+                    <tr class="hover:bg-slate-50">
+                      <td class="px-3 py-2"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${m.cls}">${esc(r.status)}</span></td>
+                      <td class="px-3 py-2 font-bold text-slate-800">${esc(r.truckId || '-')}</td>
+                      <td class="px-3 py-2">${esc(r.planDate || '-')}</td>
+                      <td class="px-3 py-2 font-bold text-sky-700">${esc(r.delivery)}</td>
+                      <td class="px-3 py-2 font-bold">${esc(r.material)}</td>
+                      <td class="px-3 py-2 max-w-[220px] truncate" title="${esc(r.itemDescription)}">${esc(r.itemDescription)}</td>
+                      <td class="px-3 py-2 text-right font-bold">${fmtNum(r.deliveryQty)}</td>
+                      <td class="px-3 py-2 text-right font-bold ${isClosed ? 'text-blue-700' : 'text-slate-400'}">${isClosed ? fmtNum(r.actualQty) : '-'}</td>
+                      <td class="px-3 py-2 text-right font-bold ${!isClosed ? 'text-slate-400' : Number(r.diffQty) === 0 ? 'text-emerald-600' : 'text-rose-600'}">${isClosed ? (Number(r.diffQty) > 0 ? '+' : '') + fmtNum(r.diffQty) : '-'}</td>
+                      <td class="px-3 py-2 text-right">${Number(r.netWeight || 0).toLocaleString('th-TH', { maximumFractionDigits: 2 })}</td>
+                      <td class="px-3 py-2">${esc(r.soldToName || '-')}</td>
+                      <td class="px-3 py-2">${esc(r.shipToName || '-')}</td>
+                      <td class="px-3 py-2">${esc(r.refDocument || '-')}</td>
+                      <td class="px-3 py-2">${esc(r.verifiedBy || '-')} ${r.varianceReason ? `(${esc(r.varianceReason)})` : ''}</td>
+                    </tr>`;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+          ${lines.length > 300 ? `<p class="text-[11px] text-center text-slate-400">แสดง 300 จากทั้งหมด ${fmtNum(lines.length)} รายการ — กด Export รายงาน LD เพื่อดูครบทุกแถว</p>` : ''}`;
+      }
+    }
+
+    async function deleteLdTrip(tripKey, truckId) {
+      const ok = await showConfirm(`ต้องการลบรายการ LD ที่ยัง PENDING ของรถ "${truckId}" ใช่หรือไม่? (รายการที่เทียบปิดงานไปแล้วจะไม่ถูกลบ)`, 'ยืนยันลบเที่ยวรถ LD');
+      if (!ok) return;
+
+      if (!state.apiUrl) {
+        const before = state.ldPlans.length;
+        state.ldPlans = state.ldPlans.filter(ld => !(ld.tripKey === tripKey && String(ld.status).toUpperCase() === 'PENDING'));
+        const removed = before - state.ldPlans.length;
+        state.pendingTrips = rebuildLocalPendingTrips(state.ldPlans);
+        saveLocalDemoData();
+        refreshAllViews();
+        return showToast(`ลบรายการ LD เรียบร้อย (${removed} แถว)`, 'success');
+      }
+
+      setLoading(true, 'กำลังลบรายการ LD...');
+      try {
+        const res = await apiPost({
+          action: 'deleteLdTrip',
+          auth: { username: state.session.username, token: state.session.token },
+          tripKey,
+          deliveries: []
+        });
+        if (res.status !== 'ok') throw new Error(res.message || 'ลบรายการไม่สำเร็จ');
+        applyServerPayload(res);
+        updateSyncHeader();
+        refreshAllViews();
+        showToast(`ลบรายการ LD เรียบร้อย (${fmtNum(res.deletedCount || 0)} แถว)`, 'success');
+      } catch (err) {
+        showToast(err.message, 'error');
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    function exportLdExcel() {
+      if (typeof XLSX === 'undefined') return showToast('กำลังโหลดตัวสร้าง Excel กรุณาลองอีกครั้ง', 'warn');
+      const { lines, trips } = getFilteredLdData();
+      const wb = XLSX.utils.book_new();
+
+      const tripRows = trips.map(t => ({
+        'แผนโหลด (Plan Date)': t.planDate,
+        'ทะเบียนรถ (Means of Trans. ID)': t.truckId,
+        'สถานะเที่ยวรถ': t.overallStatus,
+        'จำนวน Delivery': t.deliveries.length,
+        'เลข Delivery ทั้งหมด': t.deliveries.join(', '),
+        'ร้านค้า/ปลายทาง': t.customers.join(', '),
+        'จำนวนรายการ (Lines)': t.lines.length,
+        'ยอดตามแผน (EA)': t.planQty,
+        'ยอดจ่ายจริง (EA)': t.actualQty,
+        'ส่วนต่าง (EA)': t.actualQty - t.planQty,
+        'น้ำหนักตามแผน (ตัน)': Number(t.netWeightTon.toFixed(3)),
+        'จำนวนครั้งตรวจเทียบ': t.verifyAttempts,
+        'ผู้ตรวจเทียบ': t.verifiedBy,
+        'เวลาปิดงาน': t.verifiedAt,
+        'เหตุผลส่วนต่าง': t.varianceReason,
+        'Batch_Ref': t.batchRefList.join(', ')
+      }));
+
+      const lineRows = lines.map(r => ({
+        'Delivery': r.delivery,
+        'Act. Gds Mvmnt Date': r.actGdsDate,
+        'Sold-to Party': r.soldToParty,
+        'Sold-to Party Name': r.soldToName,
+        'Ship-to Party': r.shipToParty,
+        'Name ship-to party': r.shipToName,
+        'Material': r.material,
+        'Item Description': r.itemDescription,
+        'Delivery Quantity': r.deliveryQty,
+        'Sales Unit': r.salesUnit,
+        'Net Weight (kg)': r.netWeight,
+        'Means of Trans. ID': r.truckId,
+        'Transptn Plang Date': r.transptnPlanDate,
+        'Reference Document': r.refDocument,
+        'Plan_Date': r.planDate,
+        'Status': r.status,
+        'Actual_Qty': r.actualQty,
+        'Diff_Qty': r.diffQty,
+        'Verify_Attempts': r.verifyAttempts,
+        'Variance_Reason': r.varianceReason,
+        'Verified_By': r.verifiedBy,
+        'Verified_At': r.verifiedAt,
+        'Uploaded_By': r.uploadedBy,
+        'Batch_Ref': r.batchRef
+      }));
+
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(tripRows.length ? tripRows : [{ 'หมายเหตุ': 'ไม่มีข้อมูล' }]), '1_LD_Trip_Summary');
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(lineRows.length ? lineRows : [{ 'หมายเหตุ': 'ไม่มีข้อมูล' }]), '2_LD_All_Lines');
+      XLSX.writeFile(wb, `Logistic_LD_Report_${todayStr()}.xlsx`);
+      showToast('ส่งออกรายงาน LD (2 ชีต) เป็น Excel เรียบร้อย', 'success');
     }
 
     /* ==================== STOCK IN SUB-TABS & DATE HISTORY ==================== */
