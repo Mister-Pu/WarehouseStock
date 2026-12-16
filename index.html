@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Smart Warehouse v3.0.0-p2 — Mobile Stock System</title>
+  <title>Smart Warehouse v3.0.0-p3 — Mobile Stock System</title>
 
   <meta name="theme-color" content="#0f172a" />
   <meta name="mobile-web-app-capable" content="yes" />
@@ -192,7 +192,7 @@
         <div>
           <h1 class="text-2xl font-extrabold tracking-tight">Smart Warehouse</h1>
           <div class="flex items-center justify-center gap-2 mt-1">
-            <span class="app-version-text font-num text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-sky-500/25 text-sky-200 border border-sky-400/30">v3.0.0-p2</span>
+            <span class="app-version-text font-num text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-sky-500/25 text-sky-200 border border-sky-400/30">v3.0.0-p3</span>
             <span id="login-mode-badge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-500/25 text-amber-200 border border-amber-400/30">โหมดทดสอบ (Local)</span>
           </div>
         </div>
@@ -258,7 +258,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-1.5 flex-wrap">
             <span class="font-extrabold text-sm tracking-tight truncate">Smart Warehouse</span>
-            <span class="app-version-text font-num text-[10px] font-bold px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-400/30">v3.0.0-p2</span>
+            <span class="app-version-text font-num text-[10px] font-bold px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-400/30">v3.0.0-p3</span>
             <span id="header-gs-badge" class="hidden font-num text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">GS</span>
           </div>
           <div class="flex items-center gap-1.5 text-[11px] text-slate-400 truncate">
@@ -349,7 +349,7 @@
               <span id="home-pending-trips-pill" class="whitespace-nowrap truncate font-num text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-orange-600/85 text-white">จ่ายหลายสินค้า</span>
             </div>
             <h2 class="text-xl sm:text-2xl font-extrabold text-white banner-text-shadow leading-tight truncate">3. Stock Out</h2>
-            <p class="text-xs sm:text-sm text-white/95 font-medium banner-text-shadow leading-snug banner-desc-clamp">จ่ายสินค้าออกหลายรายการ • รองรับตรวจเทียบใบ LD (Phase 3)</p>
+            <p class="text-xs sm:text-sm text-white/95 font-medium banner-text-shadow leading-snug banner-desc-clamp">จ่ายสินค้าออกหลายรายการ • ตรวจเทียบใบ LD แบบปิดเฉลย (Blind Check)</p>
           </div>
           <div class="w-9 h-9 rounded-full bg-black/35 border border-white/30 text-white flex items-center justify-center shrink-0 backdrop-blur-xs group-hover:translate-x-0.5 transition">
             <i class="fa-solid fa-chevron-right text-sm"></i>
@@ -631,24 +631,203 @@
       <div id="bal-list" class="space-y-2.5"></div>
     </section>
 
-    <!-- ==================== VIEW 4: STOCK OUT (CUSTOMERS REMOVED — READY FOR PHASE 3 BLIND LD) ==================== -->
+    <!-- ==================== VIEW 4: STOCK OUT (PHASE 3 — BLIND LD VERIFICATION 3 STEPS) ==================== -->
     <section id="view-stock-out" class="hidden space-y-4">
-      <div class="bg-orange-600 text-white rounded-xl p-4 shadow-md flex items-center justify-between">
+      <!-- Top Header -->
+      <div class="bg-orange-600 text-white rounded-xl p-4 shadow-md flex items-center justify-between gap-2">
         <div>
-          <p class="text-[11px] font-bold uppercase tracking-wider text-orange-100">Part 3 • Dispatch</p>
+          <p class="text-[11px] font-bold uppercase tracking-wider text-orange-100">Part 3 • Dispatch & Blind Check</p>
           <h2 class="text-xl font-extrabold">จ่ายสินค้าออก (Stock Out)</h2>
         </div>
-        <button onclick="openScanner('stock-out')" class="px-3.5 py-2 rounded-xl bg-white text-orange-700 font-bold text-xs shadow flex items-center gap-1.5 active:scale-95">
+        <button onclick="openScanner('stock-out')" class="px-3.5 py-2 rounded-xl bg-white text-orange-700 font-bold text-xs shadow flex items-center gap-1.5 active:scale-95 shrink-0">
           <i class="fa-solid fa-camera"></i> สแกนบาร์โค้ด
         </button>
       </div>
 
-      <!-- Dispatch Header (Free-text destination, Customers DB removed) -->
-      <div class="bg-white rounded-xl p-4 shadow-sm border border-slate-200 grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <div>
-          <label class="block text-xs font-bold text-slate-600 mb-1">วันที่จ่ายออก (Date Issue)</label>
-          <input id="out-date" type="date" class="w-full px-3 py-2 rounded-lg bg-slate-50 border border-slate-200 text-sm font-semibold font-num" />
+      <!-- 3-Step Blind Verification Progress Stepper -->
+      <div class="bg-white rounded-xl px-3.5 py-2.5 border border-slate-200 shadow-xs flex items-center justify-between gap-1 text-[11px] font-extrabold">
+        <button type="button" onclick="setOutStep(1)" id="out-stepper-1" class="text-orange-600 flex items-center gap-1 truncate">
+          <span class="w-5 h-5 rounded-full bg-orange-600 text-white text-[10px] font-num flex items-center justify-center shrink-0">1</span>
+          <span class="truncate">คีย์ของขึ้นรถ</span>
+        </button>
+        <i class="fa-solid fa-chevron-right text-slate-300 text-[10px] shrink-0"></i>
+        <button type="button" onclick="goToOutStep2()" id="out-stepper-2" class="text-slate-400 flex items-center gap-1 truncate">
+          <span class="w-5 h-5 rounded-full bg-slate-200 text-slate-600 text-[10px] font-num flex items-center justify-center shrink-0">2</span>
+          <span class="truncate">เลือกรถตรวจ LD</span>
+        </button>
+        <i class="fa-solid fa-chevron-right text-slate-300 text-[10px] shrink-0"></i>
+        <span id="out-stepper-3" class="text-slate-400 flex items-center gap-1 truncate">
+          <span class="w-5 h-5 rounded-full bg-slate-200 text-slate-600 text-[10px] font-num flex items-center justify-center shrink-0">3</span>
+          <span class="truncate">ผลเทียบ & ตัดสต็อก</span>
+        </span>
+      </div>
+
+      <!-- ==================== STEP 1: BLIND ENTRY (NO LD ITEMS SHOWN) ==================== -->
+      <div id="out-step-1" class="space-y-4">
+        <div class="bg-slate-900 text-slate-100 rounded-xl px-3.5 py-2.5 flex items-center gap-2.5 text-xs shadow-xs">
+          <i class="fa-solid fa-eye-slash text-sky-400 text-base shrink-0"></i>
+          <span><strong>Blind Check:</strong> คีย์รายการของจริงที่ขึ้นรถให้ครบก่อน ระบบจะยังไม่แสดงรายการในใบ LD จนกว่าจะกดตรวจเทียบในขั้นที่ 2</span>
         </div>
+
+        <!-- Dispatch Header -->
+        <div class="bg-white rounded-xl p-4 shadow-sm border border-slate-200 grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">วันที่จ่ายออก (Date Issue)</label>
+            <input id="out-date" type="date" class="w-full px-3 py-2 rounded-lg bg-slate-50 border border-slate-200 text-sm font-semibold font-num" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">เลขใบส่ง / อ้างอิง (Batch Ref)</label>
+            <input id="out-batch-ref" type="text" placeholder="เว้นว่างระบบสร้างอัตโนมัติ (DO-...)" class="w-full px-3 py-2 rounded-lg bg-slate-50 border border-slate-200 text-sm font-semibold" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">ปลายทาง / ร้านค้า <span class="font-normal text-slate-400">(ดึงจาก LD อัตโนมัติหากเทียบ)</span></label>
+            <input id="out-customer" type="text" placeholder="พิมพ์ชื่อปลายทาง (กรณีไม่เทียบ LD)..." class="w-full px-3 py-2 rounded-lg bg-slate-50 border border-slate-200 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">หมายเหตุ (Note)</label>
+            <input id="out-note" type="text" placeholder="เช่น โหลดช่อง 2 / หมายเหตุเพิ่มเติม..." class="w-full px-3 py-2 rounded-lg bg-slate-50 border border-slate-200 text-sm" />
+          </div>
+        </div>
+
+        <!-- Product Search & FIFO Lot Picker -->
+        <div class="bg-white rounded-xl p-4 shadow-sm border border-slate-200 space-y-3">
+          <label class="block text-xs font-bold text-slate-600">ค้นหาสินค้าที่โหลดขึ้นรถ (Material / Barcode / ชื่อสินค้า)</label>
+          <div class="relative">
+            <i class="fa-solid fa-magnifying-glass text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 text-sm"></i>
+            <input id="out-search" type="text" oninput="renderSearchDropdown('out')" onfocus="renderSearchDropdown('out')" placeholder="พิมพ์รหัส หรือกดปุ่มสแกนด้านบน..."
+              class="w-full pl-9 pr-9 py-2.5 rounded-lg bg-slate-50 border border-slate-200 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-orange-500" />
+            <button type="button" onclick="clearSelectedItem('out')" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
+              <i class="fa-solid fa-xmark"></i>
+            </button>
+            <div id="out-dropdown" class="hidden absolute z-30 left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-xl max-h-60 overflow-y-auto divide-y divide-slate-100"></div>
+          </div>
+
+          <div id="out-selected-card" class="hidden bg-orange-50 border border-orange-200 rounded-xl p-3 text-xs space-y-2">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <span id="out-sel-mat" class="font-num font-extrabold text-orange-800 text-sm"></span>
+                <span id="out-sel-bar" class="font-num text-orange-700 ml-2"></span>
+              </div>
+              <span id="out-sel-conv" class="font-num bg-white text-orange-700 px-2 py-0.5 rounded border border-orange-200 font-bold"></span>
+            </div>
+            <p id="out-sel-desc" class="font-semibold text-slate-700"></p>
+            <div>
+              <label class="block text-[11px] font-bold text-orange-900 mb-1"><i class="fa-solid fa-layer-group mr-1"></i>เลือกล็อตที่ต้องการตัด (FIFO — เก่าสุดอยู่บน)</label>
+              <select id="out-lot-select" class="w-full px-2.5 py-2 rounded-lg bg-white border border-orange-300 text-xs font-bold font-num text-slate-800"></select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2.5">
+            <div>
+              <label class="block text-[11px] font-bold text-slate-500 mb-1">Pallet</label>
+              <input id="out-pallet" type="number" min="0" step="1" value="0" oninput="calcQty('out')" class="w-full px-3 py-2 rounded-lg bg-slate-50 border border-slate-200 text-center font-num font-bold text-base" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-500 mb-1">Pack</label>
+              <input id="out-pack" type="number" min="0" step="1" value="0" oninput="calcQty('out')" class="w-full px-3 py-2 rounded-lg bg-slate-50 border border-slate-200 text-center font-num font-bold text-base" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-500 mb-1">เศษ (แผ่น)</label>
+              <input id="out-ea" type="number" min="0" step="1" value="0" oninput="calcQty('out')" class="w-full px-3 py-2 rounded-lg bg-slate-50 border border-slate-200 text-center font-num font-bold text-base" />
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between bg-slate-900 text-white rounded-xl px-4 py-3">
+            <span class="text-xs font-bold text-slate-300">ยอดจ่ายรายการนี้</span>
+            <div class="text-right font-num">
+              <span class="text-xl font-extrabold text-orange-400"><span id="out-total-ea">0</span> <span class="text-xs font-normal text-slate-300">แผ่น</span></span>
+              <span id="out-total-ton" class="block text-[11px] text-slate-400">0.00 ตัน</span>
+            </div>
+          </div>
+
+          <button onclick="addToCart('out')" class="w-full py-2.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-bold text-sm shadow flex items-center justify-center gap-2">
+            <i class="fa-solid fa-cart-plus"></i> เพิ่มลงตะกร้าของขึ้นรถ
+          </button>
+        </div>
+
+        <!-- Stock Out Cart & Step Actions -->
+        <div class="bg-white rounded-xl p-4 shadow-sm border border-slate-200 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="font-extrabold text-sm text-slate-800">
+              <i class="fa-solid fa-truck-ramp-box text-orange-600 mr-1.5"></i>ตะกร้าของขึ้นรถ (<span id="out-cart-count" class="font-num">0</span> รายการ • <span id="out-cart-total-ton" class="font-num text-orange-600">0.00 ตัน</span>)
+            </h3>
+            <button onclick="clearCart('out')" class="text-xs font-bold text-rose-500 hover:underline shrink-0">ล้างตะกร้า</button>
+          </div>
+
+          <div id="out-cart-list" class="space-y-2 text-xs text-slate-500">
+            <div class="text-center py-4 text-slate-400">ยังไม่มีรายการในตะกร้า</div>
+          </div>
+
+          <div class="space-y-2 pt-1">
+            <button id="out-goto-ld-btn" onclick="goToOutStep2()" disabled
+              class="w-full py-3 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:bg-slate-300 text-white font-extrabold text-sm shadow-lg flex items-center justify-center gap-2">
+              <i class="fa-solid fa-clipboard-check text-sky-400"></i> คีย์ครบแล้ว → เลือกทะเบียนรถเทียบใบ LD
+            </button>
+            <button id="out-no-ld-btn" onclick="openUnverifiedOutModal()" disabled
+              class="w-full py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 disabled:opacity-50 border border-amber-300 text-amber-800 font-bold text-xs flex items-center justify-center gap-1.5">
+              <i class="fa-solid fa-triangle-exclamation text-amber-600"></i> หรือ ตัดสต็อกโดยไม่เทียบ LD (บันทึกแจ้งเตือน)
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== STEP 2: SELECT TRUCK & DELIVERIES (BLIND — NO ITEMS/QTY) ==================== -->
+      <div id="out-step-2" class="hidden space-y-4">
+        <div class="bg-slate-900 text-white rounded-xl p-4 shadow-md space-y-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-sky-300">Step 2 • Select Pending Truck</span>
+            <button type="button" onclick="setOutStep(1)" class="text-xs font-bold text-orange-300 hover:underline">
+              <i class="fa-solid fa-arrow-left mr-1"></i>กลับไปแก้ตะกร้า
+            </button>
+          </div>
+          <h3 class="text-lg font-extrabold">เลือกทะเบียนรถเพื่อตรวจเทียบเอกสาร LD</h3>
+          <p id="out-step2-summary" class="text-xs text-slate-300 font-num"></p>
+        </div>
+
+        <div class="bg-white rounded-xl p-4 shadow-sm border border-slate-200 space-y-3.5">
+          <div class="flex items-center justify-between gap-2">
+            <label class="block text-xs font-extrabold text-slate-700"><i class="fa-solid fa-truck text-sky-600 mr-1.5"></i>เลือกทะเบียนรถ (เฉพาะเที่ยวที่ยัง PENDING)</label>
+            <button type="button" onclick="syncFromServer(true)" class="text-[11px] font-bold text-sky-600 hover:underline">
+              <i class="fa-solid fa-rotate mr-1"></i>รีเฟรชรายการรถ
+            </button>
+          </div>
+
+          <select id="out-ld-trip-select" onchange="onOutTripChange()"
+            class="w-full px-3 py-2.5 rounded-xl bg-sky-50 border border-sky-300 text-sm font-extrabold font-num text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500">
+            <option value="">-- เลือกทะเบียนรถ --</option>
+          </select>
+
+          <div id="out-ld-empty-notice" class="hidden p-4 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800 text-center space-y-1">
+            <p class="font-extrabold"><i class="fa-solid fa-circle-info mr-1"></i>ยังไม่มีเที่ยวรถ LD ที่รอเทียบ (PENDING)</p>
+            <p class="text-[11px]">แจ้งทีม Logistic อัปโหลดเอกสาร LD ก่อน หรือกลับไปเลือก "ตัดสต็อกโดยไม่เทียบ LD"</p>
+          </div>
+
+          <!-- Deliveries Checkbox List (Strictly Blind: shows ONLY Delivery No. & Ship-to/Sold-to) -->
+          <div id="out-ld-deliveries-wrap" class="hidden bg-slate-50 rounded-xl p-3 border border-slate-200 space-y-2.5">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <span class="text-xs font-extrabold text-slate-700">เลือก Delivery ที่รถคันนี้รับ <span class="font-normal text-slate-400">(ปิดข้อมูลสินค้าและจำนวน)</span></span>
+              <div class="flex gap-2 text-[11px] font-bold">
+                <button type="button" onclick="toggleAllOutDeliveries(true)" class="text-sky-600 hover:underline">เลือกทั้งคัน</button>
+                <span class="text-slate-300">|</span>
+                <button type="button" onclick="toggleAllOutDeliveries(false)" class="text-slate-500 hover:underline">ล้างติ๊ก</button>
+              </div>
+            </div>
+            <div id="out-ld-deliveries-list" class="space-y-1.5"></div>
+          </div>
+
+          <button id="out-verify-btn" onclick="runBlindLdVerify(false)" disabled
+            class="w-full py-3 rounded-xl bg-sky-600 hover:bg-sky-700 disabled:bg-slate-300 text-white font-extrabold text-sm shadow-lg flex items-center justify-center gap-2">
+            <i class="fa-solid fa-magnifying-glass-check"></i> ตรวจสอบเทียบกับเอกสาร LD (Verify)
+          </button>
+        </div>
+      </div>
+
+      <!-- ==================== STEP 3: VERIFICATION RESULT (STRICT BLIND OPTION 1) ==================== -->
+      <div id="out-step-3" class="hidden space-y-4">
+        <div id="out-verify-result-box" class="space-y-3"></div>
+      </div>
+    </section>
+
     <!-- ==================== VIEW 5: LOGISTIC LD (PHASE 2 FULL FEATURE) ==================== -->
     <section id="view-logistic" class="hidden space-y-4">
       <!-- Top Banner -->
@@ -1138,9 +1317,38 @@
     </div>
   </div>
 
-  <!-- ==================== APPLICATION SCRIPT (v3.0.0-p2) ==================== -->
+  <!-- ==================== UNVERIFIED STOCK OUT WARNING MODAL ==================== -->
+  <div id="unverified-out-modal" class="hidden fixed inset-0 z-[91] bg-slate-900/65 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 space-y-3.5 shadow-2xl border-2 border-amber-400">
+      <div class="flex items-start gap-3">
+        <div class="w-10 h-10 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center shrink-0 text-lg">
+          <i class="fa-solid fa-triangle-exclamation"></i>
+        </div>
+        <div class="min-w-0">
+          <h3 class="font-extrabold text-base text-slate-800">แจ้งเตือน: ตัดสต็อกโดยไม่เทียบ LD</h3>
+          <p class="text-xs text-slate-600 mt-0.5">รายการนี้จะถูกบันทึกสถานะ <strong class="text-rose-600">LD_Verified = NO</strong> ลงในรายงานตรวจสอบ</p>
+        </div>
+      </div>
+      <div class="space-y-2 text-xs">
+        <div>
+          <label class="font-bold text-slate-600">ทะเบียนรถ (ถ้ามี)</label>
+          <input id="unverified-truck-id" type="text" placeholder="เช่น สร70-3128" class="w-full mt-1 px-2.5 py-2 rounded-lg border bg-slate-50 font-num" />
+        </div>
+        <div>
+          <label class="font-bold text-slate-600">เหตุผลที่ไม่เทียบใบ LD *</label>
+          <input id="unverified-out-reason" type="text" placeholder="เช่น ส่งด่วนหน้างาน / ลูกค้ามารับเองไม่มีใบ LD..." class="w-full mt-1 px-2.5 py-2 rounded-lg border border-amber-300 bg-amber-50/50" />
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-1">
+        <button type="button" onclick="closeModal('unverified-out-modal')" class="px-4 py-2 rounded-lg bg-slate-100 text-slate-600 font-bold text-xs">ยกเลิก</button>
+        <button type="button" onclick="confirmUnverifiedStockOut()" class="px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-extrabold text-xs">ยืนยันตัดสต็อกไม่เทียบ LD</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== APPLICATION SCRIPT (v3.0.0-p3) ==================== -->
   <script>
-    const APP_VERSION = 'v3.0.0-p2';
+    const APP_VERSION = 'v3.0.0-p3';
     const LS_API = 'wh_api_url';
     const LS_SESSION = 'wh_session_v2';
     const LS_LOCAL_DATA = 'wh_local_db_v3';
@@ -1265,6 +1473,14 @@
       reportSelectedMat: '',
       selected: { in: null, out: null },
       cart: { in: [], out: [] },
+      outBlind: {
+        step: 1,
+        tripKey: '',
+        selectedDeliveries: [],
+        verifyAttempts: 0,
+        lastResult: null,
+        overrideRevealed: false
+      },
       scannerTarget: null,
       codeReader: null,
       deferredInstallPrompt: null
@@ -1555,6 +1771,8 @@
     function logout() {
       state.session = null;
       localStorage.removeItem(LS_SESSION);
+      $('ld-import-alert')?.classList.add('hidden');
+      resetOutBlindState();
       $('auth-screen').classList.remove('hidden');
       $('login-password').value = '';
       showToast('ออกจากระบบแล้ว', 'info');
@@ -1653,6 +1871,7 @@
 
       populateReportFilterOptions();
       if (state.view === 'stock-in' && state.stockInTab === 'history') renderStockInHistory();
+      if (state.view === 'stock-out') { renderCart('out'); renderOutTripOptions(); }
       if (state.view === 'balance') renderBalance();
       if (state.view === 'logistic') renderLogistic();
       if (state.view === 'report') renderReport();
@@ -1733,20 +1952,23 @@
       }]);
       XLSX.utils.book_append_sheet(wb, ws, 'LD_Data');
       XLSX.writeFile(wb, `LD_Upload_Template_${todayStr()}.xlsx`);
-      showToast('ดาวน์โหลดไฟล์ตัวอย่าง LD 14 คอลัมน์เรียบร้อย', 'success');
+      showToast('ดาวน์โหลดไฟล์ตัวอย่าง LD เรียบร้อย', 'success');
     }
 
-    function pickLdCol(row, aliases) {
+    function pickLdCol(row, aliases, excludeWords = []) {
       const keys = Object.keys(row);
+      const isExcluded = k => excludeWords.some(w => k.toLowerCase().includes(w));
       for (const alias of aliases) {
         const target = alias.toLowerCase().replace(/\s+/g, ' ').trim();
         for (const k of keys) {
+          if (isExcluded(k)) continue;
           if (k.toLowerCase().replace(/\s+/g, ' ').trim() === target) return row[k];
         }
       }
       for (const alias of aliases) {
         const target = alias.toLowerCase().replace(/[^a-z0-9]/g, '');
         for (const k of keys) {
+          if (isExcluded(k)) continue;
           if (k.toLowerCase().replace(/[^a-z0-9]/g, '').includes(target)) return row[k];
         }
       }
@@ -1792,8 +2014,8 @@
         const rows = XLSX.utils.sheet_to_json(sheet, { defval: '' });
 
         const items = rows.map(r => {
-          const delivery = String(pickLdCol(r, ['Delivery', 'Delivery No']) || '').trim();
-          const material = String(pickLdCol(r, ['Material', 'Mat No', 'Material No']) || '').trim();
+          const delivery = String(pickLdCol(r, ['Delivery', 'Delivery No'], ['qty', 'quantity', 'date']) || '').trim();
+          const material = String(pickLdCol(r, ['Material', 'Mat No', 'Material No'], ['date', 'avail', 'desc']) || '').trim();
           const qtyRaw = String(pickLdCol(r, ['Delivery Quantity', 'Delivery Qty', 'Quantity']) || '0').replace(/,/g, '').trim();
           const weightRaw = String(pickLdCol(r, ['Net Weight', 'Weight']) || '0').replace(/,/g, '').trim();
           return {
@@ -2494,6 +2716,10 @@
         }
       }
       state.cart[mode].push(item);
+      if (mode === 'out') {
+        state.outBlind.lastResult = null;
+        state.outBlind.overrideRevealed = false;
+      }
       renderCart(mode);
       clearSelectedItem(mode);
       showToast('เพิ่มลงตะกร้าแล้ว', 'success');
@@ -2501,23 +2727,44 @@
 
     function removeFromCart(mode, idx) {
       state.cart[mode].splice(idx, 1);
+      if (mode === 'out') {
+        state.outBlind.lastResult = null;
+        state.outBlind.overrideRevealed = false;
+      }
       renderCart(mode);
     }
 
     function clearCart(mode) {
       state.cart[mode] = [];
+      if (mode === 'out') resetOutBlindState();
       renderCart(mode);
     }
 
     function renderCart(mode) {
       const list = state.cart[mode];
-      $(mode + '-cart-count').textContent = list.length;
-      $(mode + '-submit-btn').disabled = list.length === 0;
+      const countEl = $(mode + '-cart-count');
+      if (countEl) countEl.textContent = list.length;
+
+      if (mode === 'in') {
+        const subBtn = $('in-submit-btn');
+        if (subBtn) subBtn.disabled = list.length === 0;
+      } else {
+        const totalTon = list.reduce((s, it) => s + calcTons(it.material, it.totalEa), 0);
+        const tonEl = $('out-cart-total-ton');
+        if (tonEl) tonEl.textContent = `${fmtTon(totalTon)} ตัน`;
+        const goLdBtn = $('out-goto-ld-btn');
+        const noLdBtn = $('out-no-ld-btn');
+        if (goLdBtn) goLdBtn.disabled = list.length === 0;
+        if (noLdBtn) noLdBtn.disabled = list.length === 0;
+      }
+
+      const listEl = $(mode + '-cart-list');
+      if (!listEl) return;
       if (!list.length) {
-        $(mode + '-cart-list').innerHTML = '<div class="text-center py-4 text-slate-400">ยังไม่มีรายการในตะกร้า</div>';
+        listEl.innerHTML = '<div class="text-center py-4 text-slate-400">ยังไม่มีรายการในตะกร้า</div>';
         return;
       }
-      $(mode + '-cart-list').innerHTML = list.map((it, idx) => `
+      listEl.innerHTML = list.map((it, idx) => `
         <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
           <div class="min-w-0">
             <div class="font-num font-extrabold text-slate-800">${esc(it.material)} ${it.negativeFlag==='YES'?'<span class="text-[10px] bg-rose-100 text-rose-700 px-1.5 py-0.5 rounded">ติดลบ</span>':''}</div>
@@ -2528,73 +2775,657 @@
         </div>`).join('');
     }
 
-    async function submitCart(mode) {
-      const list = state.cart[mode];
-      if (!list.length) return;
+    /* ==================== PHASE 3: BLIND LD VERIFICATION FLOW (STOCK OUT) ==================== */
+    function resetOutBlindState() {
+      state.outBlind = {
+        step: 1,
+        tripKey: '',
+        selectedDeliveries: [],
+        verifyAttempts: 0,
+        lastResult: null,
+        overrideRevealed: false
+      };
+      setOutStep(1);
+    }
 
-      const nowStr = `${todayStr()} ${new Date().toTimeString().slice(0,8)}`;
-      const batchRef = $(mode + '-batch-ref').value.trim() || `${mode==='in'?'GR':'DO'}-${todayStr().replace(/-/g,'')}-${String(Date.now()).slice(-4)}`;
-      const note = $(mode + '-note').value.trim();
-
-      const entries = list.map((it, i) => {
-        const tsId = `${mode==='in'?'IN':'OUT'}-${Date.now()}-${i+1}`;
-        if (mode === 'in') {
-          return {
-            txId: tsId, timestamp: nowStr, material: it.material, barcode: it.barcode, description: it.description,
-            pallet: it.pallet, pack: it.pack, ea: it.ea, totalEa: it.totalEa,
-            dateReceive: $('in-date').value || todayStr(), note, batchRef, operator: state.session.displayName
-          };
-        } else {
-          const dateIssue = $('out-date').value || todayStr();
-          return {
-            txId: tsId, timestamp: nowStr, lotId: it.lotId, material: it.material, barcode: it.barcode, description: it.description,
-            pallet: it.pallet, pack: it.pack, ea: it.ea, totalEa: it.totalEa,
-            dateReceive: it.dateReceive, dateIssue, agingDays: diffDays(it.dateReceive, dateIssue),
-            customer: $('out-customer').value.trim(), note, batchRef,
-            negativeFlag: it.negativeFlag, negativeLog: it.negativeLog, operator: state.session.displayName
-          };
-        }
+    function setOutStep(step) {
+      state.outBlind.step = step;
+      [1, 2, 3].forEach(n => {
+        const pane = $('out-step-' + n);
+        if (pane) pane.classList.toggle('hidden', n !== step);
       });
 
-      if (!state.apiUrl) {
-        entries.forEach(en => {
-          if (mode === 'in') {
-            let lot = state.lots.find(l => l.material === en.material && l.dateReceive === en.dateReceive);
-            if (lot) lot.qtyBalance += en.totalEa;
-            else state.lots.push({ lotId: 'LOT-' + Date.now() + Math.random().toString(36).slice(2,5), material: en.material, barcode: en.barcode, description: en.description, dateReceive: en.dateReceive, qtyBalance: en.totalEa, lastIssueDate: '' });
-            state.transactions.unshift({ ...en, type: 'IN', lotId: lot?.lotId || '' });
-          } else {
-            let lot = state.lots.find(l => l.lotId === en.lotId);
-            if (lot) { lot.qtyBalance -= en.totalEa; lot.lastIssueDate = en.dateIssue; }
-            else state.lots.push({ lotId: 'LOT-NEG-' + Date.now(), material: en.material, barcode: en.barcode, description: en.description, dateReceive: en.dateIssue, qtyBalance: -en.totalEa, lastIssueDate: en.dateIssue });
-            state.transactions.unshift({ ...en, type: 'OUT', ldVerified: 'NO' });
-          }
-        });
-        saveLocalDemoData();
-        clearCart(mode);
-        refreshAllViews();
-        showToast(`บันทึก${mode==='in'?'รับเข้า':'จ่ายออก'}สำเร็จ (${entries.length} รายการ)`, 'success');
+      const s1 = $('out-stepper-1'), s2 = $('out-stepper-2'), s3 = $('out-stepper-3');
+      if (s1 && s2 && s3) {
+        const badgeHtml = (num, active, done) =>
+          `<span class="w-5 h-5 rounded-full ${done ? 'bg-emerald-600 text-white' : active ? (num === 1 ? 'bg-orange-600' : num === 2 ? 'bg-sky-600' : 'bg-slate-900') + ' text-white' : 'bg-slate-200 text-slate-600'} text-[10px] font-num flex items-center justify-center shrink-0">${done ? '<i class="fa-solid fa-check text-[9px]"></i>' : num}</span>`;
+        s1.className = `${step === 1 ? 'text-orange-600' : 'text-emerald-600'} flex items-center gap-1 truncate`;
+        s1.innerHTML = `${badgeHtml(1, step === 1, step > 1)}<span class="truncate">คีย์ของขึ้นรถ</span>`;
+        s2.className = `${step === 2 ? 'text-sky-600' : step > 2 ? 'text-emerald-600' : 'text-slate-400'} flex items-center gap-1 truncate`;
+        s2.innerHTML = `${badgeHtml(2, step === 2, step > 2)}<span class="truncate">เลือกรถตรวจ LD</span>`;
+        s3.className = `${step === 3 ? 'text-slate-900' : 'text-slate-400'} flex items-center gap-1 truncate`;
+        s3.innerHTML = `${badgeHtml(3, step === 3, false)}<span class="truncate">ผลเทียบ & ตัดสต็อก</span>`;
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function goToOutStep2() {
+      if (!state.cart.out.length) return showToast('กรุณาคีย์รายการสินค้าขึ้นรถอย่างน้อย 1 รายการก่อน', 'warn');
+      const totalEa = state.cart.out.reduce((s, it) => s + Number(it.totalEa || 0), 0);
+      const totalTon = state.cart.out.reduce((s, it) => s + calcTons(it.material, it.totalEa), 0);
+      const uniqueMats = new Set(state.cart.out.map(it => it.material)).size;
+      $('out-step2-summary').textContent = `ตะกร้าของคุณ: ${uniqueMats} SKU (${state.cart.out.length} แถว) • รวม ${fmtNum(totalEa)} แผ่น (${fmtTon(totalTon)} ตัน)`;
+      renderOutTripOptions();
+      setOutStep(2);
+    }
+
+    function renderOutTripOptions() {
+      const sel = $('out-ld-trip-select');
+      const emptyBox = $('out-ld-empty-notice');
+      if (!sel) return;
+      const trips = state.pendingTrips || [];
+      if (!trips.length) {
+        sel.innerHTML = `<option value="">-- ไม่มีทะเบียนรถ LD ที่รอเทียบ --</option>`;
+        sel.disabled = true;
+        emptyBox?.classList.remove('hidden');
+        $('out-ld-deliveries-wrap')?.classList.add('hidden');
+        if ($('out-verify-btn')) $('out-verify-btn').disabled = true;
+        return;
+      }
+      sel.disabled = false;
+      emptyBox?.classList.add('hidden');
+      const prevKey = state.outBlind.tripKey;
+      sel.innerHTML = `<option value="">-- เลือกทะเบียนรถ (${trips.length} คันรอเทียบ) --</option>` +
+        trips.map(t => `<option value="${esc(t.tripKey)}">🚛 ${esc(t.truckId)} • แผนโหลด ${esc(t.planDate || '-')} (${t.deliveryCount} ใบส่ง)</option>`).join('');
+      if (prevKey && trips.some(t => t.tripKey === prevKey)) {
+        sel.value = prevKey;
+        renderOutDeliveriesList(prevKey, true);
+      } else {
+        state.outBlind.tripKey = '';
+        state.outBlind.selectedDeliveries = [];
+        $('out-ld-deliveries-wrap')?.classList.add('hidden');
+        if ($('out-verify-btn')) $('out-verify-btn').disabled = true;
+      }
+    }
+
+    function onOutTripChange() {
+      const tripKey = $('out-ld-trip-select').value;
+      if (tripKey !== state.outBlind.tripKey) {
+        state.outBlind.tripKey = tripKey;
+        state.outBlind.verifyAttempts = 0;
+        state.outBlind.lastResult = null;
+        state.outBlind.overrideRevealed = false;
+      }
+      renderOutDeliveriesList(tripKey, false);
+    }
+
+    function renderOutDeliveriesList(tripKey, preserveSelection) {
+      const wrap = $('out-ld-deliveries-wrap');
+      const box = $('out-ld-deliveries-list');
+      const verifyBtn = $('out-verify-btn');
+      const trip = (state.pendingTrips || []).find(t => t.tripKey === tripKey);
+      if (!trip) {
+        wrap.classList.add('hidden');
+        if (verifyBtn) verifyBtn.disabled = true;
         return;
       }
 
-      setLoading(true, `กำลังบันทึก${mode==='in'?'รับเข้า':'จ่ายออก'} ${entries.length} รายการ...`);
+      const prevSet = new Set(preserveSelection && state.outBlind.selectedDeliveries.length
+        ? state.outBlind.selectedDeliveries
+        : trip.deliveries.map(d => d.delivery));
+      state.outBlind.selectedDeliveries = trip.deliveries.map(d => d.delivery).filter(d => prevSet.has(d));
+
+      // STRICTLY BLIND: Shows ONLY Delivery No. and Ship-to / Sold-to Name (NO material codes, NO quantities!)
+      box.innerHTML = trip.deliveries.map(d => {
+        const checked = prevSet.has(d.delivery) ? 'checked' : '';
+        return `
+          <label class="flex items-center justify-between gap-2 bg-white px-3 py-2.5 rounded-lg border border-slate-200 cursor-pointer hover:border-sky-400">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <input type="checkbox" class="out-del-chk w-4 h-4 accent-sky-600 shrink-0" value="${esc(d.delivery)}" ${checked} onchange="onOutDeliveryToggle()" />
+              <div class="min-w-0">
+                <p class="font-num font-extrabold text-xs text-slate-800">Delivery: ${esc(d.delivery)}</p>
+                <p class="text-[11px] text-slate-500 truncate">${esc(d.shipToName || d.soldToName || '-')}</p>
+              </div>
+            </div>
+            <span class="text-[10px] text-slate-400 font-bold shrink-0 flex items-center gap-1"><i class="fa-solid fa-lock"></i> ปิดยอด</span>
+          </label>`;
+      }).join('');
+
+      wrap.classList.remove('hidden');
+      if (verifyBtn) verifyBtn.disabled = state.outBlind.selectedDeliveries.length === 0;
+    }
+
+    function toggleAllOutDeliveries(checked) {
+      document.querySelectorAll('.out-del-chk').forEach(chk => { chk.checked = checked; });
+      onOutDeliveryToggle();
+    }
+
+    function onOutDeliveryToggle() {
+      state.outBlind.selectedDeliveries = [...document.querySelectorAll('.out-del-chk:checked')].map(c => c.value);
+      const btn = $('out-verify-btn');
+      if (btn) btn.disabled = state.outBlind.selectedDeliveries.length === 0;
+    }
+
+    /**
+     * Local Mode mirror of Code.gs v4.0 compareCartAgainstLd() — Option 1 Strict Blind Check.
+     */
+    function compareCartAgainstLdLocal(tripKey, deliveries, cartItems, revealForOverride) {
+      const delSet = new Set(deliveries || []);
+      const targetRows = (state.ldPlans || []).filter(ld =>
+        String(ld.status || '').toUpperCase() === 'PENDING' &&
+        ld.tripKey === tripKey &&
+        (!delSet.size || delSet.has(ld.delivery))
+      );
+      if (!targetRows.length) throw new Error('ไม่พบรายการ LD ที่รอเทียบสำหรับทะเบียนรถและ Delivery ที่เลือก');
+
+      const planByMat = {}, soldToSet = new Set(), shipToSet = new Set(), selDelSet = new Set();
+      let totalPlanQty = 0, totalPlanKg = 0;
+      targetRows.forEach(ld => {
+        const mk = String(ld.material || '').trim().toUpperCase();
+        if (!planByMat[mk]) planByMat[mk] = { material: ld.material, itemDescription: ld.itemDescription || getMasterItem(ld.material)?.description || '', planQty: 0, deliveries: new Set() };
+        planByMat[mk].planQty += Number(ld.deliveryQty) || 0;
+        planByMat[mk].deliveries.add(ld.delivery);
+        totalPlanQty += Number(ld.deliveryQty) || 0;
+        totalPlanKg += Number(ld.netWeight) || 0;
+        if (ld.soldToName) soldToSet.add(ld.soldToName);
+        if (ld.shipToName) shipToSet.add(ld.shipToName);
+        if (ld.delivery) selDelSet.add(ld.delivery);
+      });
+
+      const actualByMat = {};
+      let totalActualQty = 0, totalActualTons = 0;
+      (cartItems || []).forEach(it => {
+        const mk = String(it.material || '').trim().toUpperCase();
+        const qty = Number(it.totalEa) || 0;
+        if (!actualByMat[mk]) actualByMat[mk] = { material: it.material, description: it.description, actualQty: 0 };
+        actualByMat[mk].actualQty += qty;
+        totalActualQty += qty;
+        totalActualTons += calcTons(it.material, qty);
+      });
+
+      const matchedItems = [], qtyMismatchItems = [], extraItems = [], missingInternal = [], fullComparison = [];
+      let hasOverOrExtra = false;
+
+      Object.keys(actualByMat).forEach(mk => {
+        const act = actualByMat[mk], pln = planByMat[mk];
+        if (!pln) {
+          hasOverOrExtra = true;
+          extraItems.push({ material: act.material, description: act.description, actualQty: act.actualQty, status: 'NOT_IN_LD' });
+          fullComparison.push({ material: act.material, description: act.description, planQty: 0, actualQty: act.actualQty, diffQty: act.actualQty, status: 'NOT_IN_LD', deliveries: [] });
+        } else if (act.actualQty === pln.planQty) {
+          matchedItems.push({ material: pln.material, description: pln.itemDescription || act.description, actualQty: act.actualQty, status: 'MATCHED' });
+          fullComparison.push({ material: pln.material, description: pln.itemDescription || act.description, planQty: pln.planQty, actualQty: act.actualQty, diffQty: 0, status: 'MATCHED', deliveries: [...pln.deliveries] });
+        } else {
+          if (act.actualQty > pln.planQty) hasOverOrExtra = true;
+          qtyMismatchItems.push({ material: pln.material, description: pln.itemDescription || act.description, actualQty: act.actualQty, status: 'QTY_MISMATCH' });
+          fullComparison.push({ material: pln.material, description: pln.itemDescription || act.description, planQty: pln.planQty, actualQty: act.actualQty, diffQty: act.actualQty - pln.planQty, status: act.actualQty < pln.planQty ? 'SHORT' : 'OVER', deliveries: [...pln.deliveries] });
+        }
+      });
+
+      Object.keys(planByMat).forEach(mk => {
+        if (!actualByMat[mk]) {
+          const pln = planByMat[mk];
+          missingInternal.push(pln);
+          fullComparison.push({ material: pln.material, description: pln.itemDescription, planQty: pln.planQty, actualQty: 0, diffQty: -pln.planQty, status: 'MISSING', deliveries: [...pln.deliveries] });
+        }
+      });
+
+      const matched = qtyMismatchItems.length === 0 && extraItems.length === 0 && missingInternal.length === 0;
+      const suggestedStatus = matched ? 'COMPLETED' : (hasOverOrExtra ? 'VARIANCE' : 'PARTIAL');
+      const res = {
+        matched,
+        blindMode: !matched && !revealForOverride,
+        suggestedStatus,
+        tripKey,
+        truckId: targetRows[0].truckId || '',
+        planDate: targetRows[0].planDate || '',
+        selectedDeliveries: [...selDelSet].sort(),
+        deliveryCount: selDelSet.size,
+        soldToNames: [...soldToSet],
+        shipToNames: [...shipToSet],
+        matchedItems,
+        qtyMismatchItems,
+        extraItems,
+        missingCount: missingInternal.length,
+        totalActualQty,
+        totalActualTons: Number(totalActualTons.toFixed(3))
+      };
+
+      if (matched || revealForOverride) {
+        res.overallSummary = {
+          totalPlanQty,
+          totalActualQty,
+          totalDiffQty: totalActualQty - totalPlanQty,
+          totalPlanTons: Number((totalPlanKg / 1000).toFixed(3)),
+          totalActualTons: Number(totalActualTons.toFixed(3)),
+          matchPercent: totalPlanQty > 0 ? Math.min(100, Number(((Math.min(totalActualQty, totalPlanQty) / totalPlanQty) * 100).toFixed(1))) : 100
+        };
+        res.fullComparison = fullComparison;
+      }
+      return res;
+    }
+
+    async function runBlindLdVerify(revealForOverride = false) {
+      if (!state.cart.out.length) return showToast('ไม่พบรายการในตะกร้า', 'warn');
+      if (!state.outBlind.tripKey) return showToast('กรุณาเลือกทะเบียนรถก่อน', 'warn');
+      if (!state.outBlind.selectedDeliveries.length) return showToast('กรุณาติ๊กเลือกอย่างน้อย 1 Delivery', 'warn');
+
+      if (!revealForOverride) state.outBlind.verifyAttempts++;
+      state.outBlind.overrideRevealed = revealForOverride;
+
+      const cartPayload = state.cart.out.map(it => ({
+        material: it.material,
+        description: it.description,
+        totalEa: it.totalEa
+      }));
+
+      try {
+        let verification = null;
+        if (!state.apiUrl) {
+          verification = compareCartAgainstLdLocal(state.outBlind.tripKey, state.outBlind.selectedDeliveries, cartPayload, revealForOverride);
+        } else {
+          setLoading(true, revealForOverride ? 'กำลังเปิดสรุปส่วนต่างเพื่อยืนยัน...' : 'กำลังตรวจสอบความถูกต้องเทียบใบ LD...');
+          const res = await apiPost({
+            action: 'verifyLdBlind',
+            auth: { username: state.session.username, token: state.session.token },
+            tripKey: state.outBlind.tripKey,
+            deliveries: state.outBlind.selectedDeliveries,
+            cartItems: cartPayload,
+            revealForOverride
+          });
+          if (res.status !== 'ok') throw new Error(res.message || 'ตรวจสอบไม่สำเร็จ');
+          verification = res.verification;
+        }
+        state.outBlind.lastResult = verification;
+        renderOutVerifyResult();
+        setOutStep(3);
+      } catch (err) {
+        showToast(err.message || 'ตรวจสอบเทียบ LD ไม่สำเร็จ', 'error');
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    function renderOutVerifyResult() {
+      const v = state.outBlind.lastResult;
+      const box = $('out-verify-result-box');
+      if (!v || !box) return;
+
+      if (v.matched) {
+        // 100% MATCHED — Green light & full overall summary
+        const ov = v.overallSummary || {};
+        box.innerHTML = `
+          <div class="bg-emerald-600 text-white rounded-xl p-5 text-center space-y-1.5 shadow-md">
+            <div class="w-12 h-12 mx-auto rounded-full bg-white/20 flex items-center justify-center text-2xl">
+              <i class="fa-solid fa-circle-check"></i>
+            </div>
+            <h3 class="text-xl font-extrabold">ตรงกับเอกสาร LD 100%!</h3>
+            <p class="text-xs text-emerald-100 font-num">
+              รถ <strong>${esc(v.truckId)}</strong> • แผนโหลด ${esc(v.planDate)} • ครบ ${v.deliveryCount} Delivery (ตรวจครั้งที่ ${state.outBlind.verifyAttempts})
+            </p>
+          </div>
+
+          <div class="bg-white rounded-xl p-4 border border-emerald-200 shadow-xs space-y-3">
+            <div class="flex items-center justify-between flex-wrap gap-2">
+              <span class="text-xs font-extrabold text-slate-700">สรุปผลเทียบทั้งคัน (Overall Summary)</span>
+              <span class="font-num text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700">
+                ${fmtNum(ov.totalActualQty)} / ${fmtNum(ov.totalPlanQty)} แผ่น (${fmtTon(ov.totalActualTons)} ตัน) • 100%
+              </span>
+            </div>
+            <div class="space-y-1.5">
+              ${(v.fullComparison || []).map(row => `
+                <div class="p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 flex items-center justify-between gap-2 text-xs">
+                  <div class="min-w-0">
+                    <p class="font-num font-extrabold text-emerald-900">${esc(row.material)} <span class="font-normal text-[10px] text-emerald-700">(${(row.deliveries || []).length} Delivery)</span></p>
+                    <p class="text-slate-600 truncate text-[11px]">${esc(row.description)}</p>
+                  </div>
+                  <span class="font-num font-extrabold text-emerald-700 shrink-0">${fmtNum(row.actualQty)} / ${fmtNum(row.planQty)} ✓</span>
+                </div>`).join('')}
+            </div>
+            <div class="text-xs text-slate-600 bg-slate-50 rounded-lg p-2.5 border border-slate-200">
+              <span class="font-bold text-slate-700">ปลายทางที่บันทึกอัตโนมัติ:</span> ${esc((v.soldToNames || []).join(', ') || (v.shipToNames || []).join(', ') || '-')}
+            </div>
+          </div>
+
+          <div class="space-y-2">
+            <button onclick="submitVerifiedStockOut(false)" class="w-full py-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-sm shadow-lg flex items-center justify-center gap-2">
+              <i class="fa-solid fa-check-double text-emerald-400"></i> ยืนยันตัดสต็อก & ปิดงานรถ ${esc(v.truckId)}
+            </button>
+            <button onclick="setOutStep(1)" class="w-full py-2 rounded-xl bg-slate-100 text-slate-600 font-bold text-xs">← กลับไปหน้าคีย์ตะกร้า</button>
+          </div>`;
+        return;
+      }
+
+      // MISMATCH DETECTED — Strict Option 1 Blind Alert (No LD answers leaked!)
+      const totalIssues = (v.qtyMismatchItems?.length || 0) + (v.extraItems?.length || 0) + (v.missingCount || 0);
+      const revealed = !v.blindMode && Array.isArray(v.fullComparison);
+
+      box.innerHTML = `
+        <div class="bg-rose-600 text-white rounded-xl p-4 shadow-md space-y-1">
+          <div class="flex items-center justify-between gap-2 text-[11px]">
+            <span class="font-extrabold px-2.5 py-0.5 rounded-full bg-black/25 font-num">ตรวจครั้งที่ ${state.outBlind.verifyAttempts} • พบความคลาดเคลื่อน</span>
+            <span class="font-num font-bold">🚛 ${esc(v.truckId)}</span>
+          </div>
+          <h3 class="text-lg font-extrabold"><i class="fa-solid fa-triangle-exclamation mr-1.5"></i>พบ ${fmtNum(totalIssues)} จุดไม่ตรงกับเอกสาร LD!</h3>
+          <p class="text-xs text-rose-100">กรุณาเดินไปตรวจนับของจริงบนรถใหม่อีกครั้งแล้วแก้ไขตะกร้าก่อนกดตรวจสอบซ้ำ</p>
+        </div>
+
+        <div class="bg-white rounded-xl p-4 border border-rose-200 shadow-xs space-y-2.5">
+          <p class="text-xs font-extrabold text-rose-700">
+            <i class="fa-solid fa-shield-halved mr-1"></i>ผลการตรวจสอบหน้างาน ${revealed ? '(เปิดสรุปเพื่อยืนยันส่งไม่ครบ/ส่วนต่าง)' : '(Blind Alert — ไม่เปิดเฉลยยอด LD)'}:
+          </p>
+
+          ${(v.matchedItems || []).map(it => `
+            <div class="p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 flex items-center justify-between gap-2 text-xs">
+              <div class="min-w-0">
+                <p class="font-num font-extrabold text-emerald-900">✓ ${esc(it.material)}</p>
+                <p class="text-[11px] text-emerald-700 truncate">${esc(it.description)} • คุณคีย์ ${fmtNum(it.actualQty)} แผ่น — ตรง 100%</p>
+              </div>
+              <span class="text-[10px] px-2 py-0.5 rounded bg-emerald-600 text-white font-bold shrink-0">ผ่าน</span>
+            </div>`).join('')}
+
+          ${(v.qtyMismatchItems || []).map(it => `
+            <div class="p-3 rounded-lg bg-amber-50 border border-amber-300 space-y-1 text-xs">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-num font-extrabold text-amber-900">⚠️ ${esc(it.material)}</span>
+                <span class="text-[10px] px-2 py-0.5 rounded bg-amber-500 text-white font-bold shrink-0">จำนวนไม่ตรง</span>
+              </div>
+              <p class="text-[11px] text-slate-700">${esc(it.description)}</p>
+              <p class="text-[11px] text-amber-900 font-semibold">คุณคีย์ <strong class="font-num">${fmtNum(it.actualQty)} แผ่น</strong> — จำนวนไม่ตรงกับใบ LD กรุณานับของจริงบนรถใหม่!</p>
+            </div>`).join('')}
+
+          ${(v.extraItems || []).map(it => `
+            <div class="p-3 rounded-lg bg-rose-50 border border-rose-300 space-y-1 text-xs">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-num font-extrabold text-rose-900">❌ ${esc(it.material)}</span>
+                <span class="text-[10px] px-2 py-0.5 rounded bg-rose-600 text-white font-bold shrink-0">นอกใบ LD</span>
+              </div>
+              <p class="text-[11px] text-slate-700">${esc(it.description)}</p>
+              <p class="text-[11px] text-rose-800 font-semibold">คุณคีย์ <strong class="font-num">${fmtNum(it.actualQty)} แผ่น</strong> — สินค้าตัวนี้ <strong>ไม่มีอยู่ในเอกสาร LD</strong> ของรถคันนี้!</p>
+            </div>`).join('')}
+
+          ${v.missingCount > 0 ? `
+            <div class="p-3 rounded-lg bg-rose-50 border border-rose-300 text-xs space-y-1">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-extrabold text-rose-900"><i class="fa-solid fa-box-open mr-1"></i>ยังมีสินค้าในใบ LD ที่ยังไม่ได้คีย์ขึ้นรถ</span>
+                <span class="font-num text-[10px] px-2 py-0.5 rounded bg-rose-600 text-white font-bold shrink-0">ขาด ${fmtNum(v.missingCount)} รายการ</span>
+              </div>
+              <p class="text-[11px] text-rose-800">กรุณาตรวจสอบสินค้าที่เหลือบนรถหรือช่องเตรียมจ่ายให้ครบถ้วนแล้วสแกนเพิ่มลงตะกร้า</p>
+            </div>` : ''}
+
+          <div class="flex gap-2 pt-1">
+            <button type="button" onclick="setOutStep(1)" class="flex-1 py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-xs shadow flex items-center justify-center gap-1.5">
+              <i class="fa-solid fa-rotate-left text-amber-400"></i> กลับไปนับจริง & แก้ไขตะกร้า
+            </button>
+            <button type="button" onclick="setOutStep(2)" class="px-3.5 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs shrink-0">เปลี่ยนรถ/Delivery</button>
+          </div>
+        </div>
+
+        <!-- Override / Short-Load Card (Requires explicit recount confirmation & mandatory reason) -->
+        <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-xs space-y-3">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <h4 class="font-extrabold text-xs text-slate-800"><i class="fa-solid fa-file-signature text-rose-600 mr-1.5"></i>กรณีตรวจนับของจริงซ้ำแล้ว ยืนยันส่งไม่ครบ / มีส่วนต่าง</h4>
+              <p class="text-[11px] text-slate-500">ระบบจะบันทึกสถานะใบ LD เป็น <strong class="font-num text-rose-600">${esc(v.suggestedStatus)}</strong> พร้อมเหตุผลและผู้ทำรายการ</p>
+            </div>
+          </div>
+
+          ${!revealed ? `
+            <button type="button" onclick="confirmRevealVarianceSummary()" class="w-full py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs border border-slate-300">
+              <i class="fa-solid fa-eye mr-1"></i>ยืนยันว่านับของจริงซ้ำแล้ว — เปิดสรุปส่วนต่างก่อนบันทึก
+            </button>` : `
+            <div class="bg-slate-50 rounded-xl p-3 border border-slate-200 space-y-1.5 text-[11px]">
+              <div class="flex justify-between font-extrabold text-slate-700">
+                <span>สรุปทั้งคัน (แผน vs จ่ายจริง)</span>
+                <span class="font-num text-rose-600">${fmtNum(v.overallSummary?.totalActualQty)} / ${fmtNum(v.overallSummary?.totalPlanQty)} แผ่น (${v.overallSummary?.totalDiffQty > 0 ? '+' : ''}${fmtNum(v.overallSummary?.totalDiffQty)})</span>
+              </div>
+              ${(v.fullComparison || []).map(row => `
+                <div class="flex justify-between gap-2 bg-white px-2.5 py-1.5 rounded border font-num">
+                  <span class="truncate"><strong>${esc(row.material)}</strong> • ${esc(row.description)}</span>
+                  <span class="shrink-0 font-bold ${row.diffQty === 0 ? 'text-emerald-600' : 'text-rose-600'}">แผน ${fmtNum(row.planQty)} / จริง ${fmtNum(row.actualQty)}</span>
+                </div>`).join('')}
+            </div>`}
+
+          <div>
+            <label class="block text-xs font-bold text-rose-700 mb-1">บังคับระบุเหตุผลส่วนต่าง / ส่งไม่ครบ *</label>
+            <input id="out-ld-variance-reason" type="text" placeholder="เช่น สินค้าชำรุด 40 แผ่น ลูกค้าตกลงรับเท่าที่มี / รถน้ำหนักเกิน..."
+              class="w-full px-3 py-2.5 rounded-lg bg-rose-50/50 border border-rose-300 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-rose-500" />
+          </div>
+
+          <button type="button" onclick="submitVerifiedStockOut(true)"
+            class="w-full py-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-xs shadow flex items-center justify-center gap-1.5">
+            <i class="fa-solid fa-triangle-exclamation"></i> ยืนยันตัดสต็อกแบบมีส่วนต่าง (${esc(v.suggestedStatus)})
+          </button>
+        </div>`;
+    }
+
+    async function confirmRevealVarianceSummary() {
+      const ok = await showConfirm('ยืนยันว่าคุณได้เดินไปตรวจนับสินค้าบนรถจริงซ้ำเรียบร้อยแล้ว และต้องการเปิดดูสรุปส่วนต่างเพื่อบันทึกแบบส่งไม่ครบ/มีส่วนต่างใช่หรือไม่?', 'ยืนยันเปิดสรุปส่วนต่าง');
+      if (!ok) return;
+      runBlindLdVerify(true);
+    }
+
+    function openUnverifiedOutModal() {
+      if (!state.cart.out.length) return showToast('กรุณาเพิ่มสินค้าลงตะกร้าก่อน', 'warn');
+      $('unverified-truck-id').value = '';
+      $('unverified-out-reason').value = '';
+      $('unverified-out-modal').classList.remove('hidden');
+    }
+
+    async function confirmUnverifiedStockOut() {
+      const reason = $('unverified-out-reason').value.trim();
+      if (!reason) return showToast('กรุณาระบุเหตุผลที่ไม่เทียบใบ LD', 'warn');
+      const truckId = $('unverified-truck-id').value.trim();
+      closeModal('unverified-out-modal');
+      await executeStockOutSubmission({ verified: false, truckId }, reason);
+    }
+
+    async function submitVerifiedStockOut(isOverride = false) {
+      const v = state.outBlind.lastResult;
+      if (!v) return showToast('กรุณากดตรวจสอบเทียบ LD ก่อน', 'warn');
+      let varianceReason = '';
+      if (isOverride) {
+        varianceReason = ($('out-ld-variance-reason')?.value || '').trim();
+        if (!varianceReason) return showToast('กรุณาระบุเหตุผลส่วนต่างก่อนยืนยันบันทึก', 'warn');
+      }
+      await executeStockOutSubmission({
+        verified: true,
+        tripKey: v.tripKey,
+        truckId: v.truckId,
+        deliveries: v.selectedDeliveries,
+        verifyAttempts: Math.max(1, state.outBlind.verifyAttempts),
+        varianceReason,
+        suggestedStatus: v.suggestedStatus,
+        autoCustomer: (v.soldToNames || []).join(', ') || (v.shipToNames || []).join(', ')
+      }, '');
+    }
+
+    async function executeStockOutSubmission(ldVerification, unverifiedReason) {
+      const list = state.cart.out;
+      if (!list.length) return;
+
+      const nowStr = `${todayStr()} ${new Date().toTimeString().slice(0, 8)}`;
+      const batchRef = $('out-batch-ref').value.trim() || `DO-${todayStr().replace(/-/g, '')}-${String(Date.now()).slice(-4)}`;
+      const note = $('out-note').value.trim();
+      const dateIssue = $('out-date').value || todayStr();
+      const customerInput = $('out-customer').value.trim() || ldVerification.autoCustomer || '';
+
+      const entries = list.map((it, i) => ({
+        txId: `OUT-${Date.now()}-${i + 1}`,
+        timestamp: nowStr,
+        lotId: it.lotId,
+        material: it.material,
+        barcode: it.barcode,
+        description: it.description,
+        pallet: it.pallet,
+        pack: it.pack,
+        ea: it.ea,
+        totalEa: it.totalEa,
+        dateReceive: it.dateReceive,
+        dateIssue,
+        agingDays: diffDays(it.dateReceive, dateIssue),
+        customer: customerInput,
+        note,
+        batchRef,
+        negativeFlag: it.negativeFlag,
+        negativeLog: it.negativeLog,
+        operator: state.session.displayName
+      }));
+
+      if (!state.apiUrl) {
+        // Local Demo Mode execution (deduct lots + close LD_Plans if verified)
+        const isLd = ldVerification.verified === true;
+        const ldStatusTag = isLd ? (ldVerification.suggestedStatus === 'COMPLETED' ? 'YES' : ldVerification.suggestedStatus) : 'NO';
+        const ldDelStr = isLd ? (ldVerification.deliveries || []).join(', ') : '';
+        const reasonStr = isLd ? (ldVerification.varianceReason || '') : (unverifiedReason || 'ตัดสต็อกโดยไม่เทียบ LD');
+
+        entries.forEach(en => {
+          let lot = state.lots.find(l => l.lotId === en.lotId);
+          if (lot) { lot.qtyBalance -= en.totalEa; lot.lastIssueDate = en.dateIssue; }
+          else state.lots.push({ lotId: 'LOT-NEG-' + Date.now(), material: en.material, barcode: en.barcode, description: en.description, dateReceive: en.dateIssue, qtyBalance: -en.totalEa, lastIssueDate: en.dateIssue });
+          state.transactions.unshift({
+            ...en, type: 'OUT',
+            ldVerified: ldStatusTag,
+            ldTruckId: ldVerification.truckId || '',
+            ldDeliveries: ldDelStr,
+            ldVerifyAttempts: isLd ? (ldVerification.verifyAttempts || 1) : 0,
+            ldVarianceReason: reasonStr
+          });
+        });
+
+        if (isLd) {
+          const delSet = new Set(ldVerification.deliveries || []);
+          const remByMat = {};
+          entries.forEach(en => {
+            const mk = String(en.material || '').trim().toUpperCase();
+            remByMat[mk] = (remByMat[mk] || 0) + Number(en.totalEa || 0);
+          });
+          const targets = state.ldPlans.filter(ld =>
+            String(ld.status).toUpperCase() === 'PENDING' &&
+            ld.tripKey === ldVerification.tripKey &&
+            (!delSet.size || delSet.has(ld.delivery))
+          );
+          const countLeft = {};
+          targets.forEach(r => { const mk = String(r.material || '').trim().toUpperCase(); countLeft[mk] = (countLeft[mk] || 0) + 1; });
+          targets.forEach(r => {
+            const mk = String(r.material || '').trim().toUpperCase();
+            countLeft[mk]--;
+            const rem = remByMat[mk] || 0;
+            const alloc = countLeft[mk] === 0 ? rem : Math.min(rem, Number(r.deliveryQty) || 0);
+            remByMat[mk] = Math.max(0, rem - alloc);
+            r.status = ldVerification.suggestedStatus || 'COMPLETED';
+            r.actualQty = alloc;
+            r.diffQty = alloc - (Number(r.deliveryQty) || 0);
+            r.verifyAttempts = ldVerification.verifyAttempts || 1;
+            r.varianceReason = reasonStr;
+            r.verifiedBy = state.session.displayName;
+            r.verifiedAt = nowStr;
+            r.batchRef = batchRef;
+          });
+          state.pendingTrips = rebuildLocalPendingTrips(state.ldPlans);
+        }
+
+        saveLocalDemoData();
+        state.cart.out = [];
+        $('out-batch-ref').value = '';
+        $('out-note').value = '';
+        $('out-customer').value = '';
+        resetOutBlindState();
+        renderCart('out');
+        refreshAllViews();
+        showToast(isLd ? `ตัดสต็อก & ปิดงานรถ ${ldVerification.truckId} สำเร็จ (Local)` : `ตัดสต็อกไม่เทียบ LD สำเร็จ (Local)`, 'success');
+        return;
+      }
+
+      setLoading(true, ldVerification.verified ? `กำลังตัดสต็อก & ปิดงานรถ ${ldVerification.truckId}...` : `กำลังบันทึกจ่ายออก ${entries.length} รายการ...`);
       try {
         const res = await apiPost({
-          action: mode === 'in' ? 'batchStockIn' : 'batchStockOut',
+          action: 'batchStockOut',
           auth: { username: state.session.username, token: state.session.token },
           batchRef,
-          customer: mode === 'out' ? $('out-customer').value.trim() : '',
+          customer: customerInput,
+          unverifiedReason,
+          ldVerification,
+          entries
+        });
+        if (res.status !== 'ok') throw new Error(res.message || 'บันทึกจ่ายออกไม่สำเร็จ');
+        applyServerPayload(res);
+        state.cart.out = [];
+        $('out-batch-ref').value = '';
+        $('out-note').value = '';
+        $('out-customer').value = '';
+        resetOutBlindState();
+        renderCart('out');
+        updateSyncHeader();
+        refreshAllViews();
+        showToast(
+          ldVerification.verified
+            ? `ตัดสต็อก & ปิดงานรถ ${ldVerification.truckId} เรียบร้อย (${batchRef})`
+            : `บันทึกจ่ายออก (ไม่เทียบ LD) เรียบร้อย (${batchRef})`,
+          'success'
+        );
+      } catch (err) {
+        showToast(err.message, 'error');
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    async function submitCart(mode) {
+      if (mode === 'out') { goToOutStep2(); return; }
+      const list = state.cart.in;
+      if (!list.length) return;
+
+      const nowStr = `${todayStr()} ${new Date().toTimeString().slice(0, 8)}`;
+      const batchRef = $('in-batch-ref').value.trim() || `GR-${todayStr().replace(/-/g, '')}-${String(Date.now()).slice(-4)}`;
+      const note = $('in-note').value.trim();
+
+      const entries = list.map((it, i) => ({
+        txId: `IN-${Date.now()}-${i + 1}`,
+        timestamp: nowStr,
+        material: it.material,
+        barcode: it.barcode,
+        description: it.description,
+        pallet: it.pallet,
+        pack: it.pack,
+        ea: it.ea,
+        totalEa: it.totalEa,
+        dateReceive: $('in-date').value || todayStr(),
+        note,
+        batchRef,
+        operator: state.session.displayName
+      }));
+
+      if (!state.apiUrl) {
+        entries.forEach(en => {
+          let lot = state.lots.find(l => l.material === en.material && l.dateReceive === en.dateReceive);
+          if (lot) lot.qtyBalance += en.totalEa;
+          else state.lots.push({ lotId: 'LOT-' + Date.now() + Math.random().toString(36).slice(2, 5), material: en.material, barcode: en.barcode, description: en.description, dateReceive: en.dateReceive, qtyBalance: en.totalEa, lastIssueDate: '' });
+          state.transactions.unshift({ ...en, type: 'IN', lotId: lot?.lotId || '' });
+        });
+        saveLocalDemoData();
+        clearCart('in');
+        refreshAllViews();
+        showToast(`บันทึกรับเข้าสำเร็จ (${entries.length} รายการ)`, 'success');
+        return;
+      }
+
+      setLoading(true, `กำลังบันทึกรับเข้า ${entries.length} รายการ...`);
+      try {
+        const res = await apiPost({
+          action: 'batchStockIn',
+          auth: { username: state.session.username, token: state.session.token },
+          batchRef,
           entries
         });
         if (res.status !== 'ok') throw new Error(res.message || 'บันทึกไม่สำเร็จ');
         applyServerPayload(res);
-        clearCart(mode);
-        $(mode + '-batch-ref').value = '';
-        $(mode + '-note').value = '';
-        if (mode === 'out') $('out-customer').value = '';
+        clearCart('in');
+        $('in-batch-ref').value = '';
+        $('in-note').value = '';
         updateSyncHeader();
         refreshAllViews();
-        showToast(`บันทึกสำเร็จ ${entries.length} รายการ (ใบอ้างอิง ${batchRef})`, 'success');
+        showToast(`บันทึกรับเข้าสำเร็จ ${entries.length} รายการ (ใบอ้างอิง ${batchRef})`, 'success');
       } catch (err) {
         showToast(err.message, 'error');
       } finally {
