@@ -258,7 +258,8 @@ function renderCart(mode) {
             <p class="font-num text-[10px] text-slate-500">
               ${fmtNum(it.pallet)} Pal • ${fmtNum(it.pack)} Pk • ${fmtNum(it.ea)} EA
               ${mode === 'out'
-                ? `• รับเข้า ${esc(fmtDateTH(it.dateReceive))} (${it.agingDays} วัน)` : `• วันที่ ${esc(fmtDateTH(it.dateReceive))}`}
+                ? `• รับเข้า ${esc(fmtDateTH(it.dateReceive))} (${it.agingDays} วัน)`
+                : `• วันที่ ${esc(fmtDateTH(it.dateReceive))}`}
             </p>
           </div>
           <div class="text-right shrink-0 flex items-center gap-2">
@@ -275,10 +276,10 @@ function renderCart(mode) {
   }
 
   if (mode === 'in') {
-    if ($('in-submit-btn'))$('in-submit-btn').disabled = !list.length;
+    if ($('in-submit-btn')) $('in-submit-btn').disabled = !list.length;
   } else {
-    if ($('out-go-step2-btn'))$('out-go-step2-btn').disabled = !list.length;
-    if ($('out-skip-ld-btn'))$('out-skip-ld-btn').disabled = !list.length;
+    if ($('out-go-step2-btn')) $('out-go-step2-btn').disabled = !list.length;
+    if ($('out-skip-ld-btn')) $('out-skip-ld-btn').disabled = !list.length;
   }
 }
 
@@ -334,8 +335,8 @@ async function submitStockInCart() {
       if (res.status !== 'ok') throw new Error(res.message || 'บันทึกรับเข้าไม่สำเร็จ');
       applyServerPayload(res);
       state.cartIn = [];
-      if ($('in-batch-ref'))$('in-batch-ref').value = '';
-      if ($('in-note'))$('in-note').value = '';
+      if ($('in-batch-ref')) $('in-batch-ref').value = '';
+      if ($('in-note')) $('in-note').value = '';
       updateSyncHeader();
       refreshAllViews();
       showToast(`บันทึกรับเข้าสำเร็จ ${entries.length} รายการ (Ref: ${batchRef})`, 'success');
@@ -349,11 +350,14 @@ async function submitStockInCart() {
 
 function setStockInTab(tab) {
   state.stockInTab = tab;
-  $('in-pane-entry')?.classList.toggle('hidden', tab !== 'entry');$('in-pane-history')?.classList.toggle('hidden', tab !== 'history');
+  $('in-pane-entry')?.classList.toggle('hidden', tab !== 'entry');
+  $('in-pane-history')?.classList.toggle('hidden', tab !== 'history');
 
-  if ($('in-tab-entry')) {$('in-tab-entry').className = `py-2 rounded-lg ${tab === 'entry' ? 'bg-emerald-600 text-white' : 'text-slate-600 hover:bg-slate-50'}`;
+  if ($('in-tab-entry')) {
+    $('in-tab-entry').className = `py-2 rounded-lg ${tab === 'entry' ? 'bg-emerald-600 text-white' : 'text-slate-600 hover:bg-slate-50'}`;
   }
-  if ($('in-tab-history')) {$('in-tab-history').className = `py-2 rounded-lg ${tab === 'history' ? 'bg-emerald-600 text-white' : 'text-slate-600 hover:bg-slate-50'}`;
+  if ($('in-tab-history')) {
+    $('in-tab-history').className = `py-2 rounded-lg ${tab === 'history' ? 'bg-emerald-600 text-white' : 'text-slate-600 hover:bg-slate-50'}`;
   }
   if (tab === 'history') renderStockInHistory();
 }
@@ -372,7 +376,8 @@ function setInHistPreset(preset) {
     $('in-hist-from').value = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-01`;
     $('in-hist-to').value = td;
   } else {
-    $('in-hist-from').value = '';$('in-hist-to').value = '';
+    $('in-hist-from').value = '';
+    $('in-hist-to').value = '';
   }
   renderStockInHistory();
 }
@@ -384,4 +389,645 @@ function getFilteredStockInHistory() {
 
   return state.transactions.filter(t => {
     if (String(t.type || '').toUpperCase() !== 'IN') return false;
-    const dt = normalizeClientDate(t.date
+    const dt = normalizeClientDate(t.dateReceive || String(t.timestamp || '').slice(0, 10));
+    if (from && dt && dt < from) return false;
+    if (to && dt && dt > to) return false;
+    if (terms.length) {
+      const hay = `${t.material || ''} ${t.barcode || ''} ${t.description || ''} ${t.batchRef || ''} ${t.note || ''} ${t.operator || ''} ${fmtDateTH(dt)}`.toLowerCase();
+      if (!terms.every(x => hay.includes(x))) return false;
+    }
+    return true;
+  });
+}
+
+function renderStockInHistory() {
+  const rows = getFilteredStockInHistory();
+  const totEa = rows.reduce((s, r) => s + parseN(r.totalEa), 0);
+  const totTon = rows.reduce((s, r) => s + calcTons(r.material, r.totalEa), 0);
+
+  if ($('in-hist-summary')) {
+    $('in-hist-summary').innerHTML = `
+      <span class="font-bold text-emerald-800">พบ ${fmtNum(rows.length)} รายการรับเข้า</span>
+      <span class="font-extrabold text-emerald-700">+${fmtTon(totTon)} ตัน (${fmtNum(totEa)} แผ่น)</span>`;
+  }
+
+  const box = $('in-hist-list');
+  if (!box) return;
+  if (!rows.length) {
+    box.innerHTML = `<div class="bg-white rounded-xl p-8 text-center text-xs text-slate-400 border border-slate-200">ไม่พบประวัติรับเข้าในช่วงวันที่ที่เลือก (กดปุ่มดาวน์โหลดคลาวด์เพื่อดึงข้อมูลย้อนหลังจาก Server)</div>`;
+    return;
+  }
+
+  box.innerHTML = rows.slice(0, 200).map(tx => `
+    <div class="bg-white rounded-xl p-3.5 border border-slate-200 shadow-xs space-y-1">
+      <div class="flex items-center justify-between gap-2 font-num">
+        <span class="text-[11px] font-extrabold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">IN • ${esc(tx.material)}</span>
+        <span class="font-extrabold text-xs text-emerald-700">+${fmtTon(calcTons(tx.material, tx.totalEa))} ตัน (${fmtNum(tx.totalEa)} แผ่น)</span>
+      </div>
+      <p class="text-xs text-slate-700 font-medium">${esc(tx.description)}</p>
+      <div class="flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-slate-500 font-num">
+        <span><i class="fa-regular fa-calendar mr-1"></i>รับเข้า: <strong>${esc(tx.dateReceive ? fmtDateTH(tx.dateReceive) : fmtDateTimeTH(tx.timestamp))}</strong></span>
+        <span>${fmtNum(tx.pallet)} Pal • ${fmtNum(tx.pack)} Pk • ${fmtNum(tx.ea)} เศษ</span>
+        ${tx.batchRef ? `<span>Ref: ${esc(tx.batchRef)}</span>` : ''}
+        <span>โดย: ${esc(tx.operator || '-')}</span>
+      </div>
+      ${tx.note ? `<p class="text-[11px] text-slate-400"><i class="fa-regular fa-note-sticky mr-1"></i>${esc(tx.note)}</p>` : ''}
+    </div>`).join('');
+}
+
+async function queryStockInHistoryServer() {
+  return withActionLock('queryInHist', async () => {
+    setLoading(true, 'กำลังดึงประวัติรับเข้าย้อนหลังจาก Google Sheets...');
+    try {
+      const res = await apiPost({
+        action: 'queryHistory',
+        auth: getAuthPayload(),
+        type: 'IN',
+        dateFrom: $('in-hist-from')?.value || '',
+        dateTo: $('in-hist-to')?.value || ''
+      });
+      if (res.status !== 'ok') throw new Error(res.message || 'ดึงข้อมูลไม่สำเร็จ');
+
+      const byId = new Map();
+      (res.transactions || []).forEach(t => byId.set(t.txId, t));
+      state.transactions.forEach(t => { if (!byId.has(t.txId)) byId.set(t.txId, t); });
+      state.transactions = [...byId.values()].sort((a, b) => String(b.timestamp || '').localeCompare(String(a.timestamp || '')));
+
+      renderStockInHistory();
+      showToast(`ดึงข้อมูลรับเข้าจาก Server สำเร็จ ${fmtNum((res.transactions || []).length)} รายการ`, 'success');
+    } catch (err) {
+      showToast(err.message || 'ดึงข้อมูลไม่สำเร็จ', 'error');
+    } finally {
+      setLoading(false);
+    }
+  });
+}
+
+function exportStockInHistoryExcel() {
+  if (typeof XLSX === 'undefined') return showToast('ไม่พบไลบรารี Excel (SheetJS)', 'warn');
+  const rows = getFilteredStockInHistory().map(t => ({
+    'Tx_ID': t.txId || '',
+    'วันที่-เวลาบันทึก': fmtDateTimeTH(t.timestamp),
+    'วันที่รับเข้า': fmtDateTH(t.dateReceive),
+    'Batch_Ref': t.batchRef || '',
+    'Material': t.material || '',
+    'Barcode': t.barcode || '',
+    'รายละเอียดสินค้า': t.description || '',
+    'Pallet': parseN(t.pallet),
+    'Pack': parseN(t.pack),
+    'เศษ(แผ่น)': parseN(t.ea),
+    'รวม(แผ่น)': parseN(t.totalEa),
+    'น้ำหนัก(ตัน)': Number(calcTons(t.material, t.totalEa).toFixed(3)),
+    'Lot_ID': t.lotId || '',
+    'ผู้ทำรายการ': t.operator || '',
+    'หมายเหตุ': t.note || ''
+  }));
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows.length ? rows : [{ 'หมายเหตุ': 'ไม่มีข้อมูล' }]), 'Stock_In_History');
+  XLSX.writeFile(wb, `Stock_In_History_${fmtDateTH(todayStr())}.xlsx`);
+  showToast('ส่งออกประวัติรับเข้าเป็น Excel เรียบร้อย', 'success');
+}
+
+/* ==================== STOCK BALANCE (FIFO LOTS & AGING) ==================== */
+function setBalFilter(f) {
+  state.balFilter = f;
+  ['all', 'age30', 'age60', 'neg'].forEach(k => {
+    const el = $('bal-f-' + k);
+    if (el) el.className = `px-3 py-1.5 rounded-lg shrink-0 ${k === f ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600'}`;
+  });
+  renderBalance();
+}
+
+function renderBalance() {
+  const terms = ($('bal-search')?.value || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const activeLots = state.lots.filter(l => parseN(l.qtyBalance) !== 0);
+
+  const filteredLots = activeLots.filter(l => {
+    const age = diffDays(l.dateReceive);
+    if (state.balFilter === 'age30' && !(age > 30 && age <= 60)) return false;
+    if (state.balFilter === 'age60' && !(age > 60)) return false;
+    if (state.balFilter === 'neg' && !(parseN(l.qtyBalance) < 0)) return false;
+    if (terms.length) {
+      const hay = `${l.material || ''} ${l.barcode || ''} ${l.description || ''} ${l.lotId || ''} ${fmtDateTH(l.dateReceive)}`.toLowerCase();
+      if (!terms.every(t => hay.includes(t))) return false;
+    }
+    return true;
+  });
+
+  const byMat = {};
+  let sumTon = 0;
+  let sumEa = 0;
+
+  filteredLots.forEach(l => {
+    const qty = parseN(l.qtyBalance);
+    const ton = calcTons(l.material, qty);
+    const age = diffDays(l.dateReceive);
+    sumTon += ton;
+    sumEa += qty;
+
+    if (!byMat[l.material]) {
+      byMat[l.material] = {
+        material: l.material,
+        barcode: l.barcode || '',
+        description: l.description || '',
+        totalEa: 0,
+        totalTon: 0,
+        maxAge: 0,
+        lots: []
+      };
+    }
+    byMat[l.material].totalEa += qty;
+    byMat[l.material].totalTon += ton;
+    byMat[l.material].maxAge = Math.max(byMat[l.material].maxAge, age);
+    byMat[l.material].lots.push({ ...l, qtyBalance: qty, age, ton });
+  });
+
+  const groups = Object.values(byMat).sort((a, b) => b.totalTon - a.totalTon);
+  if ($('bal-total-ton')) $('bal-total-ton').textContent = `${fmtTon(sumTon)} ตัน`;
+  if ($('bal-total-ea')) $('bal-total-ea').textContent = `${fmtNum(sumEa)} แผ่น • ${fmtNum(groups.length)} SKU`;
+
+  const box = $('bal-list');
+  if (!box) return;
+  if (!groups.length) {
+    box.innerHTML = `<div class="bg-white rounded-xl p-8 text-center text-xs text-slate-400 border border-slate-200">ไม่พบสต็อกคงเหลือตามเงื่อนไข</div>`;
+    return;
+  }
+
+  box.innerHTML = groups.map(g => {
+    const ageCls = g.maxAge > 60
+      ? 'bg-rose-100 text-rose-700'
+      : g.maxAge > 30
+        ? 'bg-amber-100 text-amber-700'
+        : 'bg-emerald-100 text-emerald-700';
+
+    const sortedLots = g.lots.sort((a, b) => String(a.dateReceive || '').localeCompare(String(b.dateReceive || '')));
+
+    return `
+      <div class="bg-white rounded-xl p-3.5 border border-slate-200 shadow-xs space-y-2">
+        <div class="flex items-start justify-between gap-2">
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5 flex-wrap font-num">
+              <span class="font-extrabold text-sm text-slate-800">${esc(g.material)}</span>
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${ageCls}">อายุสูงสุด ${g.maxAge} วัน</span>
+            </div>
+            <p class="text-xs text-slate-600 mt-0.5">${esc(g.description)}</p>
+          </div>
+          <div class="text-right font-num shrink-0">
+            <p class="font-extrabold text-base ${g.totalTon < 0 ? 'text-rose-600' : 'text-blue-700'}">${fmtTon(g.totalTon)} ตัน</p>
+            <p class="text-[11px] text-slate-500">${fmtNum(g.totalEa)} แผ่น (${g.lots.length} ล็อต)</p>
+          </div>
+        </div>
+        <div class="space-y-1 pt-1.5 border-t border-slate-100">
+          ${sortedLots.map(l => `
+            <div class="flex items-center justify-between text-[11px] font-num bg-slate-50 rounded-lg px-2.5 py-1.5 gap-2">
+              <span class="text-slate-600 truncate">รับเข้า <strong>${esc(fmtDateTH(l.dateReceive))}</strong> (${l.age} วัน) • <span class="text-slate-400">${esc(l.lotId)}</span></span>
+              <span class="font-bold shrink-0 ${l.qtyBalance < 0 ? 'text-rose-600' : 'text-slate-800'}">${fmtTon(l.ton)} ตัน (${fmtNum(l.qtyBalance)})</span>
+            </div>`).join('')}
+        </div>
+      </div>`;
+  }).join('');
+}
+
+/* ==================== STOCK OUT: BLIND VERIFICATION (3 STEPS) ==================== */
+function resetOutBlindState() {
+  state.outStep = 1;
+  state.outBlind = {
+    tripKey: '',
+    selectedDeliveries: [],
+    verifyAttempts: 0,
+    lastResult: null,
+    revealedOverride: false
+  };
+  setOutStep(1);
+}
+
+function setOutStep(step) {
+  state.outStep = step;
+  [1, 2, 3].forEach(n => {
+    $('out-step-pane-' + n)?.classList.toggle('hidden', n !== step);
+    const st = $('out-stepper-' + n);
+    if (!st) return;
+    const badge = st.querySelector('span');
+    if (n === step) {
+      st.className = 'flex items-center gap-1.5 text-orange-600';
+      if (badge) badge.className = 'w-5 h-5 rounded-full bg-orange-600 text-white text-[10px] flex items-center justify-center font-num';
+    } else if (n < step) {
+      st.className = 'flex items-center gap-1.5 text-emerald-600';
+      if (badge) badge.className = 'w-5 h-5 rounded-full bg-emerald-600 text-white text-[10px] flex items-center justify-center font-num';
+    } else {
+      st.className = 'flex items-center gap-1.5 text-slate-400';
+      if (badge) badge.className = 'w-5 h-5 rounded-full bg-slate-200 text-slate-500 text-[10px] flex items-center justify-center font-num';
+    }
+  });
+  if (step === 2) renderOutTripOptions();
+}
+
+function goOutStep2() {
+  if (!state.cartOut.length) {
+    return showToast('กรุณาคีย์สินค้าขึ้นรถลงตะกร้าอย่างน้อย 1 รายการก่อน', 'warn');
+  }
+  const skuSet = new Set(state.cartOut.map(x => x.material));
+  const totEa = state.cartOut.reduce((s, x) => s + parseN(x.totalEa), 0);
+  const totTon = state.cartOut.reduce((s, x) => s + parseN(x.ton), 0);
+  if ($('out-step2-cart-summary')) {
+    $('out-step2-cart-summary').textContent = `ตะกร้าของคุณ: ${skuSet.size} SKU (${state.cartOut.length} แถว) • รวม ${fmtNum(totEa)} แผ่น (${fmtTon(totTon)} ตัน)`;
+  }
+  setOutStep(2);
+}
+
+/** Displays pending trucks grouped by Truck ID + Upload Date (DD-MM-YYYY) */
+function renderOutTripOptions() {
+  const sel = $('out-trip-select');
+  if (!sel) return;
+
+  const trips = state.pendingTrips || [];
+  const prevKey = state.outBlind.tripKey;
+
+  sel.innerHTML = `<option value="">-- เลือกทะเบียนรถ (${fmtNum(trips.length)} คันรอเทียบ) --</option>` +
+    trips.map(t => {
+      const dateDisp = fmtDateTH(t.uploadDate || t.planDate);
+      return `<option value="${esc(t.tripKey)}">🚛 ${esc(t.truckId)} • ${esc(dateDisp)} (${fmtNum(t.deliveryCount)} ใบส่ง)</option>`;
+    }).join('');
+
+  if (prevKey && trips.some(t => t.tripKey === prevKey)) {
+    sel.value = prevKey;
+    onSelectPendingTrip(true);
+  } else {
+    state.outBlind.tripKey = '';
+    state.outBlind.selectedDeliveries = [];
+    $('out-trip-deliveries-box')?.classList.add('hidden');
+    if ($('out-verify-btn')) $('out-verify-btn').disabled = true;
+  }
+}
+
+function onSelectPendingTrip(preserveSelection = false) {
+  const tk = $('out-trip-select')?.value || '';
+  state.outBlind.tripKey = tk;
+  const trip = (state.pendingTrips || []).find(t => t.tripKey === tk);
+  const box = $('out-trip-deliveries-box');
+
+  if (!trip) {
+    box?.classList.add('hidden');
+    if ($('out-verify-btn')) $('out-verify-btn').disabled = true;
+    return;
+  }
+
+  if (!preserveSelection || !state.outBlind.selectedDeliveries.length) {
+    state.outBlind.selectedDeliveries = (trip.deliveries || []).map(d => d.delivery);
+    state.outBlind.verifyAttempts = 0;
+    state.outBlind.lastResult = null;
+    state.outBlind.revealedOverride = false;
+  }
+
+  box?.classList.remove('hidden');
+  const listEl = $('out-trip-deliveries-list');
+  if (listEl) {
+    listEl.innerHTML = (trip.deliveries || []).map(d => {
+      const checked = state.outBlind.selectedDeliveries.includes(d.delivery);
+      return `
+        <label class="flex items-center justify-between gap-2 bg-white px-3 py-2 rounded-lg border border-slate-200 cursor-pointer">
+          <span class="flex items-center gap-2 min-w-0">
+            <input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleDeliverySelection('${escJs(d.delivery)}', this.checked)" class="w-4 h-4 accent-sky-600 shrink-0" />
+            <span class="truncate font-num"><strong>${esc(d.delivery)}</strong> • ${esc(d.shipToName || d.soldToName || '-')}</span>
+          </span>
+          <span class="text-[10px] text-slate-400 shrink-0" title="ปิดข้อมูลสินค้าและจำนวน"><i class="fa-solid fa-lock"></i></span>
+        </label>`;
+    }).join('');
+  }
+  if ($('out-verify-btn')) $('out-verify-btn').disabled = !state.outBlind.selectedDeliveries.length;
+}
+
+function toggleDeliverySelection(del, checked) {
+  if (checked) {
+    if (!state.outBlind.selectedDeliveries.includes(del)) {
+      state.outBlind.selectedDeliveries.push(del);
+    }
+  } else {
+    state.outBlind.selectedDeliveries = state.outBlind.selectedDeliveries.filter(x => x !== del);
+  }
+  if ($('out-verify-btn')) $('out-verify-btn').disabled = !state.outBlind.selectedDeliveries.length;
+}
+
+function toggleAllTripDeliveries() {
+  const trip = (state.pendingTrips || []).find(t => t.tripKey === state.outBlind.tripKey);
+  if (!trip) return;
+  const allDels = (trip.deliveries || []).map(d => d.delivery);
+  state.outBlind.selectedDeliveries =
+    (state.outBlind.selectedDeliveries.length === allDels.length) ? [] : allDels;
+  onSelectPendingTrip(true);
+}
+
+async function runBlindVerification(revealForOverride = false) {
+  if (!state.cartOut.length || !state.outBlind.tripKey || !state.outBlind.selectedDeliveries.length) {
+    return showToast('กรุณาเลือกทะเบียนรถและใบส่ง (Delivery) ก่อนตรวจเทียบ', 'warn');
+  }
+
+  return withActionLock('verifyLd', async () => {
+    if (!revealForOverride) state.outBlind.verifyAttempts++;
+    state.outBlind.revealedOverride = revealForOverride;
+
+    const cartPayload = state.cartOut.map(x => ({
+      material: x.material,
+      description: x.description,
+      totalEa: x.totalEa
+    }));
+
+    setLoading(true, revealForOverride
+      ? 'กำลังดึงรายละเอียดส่วนต่างเพื่อบันทึก...'
+      : 'กำลังตรวจเทียบเอกสาร LD แบบปิดเฉลย...');
+
+    try {
+      const res = await apiPost({
+        action: 'verifyLdBlind',
+        auth: getAuthPayload(),
+        tripKey: state.outBlind.tripKey,
+        deliveries: state.outBlind.selectedDeliveries,
+        cartItems: cartPayload,
+        revealForOverride
+      });
+      if (res.status !== 'ok' || !res.verification) {
+        throw new Error(res.message || 'ตรวจสอบเทียบเอกสาร LD ไม่สำเร็จ');
+      }
+      state.outBlind.lastResult = res.verification;
+      renderVerificationResult(res.verification);
+      setOutStep(3);
+    } catch (err) {
+      if (!revealForOverride) state.outBlind.verifyAttempts = Math.max(0, state.outBlind.verifyAttempts - 1);
+      showToast(err.message || 'ตรวจสอบไม่สำเร็จ', 'error');
+    } finally {
+      setLoading(false);
+    }
+  });
+}
+
+function renderVerificationResult(v) {
+  const box = $('out-verify-result-box');
+  if (!box) return;
+
+  const dateDisp = fmtDateTH(v.uploadDate || v.planDate);
+
+  // Case 1: 100% Matched (Green Light)
+  if (v.matched) {
+    const ov = v.overallSummary || {};
+    box.innerHTML = `
+      <div class="bg-emerald-600 text-white rounded-2xl p-5 text-center space-y-1.5 shadow-lg">
+        <div class="w-12 h-12 mx-auto rounded-full bg-white/20 flex items-center justify-center text-2xl">
+          <i class="fa-solid fa-circle-check"></i>
+        </div>
+        <h3 class="text-xl font-extrabold">ตรงกับเอกสาร LD 100%!</h3>
+        <p class="text-xs text-emerald-100 font-num">
+          รถ <strong>${esc(v.truckId)}</strong> • วันที่ ${esc(dateDisp)} • ครบ ${fmtNum(v.deliveryCount)} ใบส่ง (ตรวจครั้งที่ ${state.outBlind.verifyAttempts})
+        </p>
+      </div>
+
+      <div class="bg-white rounded-xl p-4 border border-emerald-200 shadow-xs space-y-2.5">
+        <div class="flex items-center justify-between text-xs font-extrabold text-slate-700">
+          <span>สรุปผลเทียบทั้งคัน (Overall)</span>
+          <span class="font-num text-emerald-700">${fmtNum(ov.totalActualQty)} / ${fmtNum(ov.totalPlanQty)} แผ่น (${fmtTon(ov.totalActualTons)} ตัน)</span>
+        </div>
+        <div class="space-y-1.5">
+          ${(v.fullComparison || []).map(item => `
+            <div class="p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 flex items-center justify-between gap-2 text-xs font-num">
+              <div class="min-w-0">
+                <p class="font-extrabold text-emerald-900">${esc(item.material)}</p>
+                <p class="text-[11px] text-slate-600 truncate">${esc(item.description)}</p>
+              </div>
+              <strong class="text-emerald-700 shrink-0">${fmtNum(item.actualQty)} / ${fmtNum(item.planQty)} ✓</strong>
+            </div>`).join('')}
+        </div>
+        <p class="text-[11px] text-slate-500 pt-1">
+          ร้านค้าปลายทาง (จาก LD): <strong>${esc((v.soldToNames || []).join(', ') || (v.shipToNames || []).join(', ') || '-')}</strong>
+        </p>
+      </div>
+
+      <div class="flex gap-2">
+        <button type="button" onclick="setOutStep(1)" class="px-4 py-3 rounded-xl bg-slate-200 text-slate-700 font-bold text-xs">← แก้ไข</button>
+        <button type="button" onclick="submitVerifiedStockOut(false)" class="flex-1 py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-sm shadow-lg flex items-center justify-center gap-2">
+          <i class="fa-solid fa-check-double text-emerald-400"></i>ยืนยันตัดสต็อก & ปิดงานรถ ${esc(v.truckId)}
+        </button>
+      </div>`;
+    return;
+  }
+
+  // Case 2: Mismatch Detected (Strict Blind Alert — No LD Answer Revealed)
+  const totalIssues = (v.qtyMismatchItems?.length || 0) + (v.extraItems?.length || 0) + (v.missingCount || 0);
+  let html = `
+    <div class="bg-rose-600 text-white rounded-2xl p-4 space-y-1 shadow-lg">
+      <div class="flex items-center justify-between text-[11px] font-bold">
+        <span class="px-2.5 py-0.5 rounded-full bg-black/25 font-num">ตรวจครั้งที่ ${state.outBlind.verifyAttempts} • พบความคลาดเคลื่อน!</span>
+        <span class="font-num">🚛 ${esc(v.truckId)} • ${esc(dateDisp)}</span>
+      </div>
+      <h3 class="text-lg font-extrabold"><i class="fa-solid fa-triangle-exclamation mr-1.5"></i>พบจุดไม่ตรงกับเอกสาร LD (${fmtNum(totalIssues)} ประเด็น)</h3>
+      <p class="text-xs text-rose-100">กรุณาเดินไปตรวจนับของจริงบนรถใหม่อีกครั้ง แล้วแก้ไขตะกร้าเพื่อกดตรวจซ้ำ</p>
+    </div>
+
+    <div class="bg-white rounded-xl p-4 border border-rose-200 shadow-xs space-y-2.5">
+      <p class="text-xs font-extrabold text-rose-700"><i class="fa-solid fa-eye-slash mr-1.5"></i>รายการแจ้งเตือน (ปิดเฉลยตัวเลข LD — เพื่อให้นับของจริง):</p>`;
+
+  if (v.matchedItems?.length) {
+    html += v.matchedItems.map(it => `
+      <div class="p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 flex items-center justify-between gap-2 text-xs">
+        <div class="min-w-0">
+          <strong class="font-num text-emerald-900">✓ ${esc(it.material)}</strong>
+          <span class="text-slate-600">${esc(it.description)}</span>
+          <p class="text-[11px] text-emerald-700 font-num">คุณคีย์ ${fmtNum(it.actualQty)} แผ่น — ตรง 100%</p>
+        </div>
+        <span class="px-2 py-0.5 rounded bg-emerald-600 text-white font-bold text-[10px] shrink-0">ผ่าน</span>
+      </div>`).join('');
+  }
+
+  if (v.qtyMismatchItems?.length) {
+    html += v.qtyMismatchItems.map(it => `
+      <div class="p-3 rounded-lg bg-amber-50 border border-amber-300 space-y-0.5 text-xs">
+        <div class="flex items-center justify-between">
+          <strong class="font-num text-amber-900">⚠️ ${esc(it.material)}</strong>
+          <span class="px-2 py-0.5 rounded bg-amber-500 text-white font-bold text-[10px]">จำนวนไม่ตรง</span>
+        </div>
+        <p class="text-slate-700">${esc(it.description)}</p>
+        <p class="text-[11px] text-amber-800 font-num">คุณคีย์ <strong>${fmtNum(it.actualQty)} แผ่น</strong> — จำนวนไม่ตรงกับเอกสาร LD กรุณานับของจริงบนรถใหม่!</p>
+      </div>`).join('');
+  }
+
+  if (v.extraItems?.length) {
+    html += v.extraItems.map(it => `
+      <div class="p-3 rounded-lg bg-rose-50 border border-rose-300 space-y-0.5 text-xs">
+        <div class="flex items-center justify-between">
+          <strong class="font-num text-rose-900">❌ ${esc(it.material)}</strong>
+          <span class="px-2 py-0.5 rounded bg-rose-600 text-white font-bold text-[10px]">นอกใบ LD</span>
+        </div>
+        <p class="text-slate-700">${esc(it.description)}</p>
+        <p class="text-[11px] text-rose-700 font-num">คุณคีย์ <strong>${fmtNum(it.actualQty)} แผ่น</strong> — สินค้าตัวนี้ <strong>ไม่มีอยู่ในใบ LD</strong> ของรถคันนี้!</p>
+      </div>`).join('');
+  }
+
+  if (v.missingCount > 0) {
+    html += `
+      <div class="p-3 rounded-lg bg-rose-100/70 border border-rose-300 text-xs text-rose-900 font-bold">
+        <i class="fa-solid fa-box-open mr-1.5"></i>ยังมีสินค้าในใบ LD อีก <span class="font-num underline">${fmtNum(v.missingCount)} รายการ</span> ที่ยังไม่ได้คีย์ขึ้นรถ กรุณาตรวจสอบของบนรถอีกครั้ง!
+      </div>`;
+  }
+
+  html += `
+      <button type="button" onclick="setOutStep(1)" class="w-full py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-sm shadow flex items-center justify-center gap-2">
+        <i class="fa-solid fa-rotate-left text-amber-400"></i>กลับไปนับของจริง & แก้ไขตะกร้าแล้วตรวจใหม่
+      </button>
+    </div>`;
+
+  // Override panel: only unlocked when user confirms after re-counting
+  if (!state.outBlind.revealedOverride) {
+    html += `
+      <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-xs space-y-2">
+        <p class="text-xs font-extrabold text-slate-700">กรณีเดินไปนับของจริงซ้ำแล้ว ยืนยันว่าส่งไม่ครบ / มีส่วนต่างตามจริง:</p>
+        <button type="button" onclick="runBlindVerification(true)" class="w-full py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-300 text-rose-700 font-extrabold text-xs">
+          ยืนยันว่านับของจริงแล้ว — เปิดดูสรุปส่วนต่าง & บันทึกพร้อมเหตุผล
+        </button>
+      </div>`;
+  } else {
+    const ov = v.overallSummary || {};
+    html += `
+      <div class="bg-white rounded-xl p-4 border-2 border-rose-400 shadow-sm space-y-3">
+        <div class="flex items-center justify-between text-xs font-extrabold text-rose-800">
+          <span><i class="fa-solid fa-scale-unbalanced mr-1"></i>สรุปส่วนต่างเพื่อปิดงาน (${esc(v.suggestedStatus)})</span>
+          <span class="font-num">${fmtNum(ov.totalActualQty)} / ${fmtNum(ov.totalPlanQty)} แผ่น</span>
+        </div>
+        <div class="space-y-1.5 text-xs font-num">
+          ${(v.fullComparison || []).map(it => `
+            <div class="p-2 rounded-lg border flex justify-between gap-2 ${it.diffQty === 0 ? 'bg-emerald-50 border-emerald-200' : 'bg-rose-50 border-rose-200'}">
+              <div class="min-w-0">
+                <strong class="text-slate-800">${esc(it.material)}</strong>
+                <span class="text-slate-500 text-[11px]">${esc(it.description)}</span>
+              </div>
+              <div class="text-right shrink-0">
+                <span>แผน ${fmtNum(it.planQty)} / จริง ${fmtNum(it.actualQty)}</span>
+                <strong class="ml-1 ${it.diffQty === 0 ? 'text-emerald-700' : 'text-rose-700'}">(${it.diffQty > 0 ? '+' : ''}${fmtNum(it.diffQty)})</strong>
+              </div>
+            </div>`).join('')}
+        </div>
+        <div>
+          <label class="block text-xs font-extrabold text-rose-700 mb-1">บังคับระบุเหตุผลส่วนต่าง / ส่งไม่ครบ *</label>
+          <input id="out-variance-reason" type="text" placeholder="เช่น สินค้าแตกชำรุด 40 แผ่น รอส่งตาม / ลูกค้าลดยอดหน้างาน"
+            class="w-full px-3 py-2.5 rounded-xl bg-rose-50/50 border border-rose-300 text-xs font-bold" />
+        </div>
+        <button type="button" onclick="submitVerifiedStockOut(true)" class="w-full py-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-sm shadow-lg">
+          ยืนยันตัดสต็อก & ปิดใบ LD แบบ ${esc(v.suggestedStatus)}
+        </button>
+      </div>`;
+  }
+
+  box.innerHTML = html;
+}
+
+async function submitVerifiedStockOut(isOverride) {
+  const v = state.outBlind.lastResult;
+  if (!v) return;
+
+  let varianceReason = '';
+  if (isOverride) {
+    varianceReason = ($('out-variance-reason')?.value || '').trim();
+    if (!varianceReason) {
+      return showToast('กรุณาระบุเหตุผลส่วนต่างก่อนยืนยันบันทึก', 'warn');
+    }
+  }
+
+  const ok = await showConfirm(
+    `ยืนยันตัดสต็อก ${state.cartOut.length} รายการ และปิดงานรถ ${v.truckId} (${isOverride ? v.suggestedStatus : 'COMPLETED'}) ใช่หรือไม่?`,
+    'ยืนยันตัดสต็อก & ปิดงานรถ'
+  );
+  if (!ok) return;
+
+  const customerName = ($('out-customer')?.value || '').trim()
+    || (v.soldToNames || []).join(', ')
+    || (v.shipToNames || []).join(', ');
+
+  await executeBatchStockOut({
+    customer: customerName,
+    unverifiedReason: '',
+    ldVerification: {
+      verified: true,
+      tripKey: v.tripKey,
+      truckId: v.truckId,
+      deliveries: v.selectedDeliveries,
+      verifyAttempts: Math.max(1, state.outBlind.verifyAttempts),
+      varianceReason
+    }
+  });
+}
+
+function openUnverifiedOutModal() {
+  if (!state.cartOut.length) return showToast('กรุณาเพิ่มสินค้าลงตะกร้าก่อน', 'warn');
+  if ($('unv-customer')) $('unv-customer').value = $('out-customer')?.value || '';
+  if ($('unv-reason')) $('unv-reason').value = '';
+  $('unverified-modal')?.classList.remove('hidden');
+}
+
+function closeUnverifiedOutModal() {
+  $('unverified-modal')?.classList.add('hidden');
+}
+
+async function confirmUnverifiedStockOut() {
+  const reason = ($('unv-reason')?.value || '').trim();
+  if (!reason) return showToast('กรุณาระบุเหตุผลที่ไม่เทียบ LD', 'warn');
+  const cust = ($('unv-customer')?.value || '').trim();
+  closeUnverifiedOutModal();
+
+  await executeBatchStockOut({
+    customer: cust,
+    unverifiedReason: reason,
+    ldVerification: { verified: false }
+  });
+}
+
+async function executeBatchStockOut(opts) {
+  return withActionLock('submitStockOut', async () => {
+    const batchRef = ($('out-batch-ref')?.value || '').trim() || `DO-${todayStr().replace(/-/g, '')}-${String(Date.now()).slice(-4)}`;
+    const ts = nowIso();
+    const entries = state.cartOut.map((it, idx) => ({
+      txId: `OUT-${Date.now()}-${idx + 1}`,
+      timestamp: ts,
+      lotId: it.lotId,
+      material: it.material,
+      barcode: it.barcode,
+      description: it.description,
+      pallet: it.pallet,
+      pack: it.pack,
+      ea: it.ea,
+      totalEa: it.totalEa,
+      dateReceive: it.dateReceive,
+      dateIssue: it.dateIssue,
+      agingDays: it.agingDays,
+      note: it.note,
+      negativeFlag: it.negativeFlag,
+      negativeLog: it.negativeLog,
+      customer: opts.customer || '',
+      batchRef
+    }));
+
+    setLoading(true, 'กำลังบันทึกตัดสต็อกและอัปเดตเอกสาร LD...');
+    try {
+      const res = await apiPost({
+        action: 'batchStockOut',
+        auth: getAuthPayload(),
+        batchRef,
+        customer: opts.customer || '',
+        unverifiedReason: opts.unverifiedReason || '',
+        ldVerification: opts.ldVerification,
+        entries
+      });
+      if (res.status !== 'ok') throw new Error(res.message || 'บันทึกตัดสต็อกไม่สำเร็จ');
+
+      applyServerPayload(res);
+      state.cartOut = [];
+      if ($('out-batch-ref')) $('out-batch-ref').value = '';
+      if ($('out-customer')) $('out-customer').value = '';
+      if ($('out-note')) $('out-note').value = '';
+      resetOutBlindState();
+      updateSyncHeader();
+      refreshAllViews();
+      showToast(`บันทึกตัดสต็อกสำเร็จ (${entries.length} รายการ • Ref: ${batchRef})`, 'success');
+    } catch (err) {
+      showToast(err.message || 'บันทึกตัดสต็อกไม่สำเร็จ', 'error');
+    } finally {
+      setLoading(false);
+    }
+  });
+}
