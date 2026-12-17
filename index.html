@@ -345,66 +345,120 @@
         </button>
       </section>
 
-      <!-- ==================== VIEW 1B: EXECUTIVE DASHBOARD ==================== -->
+    <!-- ==================== VIEW 1B: EXECUTIVE DASHBOARD (4-HUB) ==================== -->
       <section id="view-dashboard" class="hidden space-y-4">
-        <div class="hero-warehouse-banner text-white rounded-xl p-4 shadow-md flex items-center justify-between gap-2">
-          <div>
-            <p class="text-[11px] font-bold uppercase tracking-wider text-sky-300">Executive Overview & LD Quality</p>
-            <h2 class="text-xl font-extrabold">Executive Dashboard</h2>
+        <!-- Hub Screen: 2x2 Square Tile Selector -->
+        <div id="dash-hub" class="space-y-4">
+          <div class="hero-warehouse-banner text-white rounded-xl p-4 shadow-md flex items-center justify-between gap-2">
+            <div>
+              <p class="text-[11px] font-bold uppercase tracking-wider text-sky-300">Executive Overview &amp; Analytics</p>
+              <h2 class="text-xl font-extrabold">Executive Dashboard</h2>
+              <p class="text-[11px] text-slate-300 mt-0.5">เลือกหมวดหมู่ Dashboard ที่ต้องการดูรายละเอียด</p>
+            </div>
+            <button type="button" onclick="switchView('report')" class="px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-white font-bold text-xs flex items-center gap-1.5 shrink-0">
+              <i class="fa-solid fa-file-excel text-emerald-300"></i> Report
+            </button>
           </div>
-          <button type="button" onclick="switchView('report')" class="px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-white font-bold text-xs flex items-center gap-1.5 shrink-0">
-            <i class="fa-solid fa-file-excel text-emerald-300"></i> ดูรายงาน & Export
-          </button>
+
+          <!-- 4 Square Buttons (2x2 Grid) -->
+          <div class="grid grid-cols-2 gap-3">
+            <!-- Tile 1: Stock In -->
+            <button type="button" onclick="openDashSubView('in')" class="group aspect-square bg-white hover:bg-emerald-50/40 rounded-2xl p-3.5 sm:p-4 border-2 border-emerald-200 hover:border-emerald-400 shadow-sm hover:shadow-md transition flex flex-col items-center justify-between text-center active:scale-[0.98]">
+              <div class="w-full flex items-center justify-between">
+                <span class="font-num text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">01</span>
+                <i class="fa-solid fa-arrow-right text-xs text-emerald-400 group-hover:translate-x-0.5 transition"></i>
+              </div>
+              <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-emerald-50 border border-emerald-200 overflow-hidden flex items-center justify-center shadow-xs">
+                <img src="icon-in.jpeg" alt="Stock In" class="w-full h-full object-cover" onerror="this.classList.add('hidden');this.nextElementSibling.classList.remove('hidden');" />
+                <i class="fa-solid fa-box-open text-3xl sm:text-4xl text-emerald-600 hidden"></i>
+              </div>
+              <div class="w-full space-y-1">
+                <h3 class="font-extrabold text-sm sm:text-base text-slate-800 leading-tight">1. Stock In</h3>
+                <p id="dash-tile-in-kpi" class="font-num text-[11px] font-extrabold text-emerald-700 bg-emerald-50 border border-emerald-200/80 rounded-lg py-1 px-2 truncate">0.00 ตัน</p>
+              </div>
+            </button>
+
+            <!-- Tile 2: Stock Balance -->
+            <button type="button" onclick="openDashSubView('balance')" class="group aspect-square bg-white hover:bg-blue-50/40 rounded-2xl p-3.5 sm:p-4 border-2 border-blue-200 hover:border-blue-400 shadow-sm hover:shadow-md transition flex flex-col items-center justify-between text-center active:scale-[0.98]">
+              <div class="w-full flex items-center justify-between">
+                <span class="font-num text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-blue-100 text-blue-700">02</span>
+                <i class="fa-solid fa-arrow-right text-xs text-blue-400 group-hover:translate-x-0.5 transition"></i>
+              </div>
+              <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-blue-50 border border-blue-200 overflow-hidden flex items-center justify-center shadow-xs">
+                <img src="icon-balance.jpeg" alt="Stock Balance" class="w-full h-full object-cover" onerror="this.classList.add('hidden');this.nextElementSibling.classList.remove('hidden');" />
+                <i class="fa-solid fa-boxes-stacked text-3xl sm:text-4xl text-blue-600 hidden"></i>
+              </div>
+              <div class="w-full space-y-1">
+                <h3 class="font-extrabold text-sm sm:text-base text-slate-800 leading-tight">2. Stock Balance</h3>
+                <p id="dash-tile-bal-kpi" class="font-num text-[11px] font-extrabold text-blue-700 bg-blue-50 border border-blue-200/80 rounded-lg py-1 px-2 truncate">0.00 ตัน</p>
+              </div>
+            </button>
+
+            <!-- Tile 3: Stock Out -->
+            <button type="button" onclick="openDashSubView('out')" class="group aspect-square bg-white hover:bg-orange-50/40 rounded-2xl p-3.5 sm:p-4 border-2 border-orange-200 hover:border-orange-400 shadow-sm hover:shadow-md transition flex flex-col items-center justify-between text-center active:scale-[0.98]">
+              <div class="w-full flex items-center justify-between">
+                <span class="font-num text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-orange-100 text-orange-700">03</span>
+                <i class="fa-solid fa-arrow-right text-xs text-orange-400 group-hover:translate-x-0.5 transition"></i>
+              </div>
+              <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-orange-50 border border-orange-200 overflow-hidden flex items-center justify-center shadow-xs">
+                <img src="icon-out.jpeg" alt="Stock Out" class="w-full h-full object-cover" onerror="this.classList.add('hidden');this.nextElementSibling.classList.remove('hidden');" />
+                <i class="fa-solid fa-truck-fast text-3xl sm:text-4xl text-orange-600 hidden"></i>
+              </div>
+              <div class="w-full space-y-1">
+                <h3 class="font-extrabold text-sm sm:text-base text-slate-800 leading-tight">3. Stock Out</h3>
+                <p id="dash-tile-out-kpi" class="font-num text-[11px] font-extrabold text-orange-700 bg-orange-50 border border-orange-200/80 rounded-lg py-1 px-2 truncate">0.00 ตัน</p>
+              </div>
+            </button>
+
+            <!-- Tile 4: LD and Checker -->
+            <button type="button" onclick="openDashSubView('ld')" class="group aspect-square bg-white hover:bg-sky-50/40 rounded-2xl p-3.5 sm:p-4 border-2 border-sky-200 hover:border-sky-400 shadow-sm hover:shadow-md transition flex flex-col items-center justify-between text-center active:scale-[0.98]">
+              <div class="w-full flex items-center justify-between">
+                <span class="font-num text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-sky-100 text-sky-700">04</span>
+                <i class="fa-solid fa-arrow-right text-xs text-sky-400 group-hover:translate-x-0.5 transition"></i>
+              </div>
+              <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-sky-50 border border-sky-200 overflow-hidden flex items-center justify-center shadow-xs">
+                <img src="icon-ld.jpeg" alt="LD and Checker" class="w-full h-full object-cover" onerror="this.classList.add('hidden');this.nextElementSibling.classList.remove('hidden');" />
+                <i class="fa-solid fa-clipboard-check text-3xl sm:text-4xl text-sky-600 hidden"></i>
+              </div>
+              <div class="w-full space-y-1">
+                <h3 class="font-extrabold text-sm sm:text-base text-slate-800 leading-tight">4. LD &amp; Checker</h3>
+                <p id="dash-tile-ld-kpi" class="font-num text-[11px] font-extrabold text-sky-700 bg-sky-50 border border-sky-200/80 rounded-lg py-1 px-2 truncate">0 คันรอเทียบ</p>
+              </div>
+            </button>
+          </div>
         </div>
 
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 font-num">
-          <div class="bg-white rounded-xl p-3.5 border border-blue-200 shadow-xs">
-            <p class="text-[11px] font-bold text-slate-500">สต็อกคงเหลือ (ตัน)</p>
-            <p id="dash-kpi-ton" class="text-xl font-extrabold text-blue-600">0.00</p>
-            <p id="dash-kpi-sku" class="text-[10px] text-slate-400">0 SKU • 0 แผ่น</p>
+        <!-- Detail Screen: Selected Sub-Dashboard -->
+        <div id="dash-detail" class="hidden space-y-3.5">
+          <!-- Back Bar + Quick 4-Dashboard Switcher -->
+          <div class="bg-white rounded-xl p-2.5 border border-slate-200 shadow-xs space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <button type="button" onclick="openDashHub()" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs flex items-center gap-1.5">
+                <i class="fa-solid fa-grid-2"></i> กลับหน้าเลือก 4 Dashboard
+              </button>
+              <button type="button" onclick="switchView('report')" class="px-2.5 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 font-bold text-[11px] flex items-center gap-1">
+                <i class="fa-solid fa-file-excel"></i> Export
+              </button>
+            </div>
+            <div class="grid grid-cols-4 gap-1 text-[11px] font-extrabold">
+              <button type="button" id="dash-sw-in" onclick="openDashSubView('in')" class="py-1.5 px-1 rounded-lg bg-slate-100 text-slate-600 truncate">1. Stock In</button>
+              <button type="button" id="dash-sw-balance" onclick="openDashSubView('balance')" class="py-1.5 px-1 rounded-lg bg-slate-100 text-slate-600 truncate">2. Balance</button>
+              <button type="button" id="dash-sw-out" onclick="openDashSubView('out')" class="py-1.5 px-1 rounded-lg bg-slate-100 text-slate-600 truncate">3. Stock Out</button>
+              <button type="button" id="dash-sw-ld" onclick="openDashSubView('ld')" class="py-1.5 px-1 rounded-lg bg-slate-100 text-slate-600 truncate">4. LD/Check</button>
+            </div>
+            <!-- Period Filter (Auto-hidden on Stock Balance) -->
+            <div id="dash-period-bar" class="flex items-center gap-1 overflow-x-auto no-scrollbar pt-0.5 text-[11px] font-bold">
+              <span class="text-slate-400 mr-1 shrink-0"><i class="fa-regular fa-calendar"></i></span>
+              <button type="button" id="dash-p-all" onclick="setDashPeriod('all')" class="px-2.5 py-1 rounded-lg bg-slate-900 text-white shrink-0">ทั้งหมด</button>
+              <button type="button" id="dash-p-today" onclick="setDashPeriod('today')" class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 shrink-0">วันนี้</button>
+              <button type="button" id="dash-p-7d" onclick="setDashPeriod('7d')" class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 shrink-0">7 วัน</button>
+              <button type="button" id="dash-p-30d" onclick="setDashPeriod('30d')" class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 shrink-0">30 วัน</button>
+              <button type="button" id="dash-p-month" onclick="setDashPeriod('month')" class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 shrink-0">เดือนนี้</button>
+            </div>
           </div>
-          <div class="bg-white rounded-xl p-3.5 border border-emerald-200 shadow-xs">
-            <p class="text-[11px] font-bold text-emerald-700">% การเทียบ LD</p>
-            <p id="dash-kpi-ld-rate" class="text-xl font-extrabold text-emerald-600">0.0%</p>
-            <p id="dash-kpi-ld-sub" class="text-[10px] text-slate-400">0 / 0 รายการจ่าย</p>
-          </div>
-          <div class="bg-white rounded-xl p-3.5 border border-indigo-200 shadow-xs">
-            <p class="text-[11px] font-bold text-indigo-700">ตรวจผ่านรอบแรก</p>
-            <p id="dash-kpi-firstpass" class="text-xl font-extrabold text-indigo-600">0.0%</p>
-            <p id="dash-kpi-firstpass-sub" class="text-[10px] text-slate-400">1st-Pass Accuracy</p>
-          </div>
-          <div class="bg-white rounded-xl p-3.5 border border-amber-200 shadow-xs">
-            <p class="text-[11px] font-bold text-amber-700">เที่ยวรถรอเทียบ</p>
-            <p id="dash-kpi-pending" class="text-xl font-extrabold text-amber-600">0 คัน</p>
-            <p id="dash-kpi-closed-sub" class="text-[10px] text-slate-400">ปิดงานแล้ว 0 คัน</p>
-          </div>
-        </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-xs space-y-2.5">
-            <h3 class="font-extrabold text-xs text-slate-800"><i class="fa-solid fa-clipboard-check text-sky-600 mr-1.5"></i>สรุปสถานะเที่ยวรถ LD ทั้งหมด</h3>
-            <div id="dash-ld-bars" class="space-y-2 text-xs"></div>
-          </div>
-          <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-xs space-y-2.5">
-            <h3 class="font-extrabold text-xs text-slate-800"><i class="fa-solid fa-hourglass-half text-amber-500 mr-1.5"></i>สัดส่วนอายุสต็อกคงเหลือ (ตัน)</h3>
-            <div id="dash-aging-bars" class="space-y-2 text-xs"></div>
-          </div>
-        </div>
-
-        <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-xs space-y-2.5">
-          <div class="flex items-center justify-between">
-            <h3 class="font-extrabold text-xs text-slate-800"><i class="fa-solid fa-ranking-star text-blue-600 mr-1.5"></i>5 อันดับสินค้าคงเหลือสูงสุด (ตัน)</h3>
-            <button type="button" onclick="switchView('balance')" class="text-[11px] font-bold text-blue-600 hover:underline">ดูทั้งหมด →</button>
-          </div>
-          <div id="dash-top-mats" class="space-y-2 text-xs"></div>
-        </div>
-
-        <div class="bg-white rounded-xl p-4 border border-rose-200 shadow-xs space-y-2.5">
-          <div class="flex items-center justify-between">
-            <h3 class="font-extrabold text-xs text-rose-700"><i class="fa-solid fa-shield-halved mr-1.5"></i>รายการเฝ้าระวัง: จ่ายออกไม่เทียบ LD / มีส่วนต่างล่าสุด</h3>
-            <button type="button" onclick="switchView('report');setReportTab('ld');" class="text-[11px] font-bold text-rose-600 hover:underline">เปิดรายงาน LD →</button>
-          </div>
-          <div id="dash-audit-list" class="space-y-1.5 text-xs"></div>
+          <!-- Dynamic Sub-Dashboard Content -->
+          <div id="dash-detail-body" class="space-y-3.5"></div>
         </div>
       </section>
 
