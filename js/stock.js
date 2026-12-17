@@ -115,7 +115,6 @@ function renderMaterialSuggest(mode) {
   }
   box.classList.remove('hidden');
 }
-}
 
 function selectMaterial(mode, matCode) {
   const m = getMasterByMat(matCode);
@@ -349,19 +348,19 @@ async function submitStockInCart() {
       });
       if (res.status !== 'ok') throw new Error(res.message || 'บันทึกรับเข้าไม่สำเร็จ');
       applyServerPayload(res);
-       if (Array.isArray(res.lots)) {
-   state.lots = res.lots;
- } else if (typeof syncFromServer === 'function') {
-   await syncFromServer(false);
- }
- if (Array.isArray(res.transactions)) state.transactions = res.transactions;
+      if (Array.isArray(res.lots)) {
+        state.lots = res.lots;
+      } else if (typeof syncFromServer === 'function') {
+        await syncFromServer(false);
+      }
+      if (Array.isArray(res.transactions)) state.transactions = res.transactions;
       state.cartIn = [];
       if ($('in-batch-ref')) $('in-batch-ref').value = '';
       if ($('in-note')) $('in-note').value = '';
       updateSyncHeader();
       refreshAllViews();
-       if (typeof renderBalance === 'function') renderBalance();
- if (typeof renderDashboard === 'function') renderDashboard();
+      if (typeof renderBalance === 'function') renderBalance();
+      if (typeof renderDashboard === 'function') renderDashboard();
       showToast(`บันทึกรับเข้าสำเร็จ ${entries.length} รายการ (Ref: ${batchRef})`, 'success');
     } catch (err) {
       showToast(err.message || 'บันทึกรับเข้าไม่สำเร็จ', 'error');
@@ -1039,14 +1038,14 @@ async function executeBatchStockOut(opts) {
       if (res.status !== 'ok') throw new Error(res.message || 'บันทึกตัดสต็อกไม่สำเร็จ');
 
       applyServerPayload(res);
-       if (Array.isArray(res.lots)) {
-   state.lots = res.lots;
- } else if (typeof syncFromServer === 'function') {
-   await syncFromServer(false);
- }
- if (Array.isArray(res.transactions)) state.transactions = res.transactions;
- if (Array.isArray(res.ldPlans)) state.ldPlans = res.ldPlans;
- if (Array.isArray(res.pendingTrips)) state.pendingTrips = res.pendingTrips;
+      if (Array.isArray(res.lots)) {
+        state.lots = res.lots;
+      } else if (typeof syncFromServer === 'function') {
+        await syncFromServer(false);
+      }
+      if (Array.isArray(res.transactions)) state.transactions = res.transactions;
+      if (Array.isArray(res.ldPlans)) state.ldPlans = res.ldPlans;
+      if (Array.isArray(res.pendingTrips)) state.pendingTrips = res.pendingTrips;
       state.cartOut = [];
       if ($('out-batch-ref')) $('out-batch-ref').value = '';
       if ($('out-customer')) $('out-customer').value = '';
@@ -1054,15 +1053,18 @@ async function executeBatchStockOut(opts) {
       resetOutBlindState();
       updateSyncHeader();
       refreshAllViews();
-       if (typeof renderBalance === 'function') renderBalance();
- if (typeof renderDashboard === 'function') renderDashboard();
+      if (typeof renderBalance === 'function') renderBalance();
+      if (typeof renderDashboard === 'function') renderDashboard();
       showToast(`บันทึกตัดสต็อกสำเร็จ (${entries.length} รายการ • Ref: ${batchRef})`, 'success');
     } catch (err) {
       showToast(err.message || 'บันทึกตัดสต็อกไม่สำเร็จ', 'error');
     } finally {
       setLoading(false);
     }
-     /* ==================== SMART NUMBER INPUT (CLEAR 0 ON FOCUS) ==================== */
+  });
+}
+
+/* ==================== SMART NUMBER INPUT (CLEAR 0 ON FOCUS) ==================== */
 (function setupSmartNumberInputs() {
   // กดเข้าช่อง: ถ้าเป็น 0 ให้เคลียร์ว่างพร้อมพิมพ์ทันที (ถ้าเป็นเลขอื่นให้คลุมดำเพื่อพิมพ์ทับได้)
   document.addEventListener('focusin', e => {
@@ -1099,8 +1101,7 @@ async function executeBatchStockOut(opts) {
     }
   });
 })();
-  });
-}
+
 /* ==================== CLEAR MATERIAL SEARCH INPUT ==================== */
 function clearSearchInput(mode) {
   const isOut = mode === 'out';
@@ -1111,20 +1112,27 @@ function clearSearchInput(mode) {
   input.value = '';
   input.dispatchEvent(new Event('input', { bubbles: true }));
 
-  // 2. ซ่อนกล่องรายละเอียดสินค้าที่เลือกค้างไว้ (อ้างอิง id จริงใน index.html)
+  // 2. ซ่อนป้ายแสดงจำนวนที่พบ (ถ้ามี)
+  const countEl = document.getElementById(isOut ? 'out-search-count' : 'in-search-count');
+  if (countEl) {
+    countEl.textContent = '';
+    countEl.classList.add('hidden');
+  }
+
+  // 3. ซ่อนกล่องรายละเอียดสินค้าที่เลือกค้างไว้ (อ้างอิง id จริงใน index.html)
   const infoCard = document.getElementById(isOut ? 'out-selected-box' : 'in-selected-box');
   if (infoCard) infoCard.classList.add('hidden');
 
-  // 3. ซ่อนรายการ Suggest dropdown (ถ้าเปิดค้างอยู่)
+  // 4. ซ่อนรายการ Suggest dropdown (ถ้าเปิดค้างอยู่)
   const suggestBox = document.getElementById(isOut ? 'out-suggest' : 'in-suggest');
   if (suggestBox) suggestBox.classList.add('hidden');
 
-  // 4. รีเซ็ตตัวแปรสินค้าที่เลือกใน state
+  // 5. รีเซ็ตตัวแปรสินค้าที่เลือกใน state
   if (typeof state !== 'undefined') {
     if (isOut) state.selectedOut = null;
     else state.selectedIn = null;
   }
 
-  // 5. โฟกัสกลับไปที่ช่องค้นหา เพื่อให้พิมพ์รหัส Material ใหม่ได้ทันที
+  // 6. โฟกัสกลับไปที่ช่องค้นหา เพื่อให้พิมพ์รหัส Material ใหม่ได้ทันที
   input.focus();
 }
