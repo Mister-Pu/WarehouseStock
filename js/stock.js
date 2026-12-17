@@ -1029,5 +1029,42 @@ async function executeBatchStockOut(opts) {
     } finally {
       setLoading(false);
     }
+     /* ==================== SMART NUMBER INPUT (CLEAR 0 ON FOCUS) ==================== */
+(function setupSmartNumberInputs() {
+  // กดเข้าช่อง: ถ้าเป็น 0 ให้เคลียร์ว่างพร้อมพิมพ์ทันที (ถ้าเป็นเลขอื่นให้คลุมดำเพื่อพิมพ์ทับได้)
+  document.addEventListener('focusin', e => {
+    const el = e.target;
+    if (!el || el.tagName !== 'INPUT' || el.type !== 'number') return;
+    if (!el.placeholder) el.placeholder = '0';
+    if (String(el.value).trim() === '0') {
+      el.value = '';
+    } else if (el.value !== '') {
+      setTimeout(() => { try { el.select(); } catch (err) {} }, 0);
+    }
+  });
+
+  // ระหว่างพิมพ์: กันเลข 0 นำหน้าเกินมา (เช่น 02 -> 2)
+  document.addEventListener('input', e => {
+    const el = e.target;
+    if (!el || el.tagName !== 'INPUT' || el.type !== 'number') return;
+    if (/^0\d+/.test(el.value)) {
+      el.value = el.value.replace(/^0+(?=\d)/, '');
+    }
+  });
+
+  // กดออกจากช่อง: ถ้าไม่ได้กรอกอะไรให้คืนค่าเป็น 0 และอัปเดตยอดคำนวณอัตโนมัติ
+  document.addEventListener('focusout', e => {
+    const el = e.target;
+    if (!el || el.tagName !== 'INPUT' || el.type !== 'number') return;
+    if (String(el.value).trim() === '') {
+      el.value = '0';
+      if (/^in-(pal|pack|ea)$/.test(el.id) && typeof updateUnitPreview === 'function') {
+        updateUnitPreview('in');
+      } else if (/^out-(pal|pack|ea)$/.test(el.id) && typeof updateUnitPreview === 'function') {
+        updateUnitPreview('out');
+      }
+    }
+  });
+})();
   });
 }
