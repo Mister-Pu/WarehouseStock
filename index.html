@@ -508,7 +508,7 @@
              <div class="flex items-center gap-2">
                 <div class="relative flex-1">
                   <input id="in-search" type="text" oninput="renderMaterialSuggest('in')" placeholder="สแกนหรือพิมพ์รหัส Material..." autocomplete="off"
-                    class="w-full pl-3.5 pr-11 py-3 rounded-xl bg-slate-50 focus:bg-white border border-slate-200 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 text-base font-bold text-slate-800 outline-none transition" />
+  class="w-full pl-3.5 pr-11 py-3 rounded-xl bg-slate-50 focus:bg-white border border-slate-200 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 text-base font-bold text-slate-800 outline-none transition" />
                   <button type="button" onclick="clearSearchInput('in')" title="ล้างคำค้นหา"
                     class="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-lg bg-slate-200/80 hover:bg-rose-100 text-slate-600 hover:text-rose-600 flex items-center justify-center transition">
                     <i class="fa-solid fa-xmark text-base"></i>
@@ -642,7 +642,7 @@
         <div class="bg-orange-600 text-white rounded-xl p-4 shadow-md flex items-center justify-between gap-2">
           <div>
             <p class="text-[11px] font-bold uppercase tracking-wider text-orange-100">Part 3 • Dispatch & Blind Check</p>
-            <h2 class="text-xl font-extrabold">จ่ายสินค้าออก (Stock Out)</h2>
+            <h2 class="text-lg sm:text-xl font-extrabold text-white whitespace-nowrap">จ่ายสินค้าออกคลัง (Stock Out)</h2>
           </div>
           <button type="button" onclick="openScanner('out')" class="px-3.5 py-2 rounded-xl bg-white text-orange-700 font-extrabold text-xs shadow flex items-center gap-1.5 shrink-0">
             <i class="fa-solid fa-camera"></i> สแกนบาร์โค้ด
@@ -687,13 +687,8 @@
               <label class="block text-[11px] font-bold text-slate-500 mb-1">ค้นหา Barcode / รหัส Material / ชื่อสินค้า</label>
            <div class="flex items-center gap-2">
   <div class="relative flex-1">
-    <input
-      id="out-search"
-      type="text"
-      placeholder="สแกนหรือพิมพ์รหัส Material..."
-      autocomplete="off"
-      class="w-full pl-3.5 pr-11 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-sky-500 focus:ring-2 focus:ring-sky-200 text-base font-bold text-slate-800 outline-none transition"
-    />
+    <input id="out-search" type="text" oninput="renderMaterialSuggest('out')" placeholder="สแกนหรือพิมพ์รหัส Material..." autocomplete="off"
+  class="w-full pl-3.5 pr-11 py-3 rounded-xl bg-slate-50 focus:bg-white border border-slate-200 focus:border-sky-500 focus:ring-2 focus:ring-sky-200 text-base font-bold text-slate-800 outline-none transition" />
     <button
       type="button"
       onclick="clearSearchInput('out')"
@@ -703,14 +698,7 @@
       <i class="fa-solid fa-xmark text-base"></i>
     </button>
   </div>
-  <button
-    type="button"
-    onclick="openScanner('out')"
-    title="สแกนบาร์โค้ด"
-    class="w-12 h-12 rounded-xl bg-sky-100 hover:bg-sky-200 text-sky-700 flex items-center justify-center shrink-0 transition"
-  >
-    <i class="fa-solid fa-barcode text-xl"></i>
-  </button>
+  
 </div>
               <div id="out-suggest" class="hidden absolute z-30 left-0 right-0 mt-1 bg-white rounded-xl border border-slate-200 shadow-xl max-h-60 overflow-y-auto divide-y divide-slate-100"></div>
             </div>
