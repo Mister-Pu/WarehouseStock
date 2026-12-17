@@ -360,73 +360,80 @@
             </button>
           </div>
 
-          <!-- 4 Square Buttons (2x2 Grid) -->
-          <div class="grid grid-cols-2 gap-3">
+         <!-- 4 Square Buttons (2x2 Grid) -->
+          <div class="grid grid-cols-2 gap-3 sm:gap-4 max-w-xl mx-auto">
             <!-- Tile 1: Stock In -->
-            <button type="button" onclick="openDashSubView('in')" class="group aspect-square bg-white hover:bg-emerald-50/40 rounded-2xl p-3.5 sm:p-4 border-2 border-emerald-200 hover:border-emerald-400 shadow-sm hover:shadow-md transition flex flex-col items-center justify-between text-center active:scale-[0.98]">
-              <div class="w-full flex items-center justify-between">
+            <button type="button" onclick="openDashSubView('in')" class="group aspect-square bg-white hover:bg-emerald-50/40 rounded-2xl p-2.5 sm:p-4 border-2 border-emerald-200 hover:border-emerald-400 shadow-sm hover:shadow-md transition flex flex-col items-center justify-between text-center active:scale-[0.98]">
+              <div class="w-full flex items-center justify-between shrink-0">
                 <span class="font-num text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">01</span>
                 <i class="fa-solid fa-arrow-right text-xs text-emerald-400 group-hover:translate-x-0.5 transition"></i>
               </div>
-              <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-emerald-50 border border-emerald-200 overflow-hidden flex items-center justify-center shadow-xs">
-                <img src="icon-in.jpeg" alt="Stock In" class="w-full h-full object-cover" onerror="this.classList.add('hidden');this.nextElementSibling.classList.remove('hidden');" />
-                <i class="fa-solid fa-box-open text-3xl sm:text-4xl text-emerald-600 hidden"></i>
+              <div class="flex-1 w-full min-h-0 flex items-center justify-center py-1 px-1">
+                <img src="icon-in.jpeg" alt="Stock In" class="w-full h-full max-h-[160px] object-contain mix-blend-multiply group-hover:scale-105 transition duration-200" onerror="this.classList.add('hidden');this.nextElementSibling.classList.remove('hidden');" />
+                <div class="hidden w-20 h-20 sm:w-28 sm:h-28 rounded-2xl bg-emerald-50 flex items-center justify-center">
+                  <i class="fa-solid fa-box-open text-4xl sm:text-5xl text-emerald-600"></i>
+                </div>
               </div>
-              <div class="w-full space-y-1">
+              <div class="w-full space-y-1 shrink-0">
                 <h3 class="font-extrabold text-sm sm:text-base text-slate-800 leading-tight">1. Stock In</h3>
                 <p id="dash-tile-in-kpi" class="font-num text-[11px] font-extrabold text-emerald-700 bg-emerald-50 border border-emerald-200/80 rounded-lg py-1 px-2 truncate">0.00 ตัน</p>
               </div>
             </button>
 
             <!-- Tile 2: Stock Balance -->
-            <button type="button" onclick="openDashSubView('balance')" class="group aspect-square bg-white hover:bg-blue-50/40 rounded-2xl p-3.5 sm:p-4 border-2 border-blue-200 hover:border-blue-400 shadow-sm hover:shadow-md transition flex flex-col items-center justify-between text-center active:scale-[0.98]">
-              <div class="w-full flex items-center justify-between">
+            <button type="button" onclick="openDashSubView('balance')" class="group aspect-square bg-white hover:bg-blue-50/40 rounded-2xl p-2.5 sm:p-4 border-2 border-blue-200 hover:border-blue-400 shadow-sm hover:shadow-md transition flex flex-col items-center justify-between text-center active:scale-[0.98]">
+              <div class="w-full flex items-center justify-between shrink-0">
                 <span class="font-num text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-blue-100 text-blue-700">02</span>
                 <i class="fa-solid fa-arrow-right text-xs text-blue-400 group-hover:translate-x-0.5 transition"></i>
               </div>
-              <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-blue-50 border border-blue-200 overflow-hidden flex items-center justify-center shadow-xs">
-                <img src="icon-balance.jpeg" alt="Stock Balance" class="w-full h-full object-cover" onerror="this.classList.add('hidden');this.nextElementSibling.classList.remove('hidden');" />
-                <i class="fa-solid fa-boxes-stacked text-3xl sm:text-4xl text-blue-600 hidden"></i>
+              <div class="flex-1 w-full min-h-0 flex items-center justify-center py-1 px-1">
+                <img src="icon-balance.jpeg" alt="Stock Balance" class="w-full h-full max-h-[160px] object-contain mix-blend-multiply group-hover:scale-105 transition duration-200" onerror="this.classList.add('hidden');this.nextElementSibling.classList.remove('hidden');" />
+                <div class="hidden w-20 h-20 sm:w-28 sm:h-28 rounded-2xl bg-blue-50 flex items-center justify-center">
+                  <i class="fa-solid fa-boxes-stacked text-4xl sm:text-5xl text-blue-600"></i>
+                </div>
               </div>
-              <div class="w-full space-y-1">
+              <div class="w-full space-y-1 shrink-0">
                 <h3 class="font-extrabold text-sm sm:text-base text-slate-800 leading-tight">2. Stock Balance</h3>
                 <p id="dash-tile-bal-kpi" class="font-num text-[11px] font-extrabold text-blue-700 bg-blue-50 border border-blue-200/80 rounded-lg py-1 px-2 truncate">0.00 ตัน</p>
               </div>
             </button>
 
             <!-- Tile 3: Stock Out -->
-            <button type="button" onclick="openDashSubView('out')" class="group aspect-square bg-white hover:bg-orange-50/40 rounded-2xl p-3.5 sm:p-4 border-2 border-orange-200 hover:border-orange-400 shadow-sm hover:shadow-md transition flex flex-col items-center justify-between text-center active:scale-[0.98]">
-              <div class="w-full flex items-center justify-between">
+            <button type="button" onclick="openDashSubView('out')" class="group aspect-square bg-white hover:bg-orange-50/40 rounded-2xl p-2.5 sm:p-4 border-2 border-orange-200 hover:border-orange-400 shadow-sm hover:shadow-md transition flex flex-col items-center justify-between text-center active:scale-[0.98]">
+              <div class="w-full flex items-center justify-between shrink-0">
                 <span class="font-num text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-orange-100 text-orange-700">03</span>
                 <i class="fa-solid fa-arrow-right text-xs text-orange-400 group-hover:translate-x-0.5 transition"></i>
               </div>
-              <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-orange-50 border border-orange-200 overflow-hidden flex items-center justify-center shadow-xs">
-                <img src="icon-out.jpeg" alt="Stock Out" class="w-full h-full object-cover" onerror="this.classList.add('hidden');this.nextElementSibling.classList.remove('hidden');" />
-                <i class="fa-solid fa-truck-fast text-3xl sm:text-4xl text-orange-600 hidden"></i>
+              <div class="flex-1 w-full min-h-0 flex items-center justify-center py-1 px-1">
+                <img src="icon-out.jpeg" alt="Stock Out" class="w-full h-full max-h-[160px] object-contain mix-blend-multiply group-hover:scale-105 transition duration-200" onerror="this.classList.add('hidden');this.nextElementSibling.classList.remove('hidden');" />
+                <div class="hidden w-20 h-20 sm:w-28 sm:h-28 rounded-2xl bg-orange-50 flex items-center justify-center">
+                  <i class="fa-solid fa-truck-fast text-4xl sm:text-5xl text-orange-600"></i>
+                </div>
               </div>
-              <div class="w-full space-y-1">
+              <div class="w-full space-y-1 shrink-0">
                 <h3 class="font-extrabold text-sm sm:text-base text-slate-800 leading-tight">3. Stock Out</h3>
                 <p id="dash-tile-out-kpi" class="font-num text-[11px] font-extrabold text-orange-700 bg-orange-50 border border-orange-200/80 rounded-lg py-1 px-2 truncate">0.00 ตัน</p>
               </div>
             </button>
 
             <!-- Tile 4: LD and Checker -->
-            <button type="button" onclick="openDashSubView('ld')" class="group aspect-square bg-white hover:bg-sky-50/40 rounded-2xl p-3.5 sm:p-4 border-2 border-sky-200 hover:border-sky-400 shadow-sm hover:shadow-md transition flex flex-col items-center justify-between text-center active:scale-[0.98]">
-              <div class="w-full flex items-center justify-between">
+            <button type="button" onclick="openDashSubView('ld')" class="group aspect-square bg-white hover:bg-sky-50/40 rounded-2xl p-2.5 sm:p-4 border-2 border-sky-200 hover:border-sky-400 shadow-sm hover:shadow-md transition flex flex-col items-center justify-between text-center active:scale-[0.98]">
+              <div class="w-full flex items-center justify-between shrink-0">
                 <span class="font-num text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-sky-100 text-sky-700">04</span>
                 <i class="fa-solid fa-arrow-right text-xs text-sky-400 group-hover:translate-x-0.5 transition"></i>
               </div>
-              <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-sky-50 border border-sky-200 overflow-hidden flex items-center justify-center shadow-xs">
-                <img src="icon-ld.jpeg" alt="LD and Checker" class="w-full h-full object-cover" onerror="this.classList.add('hidden');this.nextElementSibling.classList.remove('hidden');" />
-                <i class="fa-solid fa-clipboard-check text-3xl sm:text-4xl text-sky-600 hidden"></i>
+              <div class="flex-1 w-full min-h-0 flex items-center justify-center py-1 px-1">
+                <img src="icon-ld.jpeg" alt="LD and Checker" class="w-full h-full max-h-[160px] object-contain mix-blend-multiply group-hover:scale-105 transition duration-200" onerror="this.classList.add('hidden');this.nextElementSibling.classList.remove('hidden');" />
+                <div class="hidden w-20 h-20 sm:w-28 sm:h-28 rounded-2xl bg-sky-50 flex items-center justify-center">
+                  <i class="fa-solid fa-clipboard-check text-4xl sm:text-5xl text-sky-600"></i>
+                </div>
               </div>
-              <div class="w-full space-y-1">
+              <div class="w-full space-y-1 shrink-0">
                 <h3 class="font-extrabold text-sm sm:text-base text-slate-800 leading-tight">4. LD &amp; Checker</h3>
                 <p id="dash-tile-ld-kpi" class="font-num text-[11px] font-extrabold text-sky-700 bg-sky-50 border border-sky-200/80 rounded-lg py-1 px-2 truncate">0 คันรอเทียบ</p>
               </div>
             </button>
           </div>
-        </div>
 
         <!-- Detail Screen: Selected Sub-Dashboard -->
         <div id="dash-detail" class="hidden space-y-3.5">
