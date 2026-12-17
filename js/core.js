@@ -786,3 +786,51 @@ function initApp() {
 }
 
 document.addEventListener('DOMContentLoaded', initApp);
+/* ==================== SETTINGS QR CODE SHARE ==================== */
+function getShareableAppUrl() {
+  return window.location.origin + window.location.pathname;
+}
+
+function renderSettingsQr() {
+  const img = document.getElementById('settings-qr-img');
+  const urlInput = document.getElementById('settings-app-url');
+  if (!img || !urlInput) return;
+
+  const appUrl = getShareableAppUrl();
+  urlInput.value = appUrl;
+  img.src = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&margin=6&data=${encodeURIComponent(appUrl)}`;
+}
+
+function copyAppUrl() {
+  const url = getShareableAppUrl();
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(url)
+      .then(() => {
+        if (typeof showToast === 'function') showToast('คัดลอกลิงก์แอปแล้ว', 'success');
+        else alert('คัดลอกลิงก์แอปแล้ว:\n' + url);
+      })
+      .catch(() => fallbackCopyAppUrl(url));
+  } else {
+    fallbackCopyAppUrl(url);
+  }
+}
+
+function fallbackCopyAppUrl(url) {
+  const input = document.getElementById('settings-app-url');
+  if (input) {
+    input.select();
+    input.setSelectionRange(0, 99999);
+    try { document.execCommand('copy'); } catch (e) {}
+  }
+  if (typeof showToast === 'function') showToast('คัดลอกลิงก์แอปแล้ว', 'success');
+}
+
+function openQrInNewTab() {
+  const appUrl = getShareableAppUrl();
+  const hiResUrl = `https://api.qrserver.com/v1/create-qr-code/?size=600x600&margin=12&data=${encodeURIComponent(appUrl)}`;
+  window.open(hiResUrl, '_blank', 'noopener');
+}
+
+// โหลด QR Code อัตโนมัติเมื่อเปิดหน้า Settings หรือโหลดหน้าเว็บเสร็จ
+document.addEventListener('DOMContentLoaded', renderSettingsQr);
+setTimeout(renderSettingsQr, 300);
