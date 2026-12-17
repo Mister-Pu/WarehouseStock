@@ -1086,3 +1086,30 @@ async function executeBatchStockOut(opts) {
 })();
   });
 }
+/* ==================== CLEAR MATERIAL SEARCH INPUT ==================== */
+function clearSearchInput(mode) {
+  const isOut = mode === 'out';
+  const input = document.getElementById(isOut ? 'out-search' : 'in-search');
+  if (!input) return;
+
+  // 1. ล้างข้อความในช่องค้นหา และสั่งอัปเดตรายการแนะนำ
+  input.value = '';
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+
+  // 2. ซ่อนกล่องรายละเอียดสินค้าที่เลือกค้างไว้ (อ้างอิง id จริงใน index.html)
+  const infoCard = document.getElementById(isOut ? 'out-selected-box' : 'in-selected-box');
+  if (infoCard) infoCard.classList.add('hidden');
+
+  // 3. ซ่อนรายการ Suggest dropdown (ถ้าเปิดค้างอยู่)
+  const suggestBox = document.getElementById(isOut ? 'out-suggest' : 'in-suggest');
+  if (suggestBox) suggestBox.classList.add('hidden');
+
+  // 4. รีเซ็ตตัวแปรสินค้าที่เลือกใน state
+  if (typeof state !== 'undefined') {
+    if (isOut) state.selectedOut = null;
+    else state.selectedIn = null;
+  }
+
+  // 5. โฟกัสกลับไปที่ช่องค้นหา เพื่อให้พิมพ์รหัส Material ใหม่ได้ทันที
+  input.focus();
+}
