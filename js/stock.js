@@ -314,18 +314,17 @@ document.addEventListener('click', e => {
 async function submitStockInCart() {
   if (!state.cartIn.length) return;
   const ok = await showConfirm(
-    `ยืนยันบันทึกรับสินค้าเข้าคลังจำนวน ${state.cartIn.length} รายการ ลง Google Sheets ใช่หรือไม่?`,
-    'ยืนยันรับสินค้าเข้าคลัง'
+    `ยืนยันส่งรายการรับเข้าจำนวน ${state.cartIn.length} รายการ ไปพักไว้ที่ SLOC_1001 (รอตรวจยืนยันก่อนเข้าคลังจริง) ใช่หรือไม่?`,
+    'ส่งเข้า SLOC_1001'
   );
   if (!ok) return;
 
   return withActionLock('submitStockIn', async () => {
-    const batchRef = ($('in-batch-ref')?.value || '').trim() || `GR-${todayStr().replace(/-/g, '')}-${String(Date.now()).slice(-4)}`;
-    const ts = nowIso();
+    const batchRef = ($('in-batch-ref')?.value || '').trim() || `SLOC-${todayStr().replace(/-/g, '')}-${String(Date.now()).slice(-4)}`;
     const entries = state.cartIn.map((it, idx) => ({
-      txId: `IN-${Date.now()}-${idx + 1}`,
-      timestamp: ts,
-      lotId: `LOT-${String(it.dateReceive || todayStr()).replace(/-/g, '')}-${String(Date.now()).slice(-4)}-${idx + 1}`,
+      slocId: `SL-${Date.now()}-${idx + 1}`,
+      batchRef,
+      dateReceive: it.dateReceive,
       material: it.material,
       barcode: it.barcode,
       description: it.description,
@@ -333,37 +332,33 @@ async function submitStockInCart() {
       pack: it.pack,
       ea: it.ea,
       totalEa: it.totalEa,
-      dateReceive: it.dateReceive,
-      note: it.note,
-      batchRef
+      ton: it.ton,
+      note: it.note
     }));
 
-    setLoading(true, 'กำลังบันทึกรับสินค้าเข้า Google Sheets...');
+    setLoading(true, 'กำลังส่งรายการเข้า SLOC_1001...');
     try {
       const res = await apiPost({
-        action: 'batchStockIn',
+        action: 'saveToSloc1001',
         auth: getAuthPayload(),
         batchRef,
         entries
       });
-      if (res.status !== 'ok') throw new Error(res.message || 'บันทึกรับเข้าไม่สำเร็จ');
+      if (res.status !== 'ok') throw new Error(res.message || 'ส่งเข้า SLOC_1001 ไม่สำเร็จ');
+
       applyServerPayload(res);
-      if (Array.isArray(res.lots)) {
-        state.lots = res.lots;
-      } else if (typeof syncFromServer === 'function') {
-        await syncFromServer(false);
-      }
-      if (Array.isArray(res.transactions)) state.transactions = res.transactions;
+      if (Array.isArray(res.slocItems)) state.slocItems = res.slocItems;
       state.cartIn = [];
       if ($('in-batch-ref')) $('in-batch-ref').value = '';
       if ($('in-note')) $('in-note').value = '';
+      renderCart('in');
       updateSyncHeader();
       refreshAllViews();
-      if (typeof renderBalance === 'function') renderBalance();
-      if (typeof renderDashboard === 'function') renderDashboard();
-      showToast(`บันทึกรับเข้าสำเร็จ ${entries.length} รายการ (Ref: ${batchRef})`, 'success');
+      updateSloc1001Badge();
+      showToast(`ส่งเข้า SLOC_1001 สำเร็จ ${entries.length} รายการ (Ref: ${batchRef})`, 'success');
+      setStockInTab('sloc');
     } catch (err) {
-      showToast(err.message || 'บันทึกรับเข้าไม่สำเร็จ', 'error');
+      showToast(err.message || 'ส่งเข้า SLOC_1001 ไม่สำเร็จ', 'error');
     } finally {
       setLoading(false);
     }
@@ -373,14 +368,21 @@ async function submitStockInCart() {
 function setStockInTab(tab) {
   state.stockInTab = tab;
   $('in-pane-entry')?.classList.toggle('hidden', tab !== 'entry');
+  $('in-pane-sloc')?.classList.toggle('hidden', tab !== 'sloc');
   $('in-pane-history')?.classList.toggle('hidden', tab !== 'history');
 
   if ($('in-tab-entry')) {
-    $('in-tab-entry').className = `py-2 rounded-lg ${tab === 'entry' ? 'bg-emerald-600 text-white' : 'text-slate-600 hover:bg-slate-50'}`;
+    $('in-tab-entry').className = `py-2 px-1 rounded-lg truncate ${tab === 'entry' ? 'bg-emerald-600 text-white' : 'text-slate-600 hover:bg-slate-50'}`;
+  }
+  if ($('in-tab-sloc')) {
+    $('in-tab-sloc').className = `py-2 px-1 rounded-lg flex items-center justify-center gap-1 truncate ${tab === 'sloc' ? 'bg-amber-600 text-white' : 'text-slate-600 hover:bg-slate-50'}`;
   }
   if ($('in-tab-history')) {
-    $('in-tab-history').className = `py-2 rounded-lg ${tab === 'history' ? 'bg-emerald-600 text-white' : 'text-slate-600 hover:bg-slate-50'}`;
+    $('in-tab-history').className = `py-2 px-1 rounded-lg truncate ${tab === 'history' ? 'bg-emerald-600 text-white' : 'text-slate-600 hover:bg-slate-50'}`;
   }
+
+  updateSloc1001Badge();
+  if (tab === 'sloc') renderSloc1001();
   if (tab === 'history') renderStockInHistory();
 }
 
@@ -1135,4 +1137,285 @@ function clearSearchInput(mode) {
 
   // 6. โฟกัสกลับไปที่ช่องค้นหา เพื่อให้พิมพ์รหัส Material ใหม่ได้ทันที
   input.focus();
+}
+/* ==================== SLOC_1001 STAGING MODULE ==================== */
+if (typeof state !== 'undefined' && !Array.isArray(state.slocSelectedIds)) {
+  state.slocSelectedIds = [];
+}
+
+function getSlocItemsList() {
+  return (typeof state !== 'undefined' && Array.isArray(state.slocItems)) ? state.slocItems : [];
+}
+
+function updateSloc1001Badge() {
+  const badge = $('in-sloc-badge');
+  if (!badge) return;
+  const pendingCount = getSlocItemsList().filter(x => String(x.status || '').toUpperCase() === 'PENDING').length;
+  if (pendingCount > 0) {
+    badge.textContent = fmtNum(pendingCount);
+    badge.classList.remove('hidden');
+  } else {
+    badge.textContent = '0';
+    badge.classList.add('hidden');
+  }
+}
+
+function getFilteredSloc1001() {
+  const stFilter = ($('sloc-status-filter')?.value || 'PENDING').toUpperCase();
+  const terms = ($('sloc-search')?.value || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
+
+  return getSlocItemsList().filter(it => {
+    const st = String(it.status || 'PENDING').toUpperCase();
+    if (stFilter !== 'ALL' && st !== stFilter) return false;
+    if (terms.length) {
+      const hay = `${it.material || ''} ${it.barcode || ''} ${it.description || ''} ${it.batchRef || ''} ${it.note || ''} ${it.createdBy || ''} ${fmtDateTH(it.dateReceive)}`.toLowerCase();
+      if (!terms.every(t => hay.includes(t))) return false;
+    }
+    return true;
+  });
+}
+
+function renderSloc1001() {
+  updateSloc1001Badge();
+  const rows = getFilteredSloc1001();
+  const pendingRows = rows.filter(x => String(x.status || '').toUpperCase() === 'PENDING');
+
+  // Cleanup selection that is no longer pending
+  const pendingIdSet = new Set(pendingRows.map(x => x.slocId));
+  state.slocSelectedIds = (state.slocSelectedIds || []).filter(id => pendingIdSet.has(id));
+
+  // Summary KPIs
+  const sumPal = rows.reduce((s, r) => s + parseN(r.pallet), 0);
+  const sumPack = rows.reduce((s, r) => s + parseN(r.pack), 0);
+  const sumEa = rows.reduce((s, r) => s + parseN(r.totalEa), 0);
+  const sumTon = rows.reduce((s, r) => s + parseN(r.weightTon || calcTons(r.material, r.totalEa)), 0);
+
+  if ($('sloc-sum-pal')) $('sloc-sum-pal').textContent = fmtNum(sumPal);
+  if ($('sloc-sum-pack')) $('sloc-sum-pack').textContent = fmtNum(sumPack);
+  if ($('sloc-sum-ea')) $('sloc-sum-ea').textContent = fmtNum(sumEa);
+  if ($('sloc-sum-ton')) $('sloc-sum-ton').textContent = fmtTon(sumTon);
+
+  updateSlocSelectUI(pendingRows);
+
+  const box = $('sloc-list');
+  if (!box) return;
+  if (!rows.length) {
+    box.innerHTML = `<div class="bg-white rounded-xl p-8 text-center text-xs text-slate-400 border border-slate-200">ไม่มีรายการใน SLOC_1001 ตามเงื่อนไขที่เลือก</div>`;
+    return;
+  }
+
+  box.innerHTML = rows.map(it => {
+    const st = String(it.status || 'PENDING').toUpperCase();
+    const isPending = st === 'PENDING';
+    const isChecked = (state.slocSelectedIds || []).includes(it.slocId);
+    const ton = parseN(it.weightTon || calcTons(it.material, it.totalEa));
+
+    const badgeCls = isPending
+      ? 'bg-amber-100 text-amber-800 border-amber-200'
+      : st === 'CONFIRMED'
+        ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
+        : 'bg-rose-100 text-rose-700 border-rose-200';
+
+    return `
+      <div class="bg-white rounded-xl p-3.5 border ${isPending ? 'border-amber-200' : 'border-slate-200'} shadow-xs space-y-2">
+        <div class="flex items-start justify-between gap-2">
+          <div class="flex items-start gap-2.5 min-w-0">
+            ${isPending
+              ? `<input type="checkbox" ${isChecked ? 'checked' : ''} onchange="toggleSlocSelect('${escJs(it.slocId)}', this.checked)" class="w-4 h-4 mt-0.5 accent-emerald-600 shrink-0 cursor-pointer" />`
+              : `<span class="w-4 h-4 mt-0.5 flex items-center justify-center text-slate-400 shrink-0"><i class="fa-solid ${st === 'CONFIRMED' ? 'fa-circle-check text-emerald-500' : 'fa-ban text-rose-400'}"></i></span>`
+            }
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5 flex-wrap font-num">
+                <span class="font-extrabold text-xs text-slate-800">${esc(it.material)}</span>
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${badgeCls}">${esc(st)}</span>
+                ${it.batchRef ? `<span class="text-[10px] text-slate-500">Ref: ${esc(it.batchRef)}</span>` : ''}
+              </div>
+              <p class="text-xs text-slate-600 font-medium mt-0.5">${esc(it.description)}</p>
+              <p class="font-num text-[11px] text-slate-500 mt-0.5">
+                รับเข้า: <strong>${esc(fmtDateTH(it.dateReceive))}</strong> • ${fmtNum(it.pallet)} Pal • ${fmtNum(it.pack)} Pk • ${fmtNum(it.ea)} เศษ
+              </p>
+              ${it.note ? `<p class="text-[11px] text-slate-400"><i class="fa-regular fa-note-sticky mr-1"></i>${esc(it.note)}</p>` : ''}
+            </div>
+          </div>
+          <div class="text-right font-num shrink-0">
+            <p class="font-extrabold text-sm text-emerald-700">${fmtTon(ton)} ตัน</p>
+            <p class="text-[11px] text-slate-500">${fmtNum(it.totalEa)} แผ่น</p>
+          </div>
+        </div>
+        ${isPending ? `
+        <div class="flex items-center justify-end gap-1.5 pt-1.5 border-t border-slate-100">
+          <button type="button" onclick="openSlocEditModal('${escJs(it.slocId)}')" class="px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 font-bold text-[11px]">
+            <i class="fa-solid fa-pen-to-square mr-1"></i>แก้ไข
+          </button>
+          <button type="button" onclick="deleteSloc1001Item('${escJs(it.slocId)}')" class="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 font-bold text-[11px]">
+            <i class="fa-solid fa-trash-can mr-1"></i>ลบ
+          </button>
+        </div>` : `
+        <div class="flex items-center justify-between text-[10px] text-slate-400 pt-1.5 border-t border-slate-100 font-num">
+          <span>บันทึกโดย: ${esc(it.createdBy || '-')}</span>
+          <span>${st === 'CONFIRMED' ? `ยืนยันโดย: ${esc(it.confirmedBy || '-')} (${esc(it.confirmedAt || '')})` : `ยกเลิกโดย: ${esc(it.updatedBy || '-')}`}</span>
+        </div>`}
+      </div>`;
+  }).join('');
+}
+
+function updateSlocSelectUI(pendingRows) {
+  const count = (state.slocSelectedIds || []).length;
+  if ($('sloc-selected-count')) $('sloc-selected-count').textContent = fmtNum(count);
+  if ($('sloc-confirm-btn')) $('sloc-confirm-btn').disabled = count === 0;
+  const selAll = $('sloc-select-all');
+  if (selAll) {
+    selAll.checked = pendingRows.length > 0 && count === pendingRows.length;
+  }
+}
+
+function toggleSlocSelect(slocId, checked) {
+  if (!Array.isArray(state.slocSelectedIds)) state.slocSelectedIds = [];
+  if (checked) {
+    if (!state.slocSelectedIds.includes(slocId)) state.slocSelectedIds.push(slocId);
+  } else {
+    state.slocSelectedIds = state.slocSelectedIds.filter(id => id !== slocId);
+  }
+  const pendingRows = getFilteredSloc1001().filter(x => String(x.status || '').toUpperCase() === 'PENDING');
+  updateSlocSelectUI(pendingRows);
+}
+
+function toggleSelectAllSloc(checked) {
+  const pendingRows = getFilteredSloc1001().filter(x => String(x.status || '').toUpperCase() === 'PENDING');
+  state.slocSelectedIds = checked ? pendingRows.map(x => x.slocId) : [];
+  renderSloc1001();
+}
+
+function openSlocEditModal(slocId) {
+  const it = getSlocItemsList().find(x => x.slocId === slocId);
+  if (!it) return;
+  if ($('sloc-edit-id')) $('sloc-edit-id').value = it.slocId;
+  if ($('sloc-edit-mat')) $('sloc-edit-mat').textContent = `${it.material} (${it.batchRef || '-'})`;
+  if ($('sloc-edit-desc')) $('sloc-edit-desc').textContent = it.description || '';
+  if ($('sloc-edit-date')) $('sloc-edit-date').value = it.dateReceive || todayStr();
+  if ($('sloc-edit-pal')) $('sloc-edit-pal').value = parseN(it.pallet);
+  if ($('sloc-edit-pack')) $('sloc-edit-pack').value = parseN(it.pack);
+  if ($('sloc-edit-ea')) $('sloc-edit-ea').value = parseN(it.ea);
+  if ($('sloc-edit-note')) $('sloc-edit-note').value = it.note || '';
+  updateSlocEditPreview();
+  $('sloc-edit-modal')?.classList.remove('hidden');
+}
+
+function closeSlocEditModal() {
+  $('sloc-edit-modal')?.classList.add('hidden');
+}
+
+function updateSlocEditPreview() {
+  const slocId = $('sloc-edit-id')?.value || '';
+  const it = getSlocItemsList().find(x => x.slocId === slocId);
+  const m = it ? getMasterByMat(it.material) : null;
+  const pal = Math.max(0, parseN($('sloc-edit-pal')?.value));
+  const pack = Math.max(0, parseN($('sloc-edit-pack')?.value));
+  const ea = Math.max(0, parseN($('sloc-edit-ea')?.value));
+  const totalEa = m
+    ? Math.round((pal * parseN(m.eaPerPallet)) + (pack * parseN(m.eaPerPack)) + ea)
+    : Math.round(ea);
+  const ton = m ? (totalEa * parseN(m.weight)) / 1000 : 0;
+  if ($('sloc-edit-preview')) {
+    $('sloc-edit-preview').textContent = `${fmtNum(totalEa)} แผ่น (${fmtTon(ton)} ตัน)`;
+  }
+}
+
+async function saveSlocEdit(e) {
+  e.preventDefault();
+  const slocId = $('sloc-edit-id')?.value || '';
+  if (!slocId) return;
+
+  return withActionLock('updateSloc', async () => {
+    setLoading(true, 'กำลังบันทึกการแก้ไขใน SLOC_1001...');
+    try {
+      const res = await apiPost({
+        action: 'updateSloc1001Item',
+        auth: getAuthPayload(),
+        slocId,
+        dateReceive: $('sloc-edit-date')?.value || todayStr(),
+        pallet: Math.max(0, parseN($('sloc-edit-pal')?.value)),
+        pack: Math.max(0, parseN($('sloc-edit-pack')?.value)),
+        ea: Math.max(0, parseN($('sloc-edit-ea')?.value)),
+        note: ($('sloc-edit-note')?.value || '').trim()
+      });
+      if (res.status !== 'ok') throw new Error(res.message || 'แก้ไขรายการไม่สำเร็จ');
+
+      applyServerPayload(res);
+      if (Array.isArray(res.slocItems)) state.slocItems = res.slocItems;
+      closeSlocEditModal();
+      renderSloc1001();
+      showToast('แก้ไขรายการใน SLOC_1001 เรียบร้อย', 'success');
+    } catch (err) {
+      showToast(err.message || 'แก้ไขรายการไม่สำเร็จ', 'error');
+    } finally {
+      setLoading(false);
+    }
+  });
+}
+
+async function deleteSloc1001Item(slocId) {
+  const ok = await showConfirm('ยืนยันยกเลิก/ลบรายการนี้ใน SLOC_1001 ใช่หรือไม่?', 'ลบรายการ SLOC_1001');
+  if (!ok) return;
+
+  return withActionLock('deleteSloc', async () => {
+    setLoading(true, 'กำลังยกเลิกรายการใน SLOC_1001...');
+    try {
+      const res = await apiPost({
+        action: 'deleteSloc1001Item',
+        auth: getAuthPayload(),
+        slocId
+      });
+      if (res.status !== 'ok') throw new Error(res.message || 'ยกเลิกรายการไม่สำเร็จ');
+
+      applyServerPayload(res);
+      if (Array.isArray(res.slocItems)) state.slocItems = res.slocItems;
+      state.slocSelectedIds = (state.slocSelectedIds || []).filter(id => id !== slocId);
+      renderSloc1001();
+      showToast('ยกเลิกรายการใน SLOC_1001 แล้ว', 'success');
+    } catch (err) {
+      showToast(err.message || 'ยกเลิกรายการไม่สำเร็จ', 'error');
+    } finally {
+      setLoading(false);
+    }
+  });
+}
+
+async function confirmSelectedSloc1001() {
+  const ids = (state.slocSelectedIds || []).slice();
+  if (!ids.length) return showToast('กรุณาติ๊กเลือกรายการที่ต้องการ Confirm เข้าคลัง', 'warn');
+
+  const ok = await showConfirm(
+    `ยืนยันนำรายการจาก SLOC_1001 จำนวน ${ids.length} รายการ เข้าสู่ Stock Balance จริงใช่หรือไม่?`,
+    'Confirm เข้าคลังจริง'
+  );
+  if (!ok) return;
+
+  return withActionLock('confirmSloc', async () => {
+    setLoading(true, 'กำลัง Confirm รายการเข้า Stock Balance...');
+    try {
+      const res = await apiPost({
+        action: 'confirmSloc1001ToStock',
+        auth: getAuthPayload(),
+        slocIds: ids
+      });
+      if (res.status !== 'ok') throw new Error(res.message || 'Confirm เข้าคลังไม่สำเร็จ');
+
+      applyServerPayload(res);
+      if (Array.isArray(res.slocItems)) state.slocItems = res.slocItems;
+      if (Array.isArray(res.lots)) state.lots = res.lots;
+      if (Array.isArray(res.transactions)) state.transactions = res.transactions;
+      state.slocSelectedIds = [];
+      updateSyncHeader();
+      refreshAllViews();
+      renderSloc1001();
+      if (typeof renderBalance === 'function') renderBalance();
+      if (typeof renderDashboard === 'function') renderDashboard();
+      showToast(`Confirm เข้าคลังสำเร็จ ${res.confirmedCount || ids.length} รายการ`, 'success');
+    } catch (err) {
+      showToast(err.message || 'Confirm เข้าคลังไม่สำเร็จ', 'error');
+    } finally {
+      setLoading(false);
+    }
+  });
 }
