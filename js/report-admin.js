@@ -7,41 +7,488 @@
                      Annual Backup, Safe Purge & Offline Archive Search
    ========================================================================== */
 
-/* ==================== 1. EXECUTIVE DASHBOARD ==================== */
+/* ==================== 1. EXECUTIVE DASHBOARD (4-SUBDASHBOARD HUB) ==================== */
+function openDashHub() {
+  state.dashSubView = 'hub';
+  renderDashboard();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function openDashSubView(sub) {
+  state.dashSubView = sub || 'hub';
+  renderDashboard();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function setDashPeriod(period) {
+  state.dashPeriod = period || 'all';
+  renderDashboard();
+}
+
+function matchDashPeriod(dateVal, period) {
+  if (!period || period === 'all') return true;
+  const iso = normalizeClientDate(dateVal);
+  if (!iso) return false;
+  const td = todayStr();
+  if (period === 'today') return iso === td;
+  if (period === '7d') return diffDays(iso, td) <= 6 && iso <= td;
+  if (period === '30d') return diffDays(iso, td) <= 29 && iso <= td;
+  if (period === 'month') return iso.slice(0, 7) === td.slice(0, 7);
+  return true;
+}
+
+function getDashPeriodLabel(period) {
+  const map = { all: 'ข้อมูลทั้งหมด', today: 'วันนี้', '7d': '7 วันล่าสุด', '30d': '30 วันล่าสุด', month: 'เดือนนี้' };
+  return map[period] || 'ข้อมูลทั้งหมด';
+}
+
 function renderDashboard() {
+  if (!state.dashSubView) state.dashSubView = 'hub';
+  if (!state.dashPeriod) state.dashPeriod = 'all';
+
+  const isHub = state.dashSubView === 'hub';
+  $('dash-hub')?.classList.toggle('hidden', !isHub);
+  $('dash-detail')?.classList.toggle('hidden', isHub);
+
+  // Update 4 Hub Tile Preview KPIs
+  const inTxsAll = state.transactions.filter(t => String(t.type || '').toUpperCase() === 'IN');
+  const outTxsAll = state.transactions.filter(t => String(t.type || '').toUpperCase() === 'OUT');
+  const activeLotsAll = state.lots.filter(l => parseN(l.qtyBalance) !== 0);
+
+  const totInTon = inTxsAll.reduce((s, t) => s + calcTons(t.material, t.totalEa), 0);
+  const totBalTon = activeLotsAll.reduce((s, l) => s + calcTons(l.material, l.qtyBalance), 0);
+  const totOutTon = outTxsAll.reduce((s, t) => s + calcTons(t.material, t.totalEa), 0);
+  const pendingCnt = (state.pendingTrips || []).length;
+
+  if ($('dash-tile-in-kpi')) $('dash-tile-in-kpi').textContent = `+${fmtTon(totInTon)} ตัน (${fmtNum(inTxsAll.length)})`;
+  if ($('dash-tile-bal-kpi')) $('dash-tile-bal-kpi').textContent = `${fmtTon(totBalTon)} ตัน`;
+  if ($('dash-tile-out-kpi')) $('dash-tile-out-kpi').textContent = `-${fmtTon(totOutTon)} ตัน (${fmtNum(outTxsAll.length)})`;
+  if ($('dash-tile-ld-kpi')) $('dash-tile-ld-kpi').textContent = `${fmtNum(pendingCnt)} คันรอเทียบ`;
+
+  if (isHub) return;
+
+  // Highlight active switcher pill
+  const activeStyles = {
+    in: 'bg-emerald-600 text-white',
+    balance: 'bg-blue-600 text-white',
+    out: 'bg-orange-600 text-white',
+    ld: 'bg-sky-600 text-white'
+  };
+  ['in', 'balance', 'out', 'ld'].forEach(k => {
+    const btn = $('dash-sw-' + k);
+    if (!btn) return;
+    btn.className = `py-1.5 px-1 rounded-lg truncate transition ${
+      k === state.dashSubView ? activeStyles[k] : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+    }`;
+  });
+
+  // Period filter bar (hide for real-time Stock Balance)
+  const showPeriod = state.dashSubView !== 'balance';
+  $('dash-period-bar')?.classList.toggle('hidden', !showPeriod);
+  if (showPeriod) {
+    ['all', 'today', '7d', '30d', 'month'].forEach(p => {
+      const btn = $('dash-p-' + p);
+      if (!btn) return;
+      btn.className = p === state.dashPeriod
+        ? 'px-2.5 py-1 rounded-lg bg-slate-900 text-white shrink-0'
+        : 'px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 shrink-0';
+    });
+  }
+
+  const body = $('dash-detail-body');
+  if (!body) return;
+
+  if (state.dashSubView === 'in') return renderDashStockIn(body);
+  if (state.dashSubView === 'balance') return renderDashStockBalance(body);
+  if (state.dashSubView === 'out') return renderDashStockOut(body);
+  if (state.dashSubView === 'ld') return renderDashLdChecker(body);
+}
+
+/* ---------- SUB-DASHBOARD 1: STOCK IN ---------- */
+function renderDashStockIn(body) {
+  const period = state.dashPeriod || 'all';
+  const rows = state.transactions.filter(t =>
+    String(t.type || '').toUpperCase() === 'IN' &&
+    matchDashPeriod(t.dateReceive || String(t.timestamp || '').slice(0, 10), period)
+  );
+
+  const totTon = rows.reduce((s, t) => s + calcTons(t.material, t.totalEa), 0);
+  const totEa = rows.reduce((s, t) => s + parseN(t.totalEa), 0);
+  const skuSet = new Set(rows.map(t => t.material));
+
+  // Group by date
+  const byDay = {};
+  const byMat = {};
+  const byOp = {};
+  rows.forEach(t => {
+    const dt = normalizeClientDate(t.dateReceive || String(t.timestamp || '').slice(0, 10)) || 'ไม่ระบุ';
+    const ton = calcTons(t.material, t.totalEa);
+    if (!byDay[dt]) byDay[dt] = { date: dt, ton: 0, count: 0 };
+    byDay[dt].ton += ton; byDay[dt].count++;
+
+    if (!byMat[t.material]) byMat[t.material] = { material: t.material, description: t.description || '', ton: 0, ea: 0 };
+    byMat[t.material].ton += ton; byMat[t.material].ea += parseN(t.totalEa);
+
+    const op = (t.operator || 'ไม่ระบุ').trim();
+    if (!byOp[op]) byOp[op] = { op, ton: 0, count: 0 };
+    byOp[op].ton += ton; byOp[op].count++;
+  });
+
+  const dayList = Object.values(byDay).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 7);
+  const maxDayTon = Math.max(0.01, ...dayList.map(d => d.ton));
+  const avgPerDay = Object.keys(byDay).length ? totTon / Object.keys(byDay).length : 0;
+  const topMats = Object.values(byMat).sort((a, b) => b.ton - a.ton).slice(0, 5);
+  const opList = Object.values(byOp).sort((a, b) => b.ton - a.ton);
+
+  body.innerHTML = `
+    <div class="bg-gradient-to-r from-emerald-800 to-teal-700 text-white rounded-xl p-4 shadow-md flex items-center justify-between gap-2">
+      <div>
+        <p class="text-[11px] font-bold uppercase tracking-wider text-emerald-200">Dashboard 1 • ${esc(getDashPeriodLabel(period))}</p>
+        <h2 class="text-xl font-extrabold">Stock In Dashboard</h2>
+      </div>
+      <i class="fa-solid fa-box-open text-3xl text-emerald-300/80"></i>
+    </div>
+
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 font-num">
+      <div class="bg-white rounded-xl p-3.5 border border-emerald-200 shadow-xs">
+        <p class="text-[11px] font-bold text-slate-500">รับเข้ารวม (ตัน)</p>
+        <p class="text-xl font-extrabold text-emerald-600">+${fmtTon(totTon)}</p>
+        <p class="text-[10px] text-slate-400">${fmtNum(totEa)} แผ่น</p>
+      </div>
+      <div class="bg-white rounded-xl p-3.5 border border-slate-200 shadow-xs">
+        <p class="text-[11px] font-bold text-slate-500">จำนวนรายการ</p>
+        <p class="text-xl font-extrabold text-slate-800">${fmtNum(rows.length)}</p>
+        <p class="text-[10px] text-slate-400">${fmtNum(skuSet.size)} SKU</p>
+      </div>
+      <div class="bg-white rounded-xl p-3.5 border border-teal-200 shadow-xs">
+        <p class="text-[11px] font-bold text-teal-700">เฉลี่ยรับเข้า/วัน</p>
+        <p class="text-xl font-extrabold text-teal-600">${fmtTon(avgPerDay)}</p>
+        <p class="text-[10px] text-slate-400">ตัน/วัน (${fmtNum(Object.keys(byDay).length)} วัน)</p>
+      </div>
+      <div class="bg-white rounded-xl p-3.5 border border-slate-200 shadow-xs">
+        <p class="text-[11px] font-bold text-slate-500">ผู้บันทึกรับเข้า</p>
+        <p class="text-xl font-extrabold text-slate-800">${fmtNum(opList.length)}</p>
+        <p class="text-[10px] text-slate-400">บัญชีผู้ใช้</p>
+      </div>
+    </div>
+
+    <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-xs space-y-2.5">
+      <h3 class="font-extrabold text-xs text-slate-800"><i class="fa-solid fa-chart-column text-emerald-600 mr-1.5"></i>แนวโน้มรับเข้ารายวัน (7 วันล่าสุดที่มีรายการ)</h3>
+      ${dayList.length ? `<div class="space-y-2 text-xs font-num">${dayList.map(d => {
+        const pct = Math.max(4, Math.round((d.ton / maxDayTon) * 100));
+        return `
+          <div class="space-y-1">
+            <div class="flex justify-between">
+              <span class="font-bold text-slate-600">${esc(fmtDateTH(d.date))} (${fmtNum(d.count)} รายการ)</span>
+              <span class="font-extrabold text-emerald-700">+${fmtTon(d.ton)} ตัน</span>
+            </div>
+            <div class="h-2 rounded-full bg-slate-100 overflow-hidden">
+              <div class="h-full bg-emerald-500 rounded-full" style="width:${pct}%"></div>
+            </div>
+          </div>`;
+      }).join('')}</div>` : `<p class="text-xs text-slate-400 text-center py-4">ยังไม่มีรายการรับเข้าในช่วงเวลานี้</p>`}
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-xs space-y-2">
+        <h3 class="font-extrabold text-xs text-slate-800"><i class="fa-solid fa-ranking-star text-emerald-600 mr-1.5"></i>Top 5 สินค้ารับเข้าสูงสุด</h3>
+        ${topMats.length ? topMats.map((m, i) => `
+          <div class="flex items-center justify-between gap-2 p-2 rounded-lg bg-slate-50 border border-slate-100 text-xs font-num">
+            <div class="min-w-0">
+              <p class="font-extrabold text-slate-800">${i + 1}. ${esc(m.material)}</p>
+              <p class="text-[11px] text-slate-500 truncate font-sans">${esc(m.description)}</p>
+            </div>
+            <div class="text-right shrink-0">
+              <p class="font-extrabold text-emerald-700">+${fmtTon(m.ton)} ตัน</p>
+              <p class="text-[10px] text-slate-400">${fmtNum(m.ea)} แผ่น</p>
+            </div>
+          </div>`).join('') : `<p class="text-xs text-slate-400 text-center py-3">ไม่มีข้อมูล</p>`}
+      </div>
+
+      <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-xs space-y-2">
+        <h3 class="font-extrabold text-xs text-slate-800"><i class="fa-solid fa-user-check text-teal-600 mr-1.5"></i>สรุปการรับเข้าตามผู้บันทึก</h3>
+        ${opList.length ? opList.map(o => `
+          <div class="flex items-center justify-between gap-2 p-2 rounded-lg bg-slate-50 border border-slate-100 text-xs font-num">
+            <span class="font-bold text-slate-700 font-sans truncate">${esc(o.op)}</span>
+            <span class="font-extrabold text-emerald-700 shrink-0">${fmtTon(o.ton)} ตัน (${fmtNum(o.count)})</span>
+          </div>`).join('') : `<p class="text-xs text-slate-400 text-center py-3">ไม่มีข้อมูล</p>`}
+      </div>
+    </div>`;
+}
+
+/* ---------- SUB-DASHBOARD 2: STOCK BALANCE ---------- */
+function renderDashStockBalance(body) {
   const activeLots = state.lots.filter(l => parseN(l.qtyBalance) !== 0);
   const totalTon = activeLots.reduce((s, l) => s + calcTons(l.material, l.qtyBalance), 0);
   const totalEa = activeLots.reduce((s, l) => s + parseN(l.qtyBalance), 0);
   const skuSet = new Set(activeLots.map(l => l.material));
+  const negLots = activeLots.filter(l => parseN(l.qtyBalance) < 0);
 
-  const outTxs = state.transactions.filter(t => String(t.type || '').toUpperCase() === 'OUT');
+  let age0_30 = 0, age31_60 = 0, age60p = 0;
+  const byMat = {};
+  const agedLots = activeLots.map(l => {
+    const ton = calcTons(l.material, l.qtyBalance);
+    const age = diffDays(l.dateReceive);
+    if (ton > 0) {
+      if (age <= 30) age0_30 += ton;
+      else if (age <= 60) age31_60 += ton;
+      else age60p += ton;
+    }
+    if (!byMat[l.material]) byMat[l.material] = { material: l.material, description: l.description || '', ton: 0, ea: 0, lots: 0 };
+    byMat[l.material].ton += ton;
+    byMat[l.material].ea += parseN(l.qtyBalance);
+    byMat[l.material].lots++;
+    return { ...l, ton, age };
+  });
+
+  const ageTotal = Math.max(0.001, age0_30 + age31_60 + age60p);
+  const ageBars = [
+    { label: '0–30 วัน (ปกติ)', ton: age0_30, color: 'bg-emerald-500' },
+    { label: '31–60 วัน (เฝ้าระวัง)', ton: age31_60, color: 'bg-amber-500' },
+    { label: 'มากกว่า 60 วัน (ค้างนาน)', ton: age60p, color: 'bg-rose-500' }
+  ];
+  const top5 = Object.values(byMat).sort((a, b) => b.ton - a.ton).slice(0, 5);
+  const oldest5 = agedLots.filter(l => parseN(l.qtyBalance) > 0).sort((a, b) => b.age - a.age).slice(0, 5);
+
+  body.innerHTML = `
+    <div class="bg-gradient-to-r from-blue-900 to-sky-800 text-white rounded-xl p-4 shadow-md flex items-center justify-between gap-2">
+      <div>
+        <p class="text-[11px] font-bold uppercase tracking-wider text-sky-200">Dashboard 2 • Real-Time Inventory</p>
+        <h2 class="text-xl font-extrabold">Stock Balance Dashboard</h2>
+      </div>
+      <button type="button" onclick="switchView('balance')" class="px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 border border-white/25 text-xs font-bold shrink-0">ดูสต็อกเต็ม →</button>
+    </div>
+
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 font-num">
+      <div class="bg-white rounded-xl p-3.5 border border-blue-200 shadow-xs">
+        <p class="text-[11px] font-bold text-slate-500">คงเหลือรวม (ตัน)</p>
+        <p class="text-xl font-extrabold text-blue-600">${fmtTon(totalTon)}</p>
+        <p class="text-[10px] text-slate-400">${fmtNum(totalEa)} แผ่น</p>
+      </div>
+      <div class="bg-white rounded-xl p-3.5 border border-slate-200 shadow-xs">
+        <p class="text-[11px] font-bold text-slate-500">จำนวน SKU / ล็อต</p>
+        <p class="text-xl font-extrabold text-slate-800">${fmtNum(skuSet.size)}</p>
+        <p class="text-[10px] text-slate-400">${fmtNum(activeLots.length)} ล็อตคงเหลือ</p>
+      </div>
+      <div class="bg-white rounded-xl p-3.5 border border-rose-200 shadow-xs">
+        <p class="text-[11px] font-bold text-rose-700">ค้างนาน &gt;60 วัน</p>
+        <p class="text-xl font-extrabold text-rose-600">${fmtTon(age60p)}</p>
+        <p class="text-[10px] text-slate-400">ตัน (${Math.round((age60p / ageTotal) * 100)}%)</p>
+      </div>
+      <div class="bg-white rounded-xl p-3.5 border border-amber-200 shadow-xs">
+        <p class="text-[11px] font-bold text-amber-700">ล็อตสต็อกติดลบ</p>
+        <p class="text-xl font-extrabold ${negLots.length ? 'text-rose-600' : 'text-emerald-600'}">${fmtNum(negLots.length)}</p>
+        <p class="text-[10px] text-slate-400">รายการที่ต้องตรวจ</p>
+      </div>
+    </div>
+
+    <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-xs space-y-2.5">
+      <h3 class="font-extrabold text-xs text-slate-800"><i class="fa-solid fa-hourglass-half text-amber-500 mr-1.5"></i>สัดส่วนอายุสต็อกคงเหลือ (ตัน)</h3>
+      <div class="space-y-2 text-xs font-num">
+        ${ageBars.map(b => {
+          const pct = Math.round((b.ton / ageTotal) * 100);
+          return `
+            <div class="space-y-1">
+              <div class="flex justify-between">
+                <span class="text-slate-600 font-bold font-sans">${esc(b.label)}</span>
+                <span class="font-extrabold text-slate-800">${fmtTon(b.ton)} ตัน (${pct}%)</span>
+              </div>
+              <div class="h-2 rounded-full bg-slate-100 overflow-hidden">
+                <div class="h-full ${b.color} rounded-full" style="width:${pct}%"></div>
+              </div>
+            </div>`;
+        }).join('')}
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-xs space-y-2">
+        <h3 class="font-extrabold text-xs text-slate-800"><i class="fa-solid fa-ranking-star text-blue-600 mr-1.5"></i>Top 5 สินค้าคงเหลือสูงสุด</h3>
+        ${top5.length ? top5.map((m, i) => `
+          <div class="flex items-center justify-between gap-2 p-2 rounded-lg bg-slate-50 border border-slate-100 text-xs font-num">
+            <div class="min-w-0">
+              <p class="font-extrabold text-slate-800">${i + 1}. ${esc(m.material)}</p>
+              <p class="text-[11px] text-slate-500 truncate font-sans">${esc(m.description)}</p>
+            </div>
+            <div class="text-right shrink-0">
+              <p class="font-extrabold text-blue-700">${fmtTon(m.ton)} ตัน</p>
+              <p class="text-[10px] text-slate-400">${fmtNum(m.ea)} แผ่น</p>
+            </div>
+          </div>`).join('') : `<p class="text-xs text-slate-400 text-center py-3">ไม่มีสต็อกคงเหลือ</p>`}
+      </div>
+
+      <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-xs space-y-2">
+        <h3 class="font-extrabold text-xs text-rose-700"><i class="fa-solid fa-clock-rotate-left mr-1.5"></i>5 ล็อตค้างคลังนานที่สุด (FIFO)</h3>
+        ${oldest5.length ? oldest5.map(l => {
+          const cls = l.age > 60 ? 'bg-rose-100 text-rose-700' : l.age > 30 ? 'bg-amber-100 text-amber-700' : 'bg-emerald-100 text-emerald-700';
+          return `
+            <div class="flex items-center justify-between gap-2 p-2 rounded-lg bg-slate-50 border border-slate-100 text-xs font-num">
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <span class="font-extrabold text-slate-800">${esc(l.material)}</span>
+                  <span class="px-1.5 py-0.5 rounded-full text-[9px] font-bold ${cls}">${l.age} วัน</span>
+                </div>
+                <p class="text-[10px] text-slate-500">รับเข้า ${esc(fmtDateTH(l.dateReceive))}</p>
+              </div>
+              <div class="text-right shrink-0">
+                <p class="font-extrabold text-slate-800">${fmtTon(l.ton)} ตัน</p>
+                <p class="text-[10px] text-slate-400">${fmtNum(l.qtyBalance)} แผ่น</p>
+              </div>
+            </div>`;
+        }).join('') : `<p class="text-xs text-slate-400 text-center py-3">ไม่มีข้อมูลล็อต</p>`}
+      </div>
+    </div>`;
+}
+
+/* ---------- SUB-DASHBOARD 3: STOCK OUT ---------- */
+function renderDashStockOut(body) {
+  const period = state.dashPeriod || 'all';
+  const rows = state.transactions.filter(t =>
+    String(t.type || '').toUpperCase() === 'OUT' &&
+    matchDashPeriod(t.dateIssue || String(t.timestamp || '').slice(0, 10), period)
+  );
+
+  const totTon = rows.reduce((s, t) => s + calcTons(t.material, t.totalEa), 0);
+  const totEa = rows.reduce((s, t) => s + parseN(t.totalEa), 0);
+  const verifiedCnt = rows.filter(t => t.ldVerified && String(t.ldVerified).toUpperCase() !== 'NO').length;
+  const ldPct = rows.length ? (verifiedCnt / rows.length) * 100 : 0;
+  const batchSet = new Set(rows.map(t => t.batchRef || t.txId));
+
+  const byDay = {}, byCust = {}, byMat = {};
+  rows.forEach(t => {
+    const dt = normalizeClientDate(t.dateIssue || String(t.timestamp || '').slice(0, 10)) || 'ไม่ระบุ';
+    const ton = calcTons(t.material, t.totalEa);
+    if (!byDay[dt]) byDay[dt] = { date: dt, ton: 0, count: 0 };
+    byDay[dt].ton += ton; byDay[dt].count++;
+
+    const cust = (t.customer || '').trim() || 'ไม่ระบุปลายทาง';
+    if (!byCust[cust]) byCust[cust] = { customer: cust, ton: 0, count: 0 };
+    byCust[cust].ton += ton; byCust[cust].count++;
+
+    if (!byMat[t.material]) byMat[t.material] = { material: t.material, description: t.description || '', ton: 0, ea: 0 };
+    byMat[t.material].ton += ton; byMat[t.material].ea += parseN(t.totalEa);
+  });
+
+  const dayList = Object.values(byDay).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 7);
+  const maxDayTon = Math.max(0.01, ...dayList.map(d => d.ton));
+  const topCust = Object.values(byCust).sort((a, b) => b.ton - a.ton).slice(0, 5);
+  const topMat = Object.values(byMat).sort((a, b) => b.ton - a.ton).slice(0, 5);
+
+  body.innerHTML = `
+    <div class="bg-gradient-to-r from-orange-700 to-amber-600 text-white rounded-xl p-4 shadow-md flex items-center justify-between gap-2">
+      <div>
+        <p class="text-[11px] font-bold uppercase tracking-wider text-orange-100">Dashboard 3 • ${esc(getDashPeriodLabel(period))}</p>
+        <h2 class="text-xl font-extrabold">Stock Out Dashboard</h2>
+      </div>
+      <i class="fa-solid fa-truck-fast text-3xl text-orange-200/90"></i>
+    </div>
+
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 font-num">
+      <div class="bg-white rounded-xl p-3.5 border border-orange-200 shadow-xs">
+        <p class="text-[11px] font-bold text-slate-500">จ่ายออกรวม (ตัน)</p>
+        <p class="text-xl font-extrabold text-orange-600">-${fmtTon(totTon)}</p>
+        <p class="text-[10px] text-slate-400">${fmtNum(totEa)} แผ่น</p>
+      </div>
+      <div class="bg-white rounded-xl p-3.5 border border-slate-200 shadow-xs">
+        <p class="text-[11px] font-bold text-slate-500">รายการ / ใบส่ง</p>
+        <p class="text-xl font-extrabold text-slate-800">${fmtNum(rows.length)}</p>
+        <p class="text-[10px] text-slate-400">${fmtNum(batchSet.size)} Batch</p>
+      </div>
+      <div class="bg-white rounded-xl p-3.5 border border-emerald-200 shadow-xs">
+        <p class="text-[11px] font-bold text-emerald-700">% การเทียบ LD</p>
+        <p class="text-xl font-extrabold text-emerald-600">${ldPct.toFixed(1)}%</p>
+        <p class="text-[10px] text-slate-400">${fmtNum(verifiedCnt)} / ${fmtNum(rows.length)} รายการ</p>
+      </div>
+      <div class="bg-white rounded-xl p-3.5 border border-slate-200 shadow-xs">
+        <p class="text-[11px] font-bold text-slate-500">ปลายทาง/ร้านค้า</p>
+        <p class="text-xl font-extrabold text-slate-800">${fmtNum(Object.keys(byCust).length)}</p>
+        <p class="text-[10px] text-slate-400">รายปลายทาง</p>
+      </div>
+    </div>
+
+    <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-xs space-y-2.5">
+      <h3 class="font-extrabold text-xs text-slate-800"><i class="fa-solid fa-chart-column text-orange-600 mr-1.5"></i>แนวโน้มจ่ายออกรายวัน (7 วันล่าสุดที่มีรายการ)</h3>
+      ${dayList.length ? `<div class="space-y-2 text-xs font-num">${dayList.map(d => {
+        const pct = Math.max(4, Math.round((d.ton / maxDayTon) * 100));
+        return `
+          <div class="space-y-1">
+            <div class="flex justify-between">
+              <span class="font-bold text-slate-600">${esc(fmtDateTH(d.date))} (${fmtNum(d.count)} รายการ)</span>
+              <span class="font-extrabold text-orange-700">-${fmtTon(d.ton)} ตัน</span>
+            </div>
+            <div class="h-2 rounded-full bg-slate-100 overflow-hidden">
+              <div class="h-full bg-orange-500 rounded-full" style="width:${pct}%"></div>
+            </div>
+          </div>`;
+      }).join('')}</div>` : `<p class="text-xs text-slate-400 text-center py-4">ยังไม่มีรายการจ่ายออกในช่วงเวลานี้</p>`}
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-xs space-y-2">
+        <h3 class="font-extrabold text-xs text-slate-800"><i class="fa-solid fa-store text-orange-600 mr-1.5"></i>Top 5 ปลายทาง / ร้านค้าสูงสุด</h3>
+        ${topCust.length ? topCust.map((c, i) => `
+          <div class="flex items-center justify-between gap-2 p-2 rounded-lg bg-slate-50 border border-slate-100 text-xs font-num">
+            <div class="min-w-0">
+              <p class="font-extrabold text-slate-800 font-sans truncate">${i + 1}. ${esc(c.customer)}</p>
+              <p class="text-[10px] text-slate-400">${fmtNum(c.count)} รายการจ่ายออก</p>
+            </div>
+            <span class="font-extrabold text-orange-700 shrink-0">${fmtTon(c.ton)} ตัน</span>
+          </div>`).join('') : `<p class="text-xs text-slate-400 text-center py-3">ไม่มีข้อมูล</p>`}
+      </div>
+
+      <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-xs space-y-2">
+        <h3 class="font-extrabold text-xs text-slate-800"><i class="fa-solid fa-fire text-amber-500 mr-1.5"></i>Top 5 สินค้าจ่ายออกสูงสุด</h3>
+        ${topMat.length ? topMat.map((m, i) => `
+          <div class="flex items-center justify-between gap-2 p-2 rounded-lg bg-slate-50 border border-slate-100 text-xs font-num">
+            <div class="min-w-0">
+              <p class="font-extrabold text-slate-800">${i + 1}. ${esc(m.material)}</p>
+              <p class="text-[11px] text-slate-500 truncate font-sans">${esc(m.description)}</p>
+            </div>
+            <div class="text-right shrink-0">
+              <p class="font-extrabold text-orange-700">-${fmtTon(m.ton)} ตัน</p>
+              <p class="text-[10px] text-slate-400">${fmtNum(m.ea)} แผ่น</p>
+            </div>
+          </div>`).join('') : `<p class="text-xs text-slate-400 text-center py-3">ไม่มีข้อมูล</p>`}
+      </div>
+    </div>`;
+}
+
+/* ---------- SUB-DASHBOARD 4: LD AND CHECKER ---------- */
+function renderDashLdChecker(body) {
+  const period = state.dashPeriod || 'all';
+  const outTxs = state.transactions.filter(t =>
+    String(t.type || '').toUpperCase() === 'OUT' &&
+    matchDashPeriod(t.dateIssue || String(t.timestamp || '').slice(0, 10), period)
+  );
   const verifiedOut = outTxs.filter(t => t.ldVerified && String(t.ldVerified).toUpperCase() !== 'NO');
   const ldRate = outTxs.length ? (verifiedOut.length / outTxs.length) * 100 : 0;
 
-  // Group LD plans by Truck + Upload Date for trip-level KPIs
+  // Group LD plans by Truck + Upload Date
   const tripMap = {};
   (state.ldPlans || []).forEach(ld => {
     const upDate = typeof getLdUploadDate === 'function'
       ? getLdUploadDate(ld)
       : normalizeClientDate(ld.uploadDate || String(ld.uploadedAt || '').slice(0, 10) || ld.planDate);
+    if (!matchDashPeriod(upDate, period)) return;
     const tk = `${ld.truckId || 'NO-TRUCK'}|${upDate}`;
     if (!tripMap[tk]) {
-      tripMap[tk] = { statuses: new Set(), pendingCount: 0, attempts: 0 };
+      tripMap[tk] = { statuses: new Set(), pendingCount: 0, attempts: 0, verifiedBy: '' };
     }
     const st = String(ld.status || 'PENDING').toUpperCase();
     tripMap[tk].statuses.add(st);
     if (st === 'PENDING') tripMap[tk].pendingCount++;
     tripMap[tk].attempts = Math.max(tripMap[tk].attempts, parseN(ld.verifyAttempts));
+    if (ld.verifiedBy) tripMap[tk].verifiedBy = ld.verifiedBy;
   });
 
   const tripList = Object.values(tripMap).map(t => {
-    let st = 'PENDING';
+    let status = 'PENDING';
     if (t.pendingCount === 0) {
-      if (t.statuses.has('VARIANCE')) st = 'VARIANCE';
-      else if (t.statuses.has('PARTIAL')) st = 'PARTIAL';
-      else st = 'COMPLETED';
+      if (t.statuses.has('VARIANCE')) status = 'VARIANCE';
+      else if (t.statuses.has('PARTIAL')) status = 'PARTIAL';
+      else status = 'COMPLETED';
     }
-    return { status: st, attempts: t.attempts };
+    return { status, attempts: t.attempts, verifiedBy: t.verifiedBy };
   });
 
   const pendingTrips = tripList.filter(t => t.status === 'PENDING').length;
@@ -52,17 +499,18 @@ function renderDashboard() {
   const firstPassTrips = closedTrips.filter(t => t.status === 'COMPLETED' && t.attempts <= 1).length;
   const firstPassRate = closedTrips.length ? (firstPassTrips / closedTrips.length) * 100 : 0;
 
-  // Update KPI Cards
-  if ($('dash-kpi-ton')) $('dash-kpi-ton').textContent = fmtTon(totalTon);
-  if ($('dash-kpi-sku')) $('dash-kpi-sku').textContent = `${fmtNum(skuSet.size)} SKU • ${fmtNum(totalEa)} แผ่น`;
-  if ($('dash-kpi-ld-rate')) $('dash-kpi-ld-rate').textContent = `${ldRate.toFixed(1)}%`;
-  if ($('dash-kpi-ld-sub')) $('dash-kpi-ld-sub').textContent = `${fmtNum(verifiedOut.length)} / ${fmtNum(outTxs.length)} รายการจ่าย`;
-  if ($('dash-kpi-firstpass')) $('dash-kpi-firstpass').textContent = `${firstPassRate.toFixed(1)}%`;
-  if ($('dash-kpi-firstpass-sub')) $('dash-kpi-firstpass-sub').textContent = `${fmtNum(firstPassTrips)} / ${fmtNum(closedTrips.length)} คันผ่านรอบแรก`;
-  if ($('dash-kpi-pending')) $('dash-kpi-pending').textContent = `${fmtNum(pendingTrips)} คัน`;
-  if ($('dash-kpi-closed-sub')) $('dash-kpi-closed-sub').textContent = `ปิดงานแล้ว ${fmtNum(closedTrips.length)} คัน`;
+  // Checker Performance breakdown
+  const checkerMap = {};
+  closedTrips.forEach(t => {
+    const name = (t.verifiedBy || 'ไม่ระบุผู้ตรวจ').trim();
+    if (!checkerMap[name]) checkerMap[name] = { name, total: 0, firstPass: 0, variance: 0, sumAttempts: 0 };
+    checkerMap[name].total++;
+    checkerMap[name].sumAttempts += Math.max(1, t.attempts);
+    if (t.status === 'COMPLETED' && t.attempts <= 1) checkerMap[name].firstPass++;
+    if (t.status === 'PARTIAL' || t.status === 'VARIANCE') checkerMap[name].variance++;
+  });
+  const checkers = Object.values(checkerMap).sort((a, b) => b.total - a.total);
 
-  // Bar Chart 1: LD Trip Status Breakdown
   const ldTotal = Math.max(1, tripList.length);
   const ldBars = [
     { label: 'ตรง 100% (COMPLETED)', count: completedTrips, color: 'bg-emerald-500' },
@@ -70,95 +518,94 @@ function renderDashboard() {
     { label: 'ส่งไม่ครบ (PARTIAL)', count: partialTrips, color: 'bg-orange-500' },
     { label: 'มีส่วนต่าง (VARIANCE)', count: varianceTrips, color: 'bg-rose-500' }
   ];
-  if ($('dash-ld-bars')) {
-    $('dash-ld-bars').innerHTML = ldBars.map(b => {
-      const pct = Math.round((b.count / ldTotal) * 100);
-      return `
-        <div class="space-y-1">
-          <div class="flex justify-between font-num">
-            <span class="text-slate-600 font-bold">${esc(b.label)}</span>
-            <span class="font-extrabold text-slate-800">${fmtNum(b.count)} คัน (${pct}%)</span>
-          </div>
-          <div class="h-2 rounded-full bg-slate-100 overflow-hidden">
-            <div class="h-full ${b.color} rounded-full" style="width:${pct}%"></div>
-          </div>
-        </div>`;
-    }).join('');
-  }
 
-  // Bar Chart 2: Stock Aging Breakdown (Tons)
-  let age0_30 = 0, age31_60 = 0, age60p = 0;
-  activeLots.forEach(l => {
-    const ton = Math.max(0, calcTons(l.material, l.qtyBalance));
-    const age = diffDays(l.dateReceive);
-    if (age <= 30) age0_30 += ton;
-    else if (age <= 60) age31_60 += ton;
-    else age60p += ton;
-  });
-  const ageTotal = Math.max(0.001, age0_30 + age31_60 + age60p);
-  const ageBars = [
-    { label: '0–30 วัน (ปกติ)', ton: age0_30, color: 'bg-emerald-500' },
-    { label: '31–60 วัน (เฝ้าระวัง)', ton: age31_60, color: 'bg-amber-500' },
-    { label: 'มากกว่า 60 วัน (ค้างนาน)', ton: age60p, color: 'bg-rose-500' }
-  ];
-  if ($('dash-aging-bars')) {
-    $('dash-aging-bars').innerHTML = ageBars.map(b => {
-      const pct = Math.round((b.ton / ageTotal) * 100);
-      return `
-        <div class="space-y-1">
-          <div class="flex justify-between font-num">
-            <span class="text-slate-600 font-bold">${esc(b.label)}</span>
-            <span class="font-extrabold text-slate-800">${fmtTon(b.ton)} ตัน (${pct}%)</span>
-          </div>
-          <div class="h-2 rounded-full bg-slate-100 overflow-hidden">
-            <div class="h-full ${b.color} rounded-full" style="width:${pct}%"></div>
-          </div>
-        </div>`;
-    }).join('');
-  }
-
-  // Top 5 Materials by Remaining Tons
-  const byMat = {};
-  activeLots.forEach(l => {
-    const ton = calcTons(l.material, l.qtyBalance);
-    if (!byMat[l.material]) byMat[l.material] = { material: l.material, description: l.description || '', ton: 0, ea: 0 };
-    byMat[l.material].ton += ton;
-    byMat[l.material].ea += parseN(l.qtyBalance);
-  });
-  const top5 = Object.values(byMat).sort((a, b) => b.ton - a.ton).slice(0, 5);
-  if ($('dash-top-mats')) {
-    if (!top5.length) {
-      $('dash-top-mats').innerHTML = `<p class="text-slate-400 text-center py-3">ยังไม่มีสต็อกคงเหลือ</p>`;
-    } else {
-      $('dash-top-mats').innerHTML = top5.map((m, idx) => `
-        <div class="flex items-center justify-between gap-2 p-2 rounded-lg bg-slate-50 border border-slate-100 font-num">
-          <div class="min-w-0">
-            <span class="font-extrabold text-slate-800">${idx + 1}. ${esc(m.material)}</span>
-            <p class="text-[11px] text-slate-500 truncate font-sans">${esc(m.description)}</p>
-          </div>
-          <div class="text-right shrink-0">
-            <p class="font-extrabold text-blue-700">${fmtTon(m.ton)} ตัน</p>
-            <p class="text-[10px] text-slate-400">${fmtNum(m.ea)} แผ่น</p>
-          </div>
-        </div>`).join('');
-    }
-  }
-
-  // Audit Watchlist: Unverified Stock Out or Variance/Partial
   const auditItems = outTxs.filter(t => {
     const v = String(t.ldVerified || 'NO').toUpperCase();
     return v === 'NO' || v === 'PARTIAL' || v === 'VARIANCE';
   }).slice(0, 8);
 
-  if ($('dash-audit-list')) {
-    if (!auditItems.length) {
-      $('dash-audit-list').innerHTML = `<p class="text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg p-3 text-center font-bold">ยอดเยี่ยม! ไม่พบรายการจ่ายออกที่ไม่เทียบ LD หรือมีส่วนต่าง</p>`;
-    } else {
-      $('dash-audit-list').innerHTML = auditItems.map(t => {
+  body.innerHTML = `
+    <div class="bg-gradient-to-r from-sky-800 to-indigo-800 text-white rounded-xl p-4 shadow-md flex items-center justify-between gap-2">
+      <div>
+        <p class="text-[11px] font-bold uppercase tracking-wider text-sky-200">Dashboard 4 • ${esc(getDashPeriodLabel(period))}</p>
+        <h2 class="text-xl font-extrabold">LD &amp; Checker Dashboard</h2>
+      </div>
+      <button type="button" onclick="switchView('logistic')" class="px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 border border-white/25 text-xs font-bold shrink-0">หน้า LD →</button>
+    </div>
+
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 font-num">
+      <div class="bg-white rounded-xl p-3.5 border border-emerald-200 shadow-xs">
+        <p class="text-[11px] font-bold text-emerald-700">% การเทียบ LD</p>
+        <p class="text-xl font-extrabold text-emerald-600">${ldRate.toFixed(1)}%</p>
+        <p class="text-[10px] text-slate-400">${fmtNum(verifiedOut.length)} / ${fmtNum(outTxs.length)} รายการ</p>
+      </div>
+      <div class="bg-white rounded-xl p-3.5 border border-indigo-200 shadow-xs">
+        <p class="text-[11px] font-bold text-indigo-700">ตรวจผ่านรอบแรก</p>
+        <p class="text-xl font-extrabold text-indigo-600">${firstPassRate.toFixed(1)}%</p>
+        <p class="text-[10px] text-slate-400">${fmtNum(firstPassTrips)} / ${fmtNum(closedTrips.length)} คัน</p>
+      </div>
+      <div class="bg-white rounded-xl p-3.5 border border-amber-200 shadow-xs">
+        <p class="text-[11px] font-bold text-amber-700">เที่ยวรถรอเทียบ</p>
+        <p class="text-xl font-extrabold text-amber-600">${fmtNum(pendingTrips)} คัน</p>
+        <p class="text-[10px] text-slate-400">จากทั้งหมด ${fmtNum(tripList.length)} คัน</p>
+      </div>
+      <div class="bg-white rounded-xl p-3.5 border border-rose-200 shadow-xs">
+        <p class="text-[11px] font-bold text-rose-700">ไม่ครบ / มีส่วนต่าง</p>
+        <p class="text-xl font-extrabold text-rose-600">${fmtNum(partialTrips + varianceTrips)} คัน</p>
+        <p class="text-[10px] text-slate-400">ปิดงานแล้ว ${fmtNum(closedTrips.length)} คัน</p>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-xs space-y-2.5">
+        <h3 class="font-extrabold text-xs text-slate-800"><i class="fa-solid fa-clipboard-check text-sky-600 mr-1.5"></i>สรุปสถานะเที่ยวรถ LD</h3>
+        <div class="space-y-2 text-xs font-num">
+          ${ldBars.map(b => {
+            const pct = Math.round((b.count / ldTotal) * 100);
+            return `
+              <div class="space-y-1">
+                <div class="flex justify-between">
+                  <span class="text-slate-600 font-bold font-sans">${esc(b.label)}</span>
+                  <span class="font-extrabold text-slate-800">${fmtNum(b.count)} คัน (${pct}%)</span>
+                </div>
+                <div class="h-2 rounded-full bg-slate-100 overflow-hidden">
+                  <div class="h-full ${b.color} rounded-full" style="width:${pct}%"></div>
+                </div>
+              </div>`;
+          }).join('')}
+        </div>
+      </div>
+
+      <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-xs space-y-2">
+        <h3 class="font-extrabold text-xs text-slate-800"><i class="fa-solid fa-user-shield text-indigo-600 mr-1.5"></i>ความแม่นยำรายผู้ตรวจ (Checker)</h3>
+        ${checkers.length ? checkers.map(c => {
+          const acc = c.total ? ((c.firstPass / c.total) * 100).toFixed(0) : '0';
+          const avgAtt = c.total ? (c.sumAttempts / c.total).toFixed(1) : '0.0';
+          return `
+            <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-100 flex items-center justify-between gap-2 text-xs font-num">
+              <div class="min-w-0">
+                <p class="font-extrabold text-slate-800 font-sans truncate">${esc(c.name)}</p>
+                <p class="text-[10px] text-slate-500">ตรวจ ${fmtNum(c.total)} คัน • เฉลี่ย ${avgAtt} รอบ/คัน</p>
+              </div>
+              <div class="text-right shrink-0">
+                <p class="font-extrabold text-indigo-700">1st-Pass ${acc}%</p>
+                ${c.variance ? `<p class="text-[10px] text-rose-600 font-bold">ส่วนต่าง ${fmtNum(c.variance)} คัน</p>` : `<p class="text-[10px] text-emerald-600 font-bold">ไม่มีส่วนต่าง</p>`}
+              </div>
+            </div>`;
+        }).join('') : `<p class="text-xs text-slate-400 text-center py-4">ยังไม่มีประวัติการปิดงานตรวจเทียบ LD</p>`}
+      </div>
+    </div>
+
+    <div class="bg-white rounded-xl p-4 border border-rose-200 shadow-xs space-y-2">
+      <div class="flex items-center justify-between">
+        <h3 class="font-extrabold text-xs text-rose-700"><i class="fa-solid fa-shield-halved mr-1.5"></i>เฝ้าระวัง: จ่ายออกไม่เทียบ LD / มีส่วนต่าง</h3>
+        <button type="button" onclick="switchView('report');setReportTab('ld');" class="text-[11px] font-bold text-rose-600 hover:underline">ดูรายงาน LD →</button>
+      </div>
+      ${auditItems.length ? auditItems.map(t => {
         const v = String(t.ldVerified || 'NO').toUpperCase();
         const badgeCls = v === 'NO' ? 'bg-amber-100 text-amber-800' : 'bg-rose-100 text-rose-800';
         return `
-          <div class="p-2.5 rounded-lg bg-rose-50/40 border border-rose-200 space-y-0.5 font-num">
+          <div class="p-2.5 rounded-lg bg-rose-50/40 border border-rose-200 space-y-0.5 text-xs font-num">
             <div class="flex items-center justify-between gap-2">
               <span class="font-extrabold text-slate-800">${esc(t.material)} • ${esc(fmtDateTH(t.dateIssue || t.timestamp))}</span>
               <span class="px-2 py-0.5 rounded text-[10px] font-bold ${badgeCls}">${v === 'NO' ? 'ไม่เทียบ LD' : esc(v)}</span>
@@ -169,9 +616,8 @@ function renderDashboard() {
             </p>
             ${t.ldVarianceReason ? `<p class="text-[11px] text-rose-700 font-sans"><strong>เหตุผล:</strong> ${esc(t.ldVarianceReason)}</p>` : ''}
           </div>`;
-      }).join('');
-    }
-  }
+      }).join('') : `<p class="text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg p-3 text-center text-xs font-bold">ยอดเยี่ยม! ไม่พบรายการไม่เทียบ LD หรือมีส่วนต่างในช่วงเวลานี้</p>`}
+    </div>`;
 }
 
 /* ==================== 2. REPORT & ANALYTICS (6 TABS) ==================== */
