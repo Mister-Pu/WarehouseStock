@@ -212,121 +212,133 @@
         </div>
 
         <!-- Menu 0: Executive Dashboard -->
-        <button type="button" data-role-view="dashboard" onclick="switchView('dashboard')" class="home-banner-card group w-full text-left hero-warehouse-banner shadow-md hover:shadow-lg border border-indigo-400/30">
+        <button type="button" data-role-view="dashboard" onclick="switchView('dashboard')" class="home-banner-card group w-full text-left hero-warehouse-banner shadow-md hover:shadow-lg border border-slate-700/60">
+          <img src="banner-Executive.jpeg" alt="Executive Dashboard" class="home-banner-img" onerror="this.style.display='none';" />
+          <div class="home-banner-overlay"></div>
           <div class="relative z-10 w-full h-full px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3">
-            <div class="min-w-0 max-w-[82%] space-y-1">
+            <div class="min-w-0 max-w-[78%] space-y-1">
               <div class="flex items-center gap-1.5 flex-nowrap overflow-hidden">
-                <span class="whitespace-nowrap shrink-0 text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-black/45 text-white border border-white/25">EXECUTIVE • KPI</span>
-                <span id="home-dash-pill" class="whitespace-nowrap truncate font-num text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-indigo-500/90 text-white">เทียบ LD 0%</span>
+                <span class="whitespace-nowrap shrink-0 text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-black/55 text-white border border-white/20">EXECUTIVE • KPI</span>
+                <span id="home-dash-pill" class="whitespace-nowrap truncate font-num text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-indigo-500 text-white">เทียบ LD 0%</span>
               </div>
               <h2 class="text-xl sm:text-2xl font-extrabold text-white banner-text-shadow leading-tight truncate">Executive Dashboard</h2>
-              <p class="text-xs sm:text-sm text-white/95 font-medium banner-text-shadow leading-snug banner-desc-clamp">ภาพรวมสต็อกคงเหลือ (ตัน) • อัตราการเทียบ LD • ความแม่นยำรอบแรก (1st-Pass)</p>
+              <p class="text-xs sm:text-sm text-white/95 font-medium banner-text-shadow leading-snug banner-desc-clamp">ภาพรวมสต็อกคงเหลือ (ตัน) • อัตราการเทียบ LD • ความแม่นยำรอบแรก</p>
             </div>
-            <div class="w-9 h-9 rounded-full bg-black/35 border border-white/30 text-white flex items-center justify-center shrink-0">
-              <i class="fa-solid fa-chart-pie text-sm"></i>
+            <div class="w-9 h-9 rounded-full bg-black/40 border border-white/30 text-white flex items-center justify-center shrink-0">
+              <i class="fa-solid fa-chevron-right text-sm"></i>
             </div>
           </div>
         </button>
 
         <!-- Menu 1: Stock In -->
-        <button type="button" data-role-view="stock-in" onclick="switchView('stock-in')" class="home-banner-card group w-full text-left bg-gradient-to-r from-emerald-900 via-emerald-800 to-teal-800 shadow-md hover:shadow-lg border border-emerald-500/30">
-          <img src="icon-in.jpeg" alt="Stock In" class="home-banner-img" onerror="this.style.display='none';" />
+        <button type="button" data-role-view="stock-in" onclick="switchView('stock-in')" class="home-banner-card group w-full text-left bg-gradient-to-r from-emerald-950 via-emerald-900 to-teal-900 shadow-md hover:shadow-lg border border-slate-700/60">
+          <img src="banner-in.jpeg" alt="Stock In" class="home-banner-img" onerror="this.style.display='none';" />
+          <div class="home-banner-overlay"></div>
           <div class="relative z-10 w-full h-full px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3">
-            <div class="min-w-0 max-w-[82%] space-y-1">
+            <div class="min-w-0 max-w-[78%] space-y-1">
               <div class="flex items-center gap-1.5 flex-nowrap overflow-hidden">
-                <span class="whitespace-nowrap shrink-0 text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-black/45 text-white border border-white/25">PART 1 • RECEIVE</span>
-                <span class="whitespace-nowrap truncate text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/90 text-white">รับเข้า + ดูประวัติตามวันที่</span>
+                <span class="whitespace-nowrap shrink-0 text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-black/55 text-white border border-white/20">PART 1 • RECEIVE</span>
+                <span class="whitespace-nowrap truncate text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500 text-white">รับเข้า + ประวัติตามวันที่</span>
               </div>
               <h2 class="text-xl sm:text-2xl font-extrabold text-white banner-text-shadow leading-tight truncate">1. Stock In</h2>
               <p class="text-xs sm:text-sm text-white/95 font-medium banner-text-shadow leading-snug banner-desc-clamp">รับสินค้าเข้าคลัง • สแกน Barcode เพิ่มลงตะกร้าหลายรายการ • ดูประวัติตามวันที่</p>
             </div>
-            <div class="w-9 h-9 rounded-full bg-black/35 border border-white/30 text-white flex items-center justify-center shrink-0">
+            <div class="w-9 h-9 rounded-full bg-black/40 border border-white/30 text-white flex items-center justify-center shrink-0">
               <i class="fa-solid fa-chevron-right text-sm"></i>
             </div>
           </div>
         </button>
 
         <!-- Menu 2: Stock Balance -->
-        <button type="button" data-role-view="balance" onclick="switchView('balance')" class="home-banner-card group w-full text-left bg-gradient-to-r from-slate-900 via-blue-900 to-sky-900 shadow-md hover:shadow-lg border border-blue-400/30">
+        <button type="button" data-role-view="balance" onclick="switchView('balance')" class="home-banner-card group w-full text-left bg-gradient-to-r from-slate-900 via-blue-950 to-sky-900 shadow-md hover:shadow-lg border border-slate-700/60">
+          <img src="banner-balance.jpeg" alt="Stock Balance" class="home-banner-img" onerror="this.style.display='none';" />
+          <div class="home-banner-overlay"></div>
           <div class="relative z-10 w-full h-full px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3">
-            <div class="min-w-0 max-w-[82%] space-y-1">
+            <div class="min-w-0 max-w-[78%] space-y-1">
               <div class="flex items-center gap-1.5 flex-nowrap overflow-hidden">
-                <span class="whitespace-nowrap shrink-0 text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-black/45 text-white border border-white/25">PART 2 • INVENTORY</span>
-                <span id="home-balance-pill" class="whitespace-nowrap truncate font-num text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-blue-500/90 text-white">คงเหลือ 0.00 ตัน</span>
+                <span class="whitespace-nowrap shrink-0 text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-black/55 text-white border border-white/20">PART 2 • INVENTORY</span>
+                <span id="home-balance-pill" class="whitespace-nowrap truncate font-num text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-blue-500 text-white">คงเหลือ 0.00 ตัน</span>
               </div>
               <h2 class="text-xl sm:text-2xl font-extrabold text-white banner-text-shadow leading-tight truncate">2. Stock Balance</h2>
               <p class="text-xs sm:text-sm text-white/95 font-medium banner-text-shadow leading-snug banner-desc-clamp">ยอดคงเหลือปัจจุบัน (ตัน) • อายุสินค้าแยกล็อต FIFO • เตือนสต็อกค้างนาน</p>
             </div>
-            <div class="w-9 h-9 rounded-full bg-black/35 border border-white/30 text-white flex items-center justify-center shrink-0">
+            <div class="w-9 h-9 rounded-full bg-black/40 border border-white/30 text-white flex items-center justify-center shrink-0">
               <i class="fa-solid fa-chevron-right text-sm"></i>
             </div>
           </div>
         </button>
 
         <!-- Menu 3: Stock Out -->
-        <button type="button" data-role-view="stock-out" onclick="switchView('stock-out')" class="home-banner-card group w-full text-left bg-gradient-to-r from-orange-900 via-orange-700 to-amber-700 shadow-md hover:shadow-lg border border-orange-400/30">
-          <img src="icon-out.jpeg" alt="Stock Out" class="home-banner-img" onerror="this.style.display='none';" />
+        <button type="button" data-role-view="stock-out" onclick="switchView('stock-out')" class="home-banner-card group w-full text-left bg-gradient-to-r from-orange-950 via-orange-900 to-amber-900 shadow-md hover:shadow-lg border border-slate-700/60">
+          <img src="banner-out.jpeg" alt="Stock Out" class="home-banner-img" onerror="this.style.display='none';" />
+          <div class="home-banner-overlay"></div>
           <div class="relative z-10 w-full h-full px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3">
-            <div class="min-w-0 max-w-[82%] space-y-1">
+            <div class="min-w-0 max-w-[78%] space-y-1">
               <div class="flex items-center gap-1.5 flex-nowrap overflow-hidden">
-                <span class="whitespace-nowrap shrink-0 text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-black/45 text-white border border-white/25">PART 3 • BLIND CHECK</span>
-                <span id="home-pending-trips-pill" class="whitespace-nowrap truncate font-num text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-orange-500/90 text-white">0 คันรอเทียบ LD</span>
+                <span class="whitespace-nowrap shrink-0 text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-black/55 text-white border border-white/20">PART 3 • BLIND CHECK</span>
+                <span id="home-pending-trips-pill" class="whitespace-nowrap truncate font-num text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-orange-500 text-white">0 คันรอเทียบ LD</span>
               </div>
               <h2 class="text-xl sm:text-2xl font-extrabold text-white banner-text-shadow leading-tight truncate">3. Stock Out</h2>
               <p class="text-xs sm:text-sm text-white/95 font-medium banner-text-shadow leading-snug banner-desc-clamp">คีย์ของขึ้นรถให้ครบก่อน แล้วเลือกทะเบียนรถตรวจเทียบเอกสาร LD แบบปิดเฉลย</p>
             </div>
-            <div class="w-9 h-9 rounded-full bg-black/35 border border-white/30 text-white flex items-center justify-center shrink-0">
+            <div class="w-9 h-9 rounded-full bg-black/40 border border-white/30 text-white flex items-center justify-center shrink-0">
               <i class="fa-solid fa-chevron-right text-sm"></i>
             </div>
           </div>
         </button>
 
         <!-- Menu 4: Logistic LD -->
-        <button type="button" data-role-view="logistic" onclick="switchView('logistic')" class="home-banner-card group w-full text-left bg-gradient-to-r from-sky-900 via-sky-700 to-cyan-700 shadow-md hover:shadow-lg border border-sky-400/30">
+        <button type="button" data-role-view="logistic" onclick="switchView('logistic')" class="home-banner-card group w-full text-left bg-gradient-to-r from-sky-950 via-sky-900 to-cyan-900 shadow-md hover:shadow-lg border border-slate-700/60">
+          <img src="banner-ld.jpeg" alt="Logistic LD" class="home-banner-img" onerror="this.style.display='none';" />
+          <div class="home-banner-overlay"></div>
           <div class="relative z-10 w-full h-full px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3">
-            <div class="min-w-0 max-w-[82%] space-y-1">
+            <div class="min-w-0 max-w-[78%] space-y-1">
               <div class="flex items-center gap-1.5 flex-nowrap overflow-hidden">
-                <span class="whitespace-nowrap shrink-0 text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-black/45 text-white border border-white/25">PART 4 • LOGISTIC LD</span>
-                <span id="home-ld-pill" class="whitespace-nowrap truncate font-num text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-sky-500/90 text-white">0 เที่ยวรอเทียบ</span>
+                <span class="whitespace-nowrap shrink-0 text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-black/55 text-white border border-white/20">PART 4 • LOGISTIC LD</span>
+                <span id="home-ld-pill" class="whitespace-nowrap truncate font-num text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-sky-500 text-white">0 เที่ยวรอเทียบ</span>
               </div>
               <h2 class="text-xl sm:text-2xl font-extrabold text-white banner-text-shadow leading-tight truncate">4. Logistic LD</h2>
               <p class="text-xs sm:text-sm text-white/95 font-medium banner-text-shadow leading-snug banner-desc-clamp">อัปโหลดไฟล์ Excel เอกสาร LD (14 คอลัมน์) • ติดตามรถ • Export รายงาน LD</p>
             </div>
-            <div class="w-9 h-9 rounded-full bg-black/35 border border-white/30 text-white flex items-center justify-center shrink-0">
+            <div class="w-9 h-9 rounded-full bg-black/40 border border-white/30 text-white flex items-center justify-center shrink-0">
               <i class="fa-solid fa-chevron-right text-sm"></i>
             </div>
           </div>
         </button>
 
         <!-- Menu 5: Report -->
-        <button type="button" data-role-view="report" onclick="switchView('report')" class="home-banner-card group w-full text-left bg-gradient-to-r from-slate-900 via-slate-800 to-emerald-900 shadow-md hover:shadow-lg border border-slate-500/30">
+        <button type="button" data-role-view="report" onclick="switchView('report')" class="home-banner-card group w-full text-left bg-gradient-to-r from-slate-900 via-slate-800 to-emerald-950 shadow-md hover:shadow-lg border border-slate-700/60">
+          <img src="banner-report.jpeg" alt="Report & Analytics" class="home-banner-img" onerror="this.style.display='none';" />
+          <div class="home-banner-overlay"></div>
           <div class="relative z-10 w-full h-full px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3">
-            <div class="min-w-0 max-w-[82%] space-y-1">
+            <div class="min-w-0 max-w-[78%] space-y-1">
               <div class="flex items-center gap-1.5 flex-nowrap overflow-hidden">
-                <span class="whitespace-nowrap shrink-0 text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-black/45 text-white border border-white/25">PART 5 • REPORT</span>
-                <span class="whitespace-nowrap truncate text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-600/90 text-white">Export Excel 6 ชีต</span>
+                <span class="whitespace-nowrap shrink-0 text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-black/55 text-white border border-white/20">PART 5 • REPORT</span>
+                <span class="whitespace-nowrap truncate text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-cyan-500 text-white">Export Excel 6 ชีต</span>
               </div>
               <h2 class="text-xl sm:text-2xl font-extrabold text-white banner-text-shadow leading-tight truncate">5. Report & Analytics</h2>
               <p class="text-xs sm:text-sm text-white/95 font-medium banner-text-shadow leading-snug banner-desc-clamp">ประวัติรับ-จ่าย • รายงานตรวจเทียบ LD • สรุปรายสินค้า • อายุสต็อก • รายวัน</p>
             </div>
-            <div class="w-9 h-9 rounded-full bg-black/35 border border-white/30 text-white flex items-center justify-center shrink-0">
+            <div class="w-9 h-9 rounded-full bg-black/40 border border-white/30 text-white flex items-center justify-center shrink-0">
               <i class="fa-solid fa-chevron-right text-sm"></i>
             </div>
           </div>
         </button>
 
         <!-- Menu 6: Material Master -->
-        <button type="button" data-role-view="master" onclick="switchView('master')" class="home-banner-card group w-full text-left bg-gradient-to-r from-purple-950 via-purple-900 to-indigo-900 shadow-md hover:shadow-lg border border-purple-400/30">
+        <button type="button" data-role-view="master" onclick="switchView('master')" class="home-banner-card group w-full text-left bg-gradient-to-r from-purple-950 via-purple-900 to-indigo-950 shadow-md hover:shadow-lg border border-slate-700/60">
+          <img src="banner-master.jpeg" alt="Material Master" class="home-banner-img" onerror="this.style.display='none';" />
+          <div class="home-banner-overlay"></div>
           <div class="relative z-10 w-full h-full px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3">
-            <div class="min-w-0 max-w-[82%] space-y-1">
+            <div class="min-w-0 max-w-[78%] space-y-1">
               <div class="flex items-center gap-1.5 flex-nowrap overflow-hidden">
-                <span class="whitespace-nowrap shrink-0 text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-black/45 text-white border border-white/25">PART 6 • MASTER</span>
-                <span id="home-master-pill" class="whitespace-nowrap truncate font-num text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-purple-600/90 text-white">0 SKU</span>
+                <span class="whitespace-nowrap shrink-0 text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-black/55 text-white border border-white/20">PART 6 • MASTER</span>
+                <span id="home-master-pill" class="whitespace-nowrap truncate font-num text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-purple-500 text-white">0 SKU</span>
               </div>
               <h2 class="text-xl sm:text-2xl font-extrabold text-white banner-text-shadow leading-tight truncate">6. Material Master</h2>
               <p class="text-xs sm:text-sm text-white/95 font-medium banner-text-shadow leading-snug banner-desc-clamp">ฐานข้อมูลสินค้า (barcode) • รหัส Material • อัตราแปลงหน่วย & น้ำหนัก</p>
             </div>
-            <div class="w-9 h-9 rounded-full bg-black/35 border border-white/30 text-white flex items-center justify-center shrink-0">
+            <div class="w-9 h-9 rounded-full bg-black/40 border border-white/30 text-white flex items-center justify-center shrink-0">
               <i class="fa-solid fa-chevron-right text-sm"></i>
             </div>
           </div>
