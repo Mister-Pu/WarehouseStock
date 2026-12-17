@@ -504,7 +504,10 @@
             </div>
 
             <div class="relative">
-              <label class="block text-[11px] font-bold text-slate-500 mb-1">ค้นหา Barcode / รหัส Material / ชื่อสินค้า</label>
+              <div class="flex items-center justify-between mb-1">
+  <label class="text-[11px] font-bold text-slate-500">ค้นหา Barcode / รหัส Material / ชื่อสินค้า</label>
+  <span id="in-search-count" class="hidden text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700"></span>
+</div>
              <div class="flex items-center gap-2">
                 <div class="relative flex-1">
                   <input id="in-search" type="text" oninput="renderMaterialSuggest('in')" placeholder="สแกนหรือพิมพ์รหัส Material..." autocomplete="off"
@@ -684,7 +687,10 @@
             </div>
 
             <div class="relative">
-              <label class="block text-[11px] font-bold text-slate-500 mb-1">ค้นหา Barcode / รหัส Material / ชื่อสินค้า</label>
+             <div class="flex items-center justify-between mb-1">
+  <label class="text-[11px] font-bold text-slate-500">ค้นหา Barcode / รหัส Material / ชื่อสินค้า</label>
+  <span id="out-search-count" class="hidden text-[11px] font-bold px-2 py-0.5 rounded-full bg-sky-100 text-sky-700"></span>
+</div>
            <div class="flex items-center gap-2">
   <div class="relative flex-1">
     <input id="out-search" type="text" oninput="renderMaterialSuggest('out')" placeholder="สแกนหรือพิมพ์รหัส Material..." autocomplete="off"
