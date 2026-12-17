@@ -480,12 +480,16 @@
          
         </div>
 
-        <div class="grid grid-cols-2 gap-1.5 bg-white p-1.5 rounded-xl border border-slate-200 shadow-xs text-xs font-extrabold">
-          <button type="button" id="in-tab-entry" onclick="setStockInTab('entry')" class="py-2 rounded-lg bg-emerald-600 text-white">
+      <div class="grid grid-cols-3 gap-1.5 bg-white p-1.5 rounded-xl border border-slate-200 shadow-xs text-[11px] sm:text-xs font-extrabold">
+          <button type="button" id="in-tab-entry" onclick="setStockInTab('entry')" class="py-2 px-1 rounded-lg bg-emerald-600 text-white truncate">
             <i class="fa-solid fa-box-open mr-1"></i>คีย์รับเข้า
           </button>
-          <button type="button" id="in-tab-history" onclick="setStockInTab('history')" class="py-2 rounded-lg text-slate-600 hover:bg-slate-50">
-            <i class="fa-regular fa-calendar-check mr-1"></i>ประวัติรับเข้าตามวันที่
+          <button type="button" id="in-tab-sloc" onclick="setStockInTab('sloc')" class="py-2 px-1 rounded-lg text-slate-600 hover:bg-slate-50 flex items-center justify-center gap-1 truncate">
+            <i class="fa-solid fa-clock-rotate-left"></i>SLOC_1001
+            <span id="in-sloc-badge" class="hidden font-num text-[10px] px-1.5 py-0.5 rounded-full bg-amber-500 text-white">0</span>
+          </button>
+          <button type="button" id="in-tab-history" onclick="setStockInTab('history')" class="py-2 px-1 rounded-lg text-slate-600 hover:bg-slate-50 truncate">
+            <i class="fa-regular fa-calendar-check mr-1"></i>ประวัติ
           </button>
         </div>
 
@@ -573,11 +577,62 @@
             <div id="in-cart-list" class="space-y-2 text-xs"></div>
             <button id="in-submit-btn" type="button" onclick="submitStockInCart()" disabled
               class="w-full py-3 rounded-xl bg-slate-900 disabled:bg-slate-300 text-white font-extrabold text-sm shadow-md flex items-center justify-center gap-2">
-              <i class="fa-solid fa-cloud-arrow-up text-emerald-400"></i>ยืนยันบันทึกรับสินค้าเข้าคลัง
+              <i class="fa-solid fa-cloud-arrow-up text-emerald-400"></i>ส่งเข้า SLOC_1001 (รอตรวจยืนยัน)
             </button>
           </div>
         </div>
+<!-- Stock In Pane 1B: SLOC_1001 Staging -->
+        <div id="in-pane-sloc" class="hidden space-y-3">
+          <div class="bg-amber-50 border border-amber-200 rounded-xl p-3 flex items-center gap-2.5 text-xs text-amber-900">
+            <i class="fa-solid fa-shield-halved text-amber-600 text-base shrink-0"></i>
+            <span>รายการใน <strong>SLOC_1001</strong> ยัง<strong>ไม่เข้า Stock Balance</strong> สามารถแก้ไขจำนวนหรือลบได้ก่อนกด Confirm เข้าคลังจริง</span>
+          </div>
 
+          <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-xs space-y-3">
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center font-num">
+              <div class="bg-amber-50 rounded-xl p-2 border border-amber-200">
+                <p class="text-[10px] font-bold text-amber-700">Pallet รวม</p>
+                <p id="sloc-sum-pal" class="text-sm font-extrabold text-amber-800">0</p>
+              </div>
+              <div class="bg-amber-50 rounded-xl p-2 border border-amber-200">
+                <p class="text-[10px] font-bold text-amber-700">Pack รวม</p>
+                <p id="sloc-sum-pack" class="text-sm font-extrabold text-amber-800">0</p>
+              </div>
+              <div class="bg-slate-50 rounded-xl p-2 border border-slate-200">
+                <p class="text-[10px] font-bold text-slate-600">รวมทั้งหมด (แผ่น)</p>
+                <p id="sloc-sum-ea" class="text-sm font-extrabold text-slate-800">0</p>
+              </div>
+              <div class="bg-emerald-50 rounded-xl p-2 border border-emerald-200">
+                <p class="text-[10px] font-bold text-emerald-700">น้ำหนักรวม (ตัน)</p>
+                <p id="sloc-sum-ton" class="text-sm font-extrabold text-emerald-700">0.00</p>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <input id="sloc-search" type="text" oninput="renderSloc1001()" placeholder="ค้นหา Material / Ref / หมายเหตุ..."
+                class="flex-1 min-w-[160px] px-3 py-2 rounded-lg bg-slate-50 border border-slate-200 text-xs font-bold" />
+              <select id="sloc-status-filter" onchange="renderSloc1001()" class="px-2.5 py-2 rounded-lg bg-slate-50 border border-slate-200 text-xs font-bold">
+                <option value="PENDING">รอยืนยัน (PENDING)</option>
+                <option value="CONFIRMED">เข้าคลังแล้ว (CONFIRMED)</option>
+                <option value="CANCELLED">ยกเลิกแล้ว (CANCELLED)</option>
+                <option value="ALL">ทั้งหมด</option>
+              </select>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 pt-1 border-t border-slate-100">
+              <label class="flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
+                <input id="sloc-select-all" type="checkbox" onchange="toggleSelectAllSloc(this.checked)" class="w-4 h-4 accent-emerald-600" />
+                เลือกทุกรายการที่รอยืนยัน
+              </label>
+              <button id="sloc-confirm-btn" type="button" onclick="confirmSelectedSloc1001()" disabled
+                class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 text-white font-extrabold text-xs shadow flex items-center gap-1.5">
+                <i class="fa-solid fa-check-double"></i>Confirm เข้าคลัง (<span id="sloc-selected-count" class="font-num">0</span>)
+              </button>
+            </div>
+          </div>
+
+          <div id="sloc-list" class="space-y-2"></div>
+        </div>
         <!-- Stock In Pane 2: History by Date -->
         <div id="in-pane-history" class="hidden space-y-3">
           <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-xs space-y-3">
@@ -1349,10 +1404,46 @@
       </form>
     </div>
   </div>
-
+<!-- Modal 7: SLOC_1001 Edit Item -->
+  <div id="sloc-edit-modal" class="hidden fixed inset-0 z-[73] bg-slate-900/65 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl p-5 max-w-md w-full shadow-2xl space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 class="font-extrabold text-base text-slate-800"><i class="fa-solid fa-pen-to-square text-amber-600 mr-1.5"></i>แก้ไขรายการใน SLOC_1001</h3>
+        <button type="button" onclick="closeSlocEditModal()" class="w-8 h-8 rounded-lg bg-slate-100 text-slate-500"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-xs space-y-0.5">
+        <p id="sloc-edit-mat" class="font-num font-extrabold text-amber-900"></p>
+        <p id="sloc-edit-desc" class="text-slate-700 font-semibold"></p>
+      </div>
+      <form onsubmit="saveSlocEdit(event)" class="space-y-2.5 text-xs">
+        <input id="sloc-edit-id" type="hidden" />
+        <div>
+          <label class="font-bold text-slate-500">วันที่รับเข้า</label>
+          <input id="sloc-edit-date" type="date" class="w-full mt-0.5 px-3 py-2 rounded-lg bg-slate-50 border font-num font-bold" />
+        </div>
+        <div class="grid grid-cols-3 gap-2 font-num">
+          <div><label class="font-bold text-slate-500 text-center block">Pallet</label><input id="sloc-edit-pal" type="number" min="0" value="0" oninput="updateSlocEditPreview()" class="w-full mt-0.5 px-2 py-2 rounded-lg bg-slate-50 border text-center font-extrabold" /></div>
+          <div><label class="font-bold text-slate-500 text-center block">Pack</label><input id="sloc-edit-pack" type="number" min="0" value="0" oninput="updateSlocEditPreview()" class="w-full mt-0.5 px-2 py-2 rounded-lg bg-slate-50 border text-center font-extrabold" /></div>
+          <div><label class="font-bold text-slate-500 text-center block">เศษ (แผ่น)</label><input id="sloc-edit-ea" type="number" min="0" value="0" oninput="updateSlocEditPreview()" class="w-full mt-0.5 px-2 py-2 rounded-lg bg-slate-50 border text-center font-extrabold" /></div>
+        </div>
+        <div>
+          <label class="font-bold text-slate-500">หมายเหตุ</label>
+          <input id="sloc-edit-note" type="text" class="w-full mt-0.5 px-3 py-2 rounded-lg bg-slate-50 border" />
+        </div>
+        <div class="flex items-center justify-between bg-slate-900 text-white rounded-xl px-3.5 py-2">
+          <span class="text-xs text-slate-300 font-bold">ยอดรวมใหม่</span>
+          <span id="sloc-edit-preview" class="font-num font-extrabold text-amber-400">0 แผ่น (0.00 ตัน)</span>
+        </div>
+        <div class="flex justify-end gap-2 pt-1">
+          <button type="button" onclick="closeSlocEditModal()" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-bold">ยกเลิก</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-extrabold">บันทึกการแก้ไข</button>
+        </div>
+      </form>
+    </div>
+  </div>
   <!-- ==================== MODULAR APPLICATION SCRIPTS (STEPS 2–5) ==================== -->
-  <script src="js/core.js?v=3.0.1"></script>
-  <script src="js/stock.js?v=3.0.3"></script>
+  <script src="js/core.js?v=3.0.2"></script>
+  <script src="js/stock.js?v=3.0.7"></script>
   <script src="js/logistic.js?v=3.0.0"></script>
   <script src="js/report-admin.js?v=3.0.2"></script>
 </body>
