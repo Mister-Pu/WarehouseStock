@@ -73,30 +73,32 @@ function handleBarcodeScanned(code) {
 function renderMaterialSuggest(mode) {
   const input = $(`${mode}-search`);
   const box = $(`${mode}-suggest`);
-  const countEl = document.getElementById(`${mode}-search-count`);
   if (!input || !box) return;
 
+  const countEl = document.getElementById(`${mode}-search-count`);
   const q = (input.value || '').trim().toLowerCase();
+
   if (!q) {
     box.classList.add('hidden');
-    if (countEl) countEl.classList.add('hidden');
+    if (countEl) {
+      countEl.textContent = '';
+      countEl.classList.add('hidden');
+    }
     return;
   }
 
   const terms = q.split(/\s+/).filter(Boolean);
-  const allHits = state.master.filter(m => {
+  const allMatches = (state && Array.isArray(state.master) ? state.master : []).filter(m => {
     const hay = `${m.material || ''} ${m.barcode || ''} ${m.description || ''} ${m.dimension || ''}`.toLowerCase();
     return terms.every(t => hay.includes(t));
   });
-  const hits = allHits.slice(0, 15);
+  const hits = allMatches.slice(0, 15);
 
   if (countEl) {
-    countEl.textContent = allHits.length > 15
-      ? `พบ ${allHits.length} รายการ (แสดง 15)`
-      : `พบ ${allHits.length} รายการ`;
-    countEl.className = allHits.length === 0
-      ? 'text-[11px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-600'
-      : `text-[11px] font-bold px-2 py-0.5 rounded-full ${mode === 'out' ? 'bg-sky-100 text-sky-700' : 'bg-emerald-100 text-emerald-700'}`;
+    countEl.textContent = allMatches.length > 15
+      ? `พบ ${allMatches.length} รายการ (แสดง 15)`
+      : `พบ ${allMatches.length} รายการ`;
+    countEl.classList.remove('hidden');
   }
 
   if (!hits.length) {
@@ -113,14 +115,6 @@ function renderMaterialSuggest(mode) {
   }
   box.classList.remove('hidden');
 }
-```[cite: 17]
-
----
-
-### ขั้นตอนสุดท้าย
-1. กด **`Commit changes...`** → **`Commit changes`** ในไฟล์ `js/stock.js`
-2. ไปที่ไฟล์ **`index.html`** เลื่อนลงล่างสุด เปลี่ยนเลขเวอร์ชันท้าย `js/stock.js?v=...` ขึ้นอีก 1 เลข (เช่น `?v=3.0.4`) แล้วกด Commit
-3. รอ GitHub Pages อัปเดต 1–2 นาที แล้วกด **`Ctrl + F5`** (หรือปัดรีเฟรชบนมือถือ) ทดสอบพิมพ์ค้นหาดูได้เลยครับ!
 }
 
 function selectMaterial(mode, matCode) {
