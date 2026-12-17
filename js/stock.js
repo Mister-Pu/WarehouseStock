@@ -334,11 +334,19 @@ async function submitStockInCart() {
       });
       if (res.status !== 'ok') throw new Error(res.message || 'บันทึกรับเข้าไม่สำเร็จ');
       applyServerPayload(res);
+       if (Array.isArray(res.lots)) {
+   state.lots = res.lots;
+ } else if (typeof syncFromServer === 'function') {
+   await syncFromServer(false);
+ }
+ if (Array.isArray(res.transactions)) state.transactions = res.transactions;
       state.cartIn = [];
       if ($('in-batch-ref')) $('in-batch-ref').value = '';
       if ($('in-note')) $('in-note').value = '';
       updateSyncHeader();
       refreshAllViews();
+       if (typeof renderBalance === 'function') renderBalance();
+ if (typeof renderDashboard === 'function') renderDashboard();
       showToast(`บันทึกรับเข้าสำเร็จ ${entries.length} รายการ (Ref: ${batchRef})`, 'success');
     } catch (err) {
       showToast(err.message || 'บันทึกรับเข้าไม่สำเร็จ', 'error');
@@ -1016,6 +1024,14 @@ async function executeBatchStockOut(opts) {
       if (res.status !== 'ok') throw new Error(res.message || 'บันทึกตัดสต็อกไม่สำเร็จ');
 
       applyServerPayload(res);
+       if (Array.isArray(res.lots)) {
+   state.lots = res.lots;
+ } else if (typeof syncFromServer === 'function') {
+   await syncFromServer(false);
+ }
+ if (Array.isArray(res.transactions)) state.transactions = res.transactions;
+ if (Array.isArray(res.ldPlans)) state.ldPlans = res.ldPlans;
+ if (Array.isArray(res.pendingTrips)) state.pendingTrips = res.pendingTrips;
       state.cartOut = [];
       if ($('out-batch-ref')) $('out-batch-ref').value = '';
       if ($('out-customer')) $('out-customer').value = '';
@@ -1023,6 +1039,8 @@ async function executeBatchStockOut(opts) {
       resetOutBlindState();
       updateSyncHeader();
       refreshAllViews();
+       if (typeof renderBalance === 'function') renderBalance();
+ if (typeof renderDashboard === 'function') renderDashboard();
       showToast(`บันทึกตัดสต็อกสำเร็จ (${entries.length} รายการ • Ref: ${batchRef})`, 'success');
     } catch (err) {
       showToast(err.message || 'บันทึกตัดสต็อกไม่สำเร็จ', 'error');
