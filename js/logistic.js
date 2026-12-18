@@ -175,7 +175,16 @@ async function handleImportLdExcel(e) {
         throw new Error(res.message || 'อัปโหลดเอกสาร LD ไม่สำเร็จ');
       }
 
-      applyServerPayload(res);
+     applyServerPayload(res);
+      if (Array.isArray(res.ldPlans)) state.ldPlans = res.ldPlans;
+      if (Array.isArray(res.pendingTrips)) state.pendingTrips = res.pendingTrips;
+
+      // เคลียร์ตัวกรองเพื่อให้เห็นรายการที่เพิ่งอัปโหลดทันที
+      if ($('ld-status-filter')) $('ld-status-filter').value = 'ALL';
+      if ($('ld-search')) $('ld-search').value = '';
+      if ($('ld-date-from')) $('ld-date-from').value = '';
+      if ($('ld-date-to')) $('ld-date-to').value = '';
+
       updateSyncHeader();
 
       const summary = res.importSummary || {
@@ -184,7 +193,9 @@ async function handleImportLdExcel(e) {
         unknownMaterials: []
       };
       renderLdImportAlert(summary);
-      refreshAllViews();
+      if (typeof renderLogistic === 'function') renderLogistic();
+      if (typeof renderOutTripOptions === 'function') renderOutTripOptions();
+      if (typeof refreshAllViews === 'function') refreshAllViews();
       showToast(`อัปโหลดเอกสาร LD สำเร็จ +${fmtNum(summary.addedCount)} รายการ`, 'success');
     } catch (err) {
       showToast(err.message || 'ไม่สามารถนำเข้าไฟล์ LD ได้', 'error');
