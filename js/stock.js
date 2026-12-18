@@ -1155,8 +1155,9 @@ function clearSearchInput(mode) {
 }
 
 /* ==================== SLOC_1001 STAGING MODULE ==================== */
-if (typeof state !== 'undefined' && !Array.isArray(state.slocSelectedIds)) {
-  state.slocSelectedIds = [];
+if (typeof state !== 'undefined') {
+  if (!Array.isArray(state.slocSelectedIds)) state.slocSelectedIds = [];
+  if (!state.slocExpandedMats || typeof state.slocExpandedMats !== 'object') state.slocExpandedMats = {};
 }
 
 function getSlocItemsList() {
@@ -1176,7 +1177,17 @@ function updateSloc1001Badge() {
   }
 }
 
+function ensureSlocStatusDefaultPending() {
+  const sel = $('sloc-status-filter');
+  if (!sel) return;
+  if (sel.dataset.initialized !== '1') {
+    sel.value = 'PENDING';
+    sel.dataset.initialized = '1';
+  }
+}
+
 function getFilteredSloc1001() {
+  ensureSlocStatusDefaultPending();
   const stFilter = ($('sloc-status-filter')?.value || 'PENDING').toUpperCase();
   const terms = ($('sloc-search')?.value || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
 
@@ -1191,14 +1202,77 @@ function getFilteredSloc1001() {
   });
 }
 
+function groupSlocByMaterial(rows) {
+  const map = new Map();
+  rows.forEach(it => {
+    const matKey = String(it.material || it.barcode || 'UNKNOWN').trim().toUpperCase();
+    const ton = parseN(it.weightTon || calcTons(it.material, it.totalEa));
+    const st = String(it.status || 'PENDING').toUpperCase();
+
+    if (!map.has(matKey)) {
+      map.set(matKey, {
+        matKey,
+        material: it.material || matKey,
+        barcode: it.barcode || '',
+        description: it.description || '',
+        pallet: 0,
+        pack: 0,
+        ea: 0,
+        totalEa: 0,
+        weightTon: 0,
+        pendingIds: [],
+        statuses: new Set(),
+        refs: new Set(),
+        dates: new Set(),
+        notes: new Set(),
+        items: []
+      });
+    }
+
+    const g = map.get(matKey);
+    g.pallet += parseN(it.pallet);
+    g.pack += parseN(it.pack);
+    g.ea += parseN(it.ea);
+    g.totalEa += parseN(it.totalEa);
+    g.weightTon += ton;
+    g.statuses.add(st);
+    if (it.batchRef) g.refs.add(it.batchRef);
+    if (it.dateReceive) g.dates.add(it.dateReceive);
+    if (it.note) g.notes.add(it.note);
+    if (st === 'PENDING') g.pendingIds.push(it.slocId);
+    g.items.push({ ...it, status: st, weightTon: ton });
+  });
+
+  return [...map.values()].sort((a, b) => a.material.localeCompare(b.material));
+}
+
+function toggleSlocGroupExpand(matKey) {
+  if (!state.slocExpandedMats || typeof state.slocExpandedMats !== 'object') {
+    state.slocExpandedMats = {};
+  }
+  state.slocExpandedMats[matKey] = !state.slocExpandedMats[matKey];
+  renderSloc1001();
+}
+
+function setAllSlocGroupsExpand(expanded) {
+  const groups = groupSlocByMaterial(getFilteredSloc1001());
+  const next = {};
+  groups.forEach(g => { next[g.matKey] = expanded; });
+  state.slocExpandedMats = next;
+  renderSloc1001();
+}
+
 function renderSloc1001() {
+  ensureSlocStatusDefaultPending();
   updateSloc1001Badge();
+
   const rows = getFilteredSloc1001();
   const pendingRows = rows.filter(x => String(x.status || '').toUpperCase() === 'PENDING');
 
   const pendingIdSet = new Set(pendingRows.map(x => x.slocId));
   state.slocSelectedIds = (state.slocSelectedIds || []).filter(id => pendingIdSet.has(id));
 
+  // การ์ดสรุปยอดรวมด้านบน (คงไว้เหมือนเดิม)
   const sumPal = rows.reduce((s, r) => s + parseN(r.pallet), 0);
   const sumPack = rows.reduce((s, r) => s + parseN(r.pack), 0);
   const sumEa = rows.reduce((s, r) => s + parseN(r.totalEa), 0);
@@ -1218,59 +1292,128 @@ function renderSloc1001() {
     return;
   }
 
-  box.innerHTML = rows.map(it => {
-    const st = String(it.status || 'PENDING').toUpperCase();
-    const isPending = st === 'PENDING';
-    const isChecked = (state.slocSelectedIds || []).includes(it.slocId);
-    const ton = parseN(it.weightTon || calcTons(it.material, it.totalEa));
+  const groups = groupSlocByMaterial(rows);
+  const selectedSet = new Set(state.slocSelectedIds || []);
 
-    const badgeCls = isPending
+  box.innerHTML = groups.map(g => {
+    const isExpanded = !!state.slocExpandedMats?.[g.matKey];
+    const hasPending = g.pendingIds.length > 0;
+    const selectedInGroup = g.pendingIds.filter(id => selectedSet.has(id)).length;
+    const allGroupSelected = hasPending && selectedInGroup === g.pendingIds.length;
+    const partialGroupSelected = hasPending && selectedInGroup > 0 && !allGroupSelected;
+
+    const statusList = [...g.statuses];
+    const primaryStatus = statusList.length === 1 ? statusList[0] : 'MIXED';
+    const badgeCls = primaryStatus === 'PENDING'
       ? 'bg-amber-100 text-amber-800 border-amber-200'
-      : st === 'CONFIRMED'
+      : primaryStatus === 'CONFIRMED'
         ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
-        : 'bg-rose-100 text-rose-700 border-rose-200';
+        : primaryStatus === 'CANCELLED'
+          ? 'bg-rose-100 text-rose-700 border-rose-200'
+          : 'bg-slate-100 text-slate-700 border-slate-200';
+
+    const hasDiffMeta = g.refs.size > 1 || g.dates.size > 1 || g.notes.size > 1;
 
     return `
-      <div class="bg-white rounded-xl p-3.5 border ${isPending ? 'border-amber-200' : 'border-slate-200'} shadow-xs space-y-2">
-        <div class="flex items-start justify-between gap-2">
-          <div class="flex items-start gap-2.5 min-w-0">
-            ${isPending
-              ? `<input type="checkbox" ${isChecked ? 'checked' : ''} onchange="toggleSlocSelect('${escJs(it.slocId)}', this.checked)" class="w-4 h-4 mt-0.5 accent-emerald-600 shrink-0 cursor-pointer" />`
-              : `<span class="w-4 h-4 mt-0.5 flex items-center justify-center text-slate-400 shrink-0"><i class="fa-solid ${st === 'CONFIRMED' ? 'fa-circle-check text-emerald-500' : 'fa-ban text-rose-400'}"></i></span>`
-            }
-            <div class="min-w-0">
-              <div class="flex items-center gap-1.5 flex-wrap font-num">
-                <span class="font-extrabold text-xs text-slate-800">${esc(it.material)}</span>
-                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${badgeCls}">${esc(st)}</span>
-                ${it.batchRef ? `<span class="text-[10px] text-slate-500">Ref: ${esc(it.batchRef)}</span>` : ''}
+      <div class="bg-white rounded-xl border ${hasPending ? 'border-amber-200' : 'border-slate-200'} shadow-xs overflow-hidden">
+        <div class="p-3.5 space-y-2">
+          <div class="flex items-start justify-between gap-2">
+            <div class="flex items-start gap-2.5 min-w-0">
+              ${hasPending
+                ? `<input type="checkbox" ${allGroupSelected ? 'checked' : ''} data-partial="${partialGroupSelected ? '1' : '0'}"
+                    onchange="toggleSlocGroupSelect('${escJs(g.matKey)}', this.checked)"
+                    title="เลือกทุกรายการ PENDING ของ Material นี้"
+                    class="w-4 h-4 mt-0.5 accent-emerald-600 shrink-0 cursor-pointer" />`
+                : `<span class="w-4 h-4 mt-0.5 flex items-center justify-center text-slate-400 shrink-0"><i class="fa-solid ${primaryStatus === 'CONFIRMED' ? 'fa-circle-check text-emerald-500' : 'fa-ban text-rose-400'}"></i></span>`
+              }
+              <button type="button" onclick="toggleSlocGroupExpand('${escJs(g.matKey)}')" class="text-left min-w-0 flex-1 group">
+                <div class="flex items-center gap-1.5 flex-wrap font-num">
+                  <span class="font-extrabold text-sm text-slate-800 group-hover:text-sky-700">${esc(g.material)}</span>
+                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${badgeCls}">${esc(primaryStatus)}</span>
+                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200">
+                    ${fmtNum(g.items.length)} รายการย่อย
+                  </span>
+                  ${hasDiffMeta ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-orange-50 text-orange-700 border border-orange-200">หลาย Ref/วัน/หมายเหตุ</span>` : ''}
+                </div>
+                <p class="text-xs text-slate-600 font-medium mt-0.5">${esc(g.description)}</p>
+                <p class="font-num text-[11px] text-slate-500 mt-0.5">
+                  รวม: <strong>${fmtNum(g.pallet)}</strong> Pal • <strong>${fmtNum(g.pack)}</strong> Pk • <strong>${fmtNum(g.ea)}</strong> เศษ
+                  ${g.refs.size === 1 ? `• Ref: ${esc([...g.refs][0])}` : ''}
+                </p>
+              </button>
+            </div>
+
+            <div class="text-right font-num shrink-0 flex flex-col items-end gap-1">
+              <div>
+                <p class="font-extrabold text-sm text-emerald-700">${fmtTon(g.weightTon)} ตัน</p>
+                <p class="text-[11px] text-slate-500">${fmtNum(g.totalEa)} แผ่น</p>
               </div>
-              <p class="text-xs text-slate-600 font-medium mt-0.5">${esc(it.description)}</p>
-              <p class="font-num text-[11px] text-slate-500 mt-0.5">
-                รับเข้า: <strong>${esc(fmtDateTH(it.dateReceive))}</strong> • ${fmtNum(it.pallet)} Pal • ${fmtNum(it.pack)} Pk • ${fmtNum(it.ea)} เศษ
-              </p>
-              ${it.note ? `<p class="text-[11px] text-slate-400"><i class="fa-regular fa-note-sticky mr-1"></i>${esc(it.note)}</p>` : ''}
+              <button type="button" onclick="toggleSlocGroupExpand('${escJs(g.matKey)}')"
+                class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-extrabold flex items-center gap-1">
+                <span>${isExpanded ? 'ซ่อน' : 'รายละเอียด'}</span>
+                <i class="fa-solid ${isExpanded ? 'fa-chevron-up' : 'fa-chevron-down'}"></i>
+              </button>
             </div>
           </div>
-          <div class="text-right font-num shrink-0">
-            <p class="font-extrabold text-sm text-emerald-700">${fmtTon(ton)} ตัน</p>
-            <p class="text-[11px] text-slate-500">${fmtNum(it.totalEa)} แผ่น</p>
-          </div>
         </div>
-        ${isPending ? `
-        <div class="flex items-center justify-end gap-1.5 pt-1.5 border-t border-slate-100">
-          <button type="button" onclick="openSlocEditModal('${escJs(it.slocId)}')" class="px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 font-bold text-[11px]">
-            <i class="fa-solid fa-pen-to-square mr-1"></i>แก้ไข
-          </button>
-          <button type="button" onclick="deleteSloc1001Item('${escJs(it.slocId)}')" class="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 font-bold text-[11px]">
-            <i class="fa-solid fa-trash-can mr-1"></i>ลบ
-          </button>
-        </div>` : `
-        <div class="flex items-center justify-between text-[10px] text-slate-400 pt-1.5 border-t border-slate-100 font-num">
-          <span>บันทึกโดย: ${esc(it.createdBy || '-')}</span>
-          <span>${st === 'CONFIRMED' ? `ยืนยันโดย: ${esc(it.confirmedBy || '-')} (${esc(it.confirmedAt || '')})` : `ยกเลิกโดย: ${esc(it.updatedBy || '-')}`}</span>
-        </div>`}
+
+        ${isExpanded ? `
+        <div class="bg-slate-50/90 border-t border-slate-200 px-3.5 py-2.5 space-y-2">
+          ${g.items.map((it, idx) => {
+            const isPending = it.status === 'PENDING';
+            const isChecked = selectedSet.has(it.slocId);
+            const subBadge = isPending
+              ? 'bg-amber-100 text-amber-800'
+              : it.status === 'CONFIRMED'
+                ? 'bg-emerald-100 text-emerald-800'
+                : 'bg-rose-100 text-rose-700';
+
+            return `
+              <div class="bg-white rounded-lg p-2.5 border border-slate-200 space-y-1.5">
+                <div class="flex items-start justify-between gap-2">
+                  <div class="flex items-start gap-2 min-w-0">
+                    ${isPending
+                      ? `<input type="checkbox" ${isChecked ? 'checked' : ''} onchange="toggleSlocSelect('${escJs(it.slocId)}', this.checked)" class="w-4 h-4 mt-0.5 accent-emerald-600 shrink-0 cursor-pointer" />`
+                      : ''
+                    }
+                    <div class="min-w-0 font-num text-[11px]">
+                      <div class="flex items-center gap-1.5 flex-wrap">
+                        <span class="font-extrabold text-slate-700">#${idx + 1}</span>
+                        <span class="text-[10px] font-bold px-1.5 py-0.5 rounded ${subBadge}">${esc(it.status)}</span>
+                        ${it.batchRef ? `<span class="text-slate-500">Ref: <strong>${esc(it.batchRef)}</strong></span>` : ''}
+                        <span class="text-slate-500">รับเข้า: <strong>${esc(fmtDateTH(it.dateReceive))}</strong></span>
+                      </div>
+                      <p class="text-slate-600 mt-0.5">
+                        ${fmtNum(it.pallet)} Pal • ${fmtNum(it.pack)} Pk • ${fmtNum(it.ea)} เศษ
+                        • โดย: ${esc(it.createdBy || '-')}
+                      </p>
+                      ${it.note ? `<p class="text-[10px] text-slate-400 font-sans"><i class="fa-regular fa-note-sticky mr-1"></i>${esc(it.note)}</p>` : ''}
+                    </div>
+                  </div>
+                  <div class="text-right font-num shrink-0">
+                    <p class="font-extrabold text-xs text-emerald-700">${fmtTon(it.weightTon)} ตัน</p>
+                    <p class="text-[10px] text-slate-500">${fmtNum(it.totalEa)} แผ่น</p>
+                  </div>
+                </div>
+                ${isPending ? `
+                <div class="flex items-center justify-end gap-1.5 pt-1 border-t border-slate-100">
+                  <button type="button" onclick="openSlocEditModal('${escJs(it.slocId)}')" class="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 font-bold text-[10px]">
+                    <i class="fa-solid fa-pen-to-square mr-1"></i>แก้ไข
+                  </button>
+                  <button type="button" onclick="deleteSloc1001Item('${escJs(it.slocId)}')" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 font-bold text-[10px]">
+                    <i class="fa-solid fa-trash-can mr-1"></i>ลบ
+                  </button>
+                </div>` : ''}
+              </div>`;
+          }).join('')}
+        </div>` : ''}
       </div>`;
   }).join('');
+
+  // ตั้งค่า indeterminate ให้ checkbox กลุ่มที่เลือกไว้บางรายการ
+  box.querySelectorAll('input[type="checkbox"][data-partial]').forEach(cb => {
+    cb.indeterminate = cb.dataset.partial === '1';
+  });
 }
 
 function updateSlocSelectUI(pendingRows) {
@@ -1280,7 +1423,22 @@ function updateSlocSelectUI(pendingRows) {
   const selAll = $('sloc-select-all');
   if (selAll) {
     selAll.checked = pendingRows.length > 0 && count === pendingRows.length;
+    selAll.indeterminate = count > 0 && count < pendingRows.length;
   }
+}
+
+function toggleSlocGroupSelect(matKey, checked) {
+  const groups = groupSlocByMaterial(getFilteredSloc1001());
+  const grp = groups.find(g => g.matKey === matKey);
+  if (!grp) return;
+
+  const set = new Set(state.slocSelectedIds || []);
+  grp.pendingIds.forEach(id => {
+    if (checked) set.add(id);
+    else set.delete(id);
+  });
+  state.slocSelectedIds = [...set];
+  renderSloc1001();
 }
 
 function toggleSlocSelect(slocId, checked) {
@@ -1292,6 +1450,7 @@ function toggleSlocSelect(slocId, checked) {
   }
   const pendingRows = getFilteredSloc1001().filter(x => String(x.status || '').toUpperCase() === 'PENDING');
   updateSlocSelectUI(pendingRows);
+  renderSloc1001();
 }
 
 function toggleSelectAllSloc(checked) {
