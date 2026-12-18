@@ -3,7 +3,7 @@
    Depends on: js/core.js
    Responsibilities: Barcode Camera Scanner, Material Selector & Cart,
                      Stock In + SLOC_1001 + Date History,
-                     Stock Balance (FIFO/Aging) + Adjust Out & History,
+                     Stock Balance (FIFO/Aging) + Full-Page Adjust Out & History,
                      Stock Out 3-Step Blind Verification (Truck + Upload Date)
    ========================================================================== */
 
@@ -238,7 +238,6 @@ function addToCart(mode) {
       note: ($('out-note')?.value || '').trim()
     });
 
-    // Reset previous blind result whenever cart changes
     state.outBlind.lastResult = null;
     state.outBlind.revealedOverride = false;
   }
@@ -919,7 +918,6 @@ function renderVerificationResult(v) {
       </button>
     </div>`;
 
-  // Override panel: only unlocked when user confirms after re-counting
   if (!state.outBlind.revealedOverride) {
     html += `
       <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-xs space-y-2">
@@ -1436,7 +1434,7 @@ async function confirmSelectedSloc1001() {
   });
 }
 
-/* ==================== BALANCE STOCK ADJUST / ISSUE OUT & REASONS ==================== */
+/* ==================== BALANCE STOCK ADJUST / ISSUE OUT (FULL PAGE) ==================== */
 
 function canAdjustStock() {
   const role = String(state?.session?.role || state?.user?.role || '').toUpperCase();
@@ -1445,16 +1443,24 @@ function canAdjustStock() {
 
 function setBalTab(tab) {
   $('bal-pane-lots')?.classList.toggle('hidden', tab !== 'lots');
+  $('bal-pane-adjust')?.classList.toggle('hidden', tab !== 'adjust');
   $('bal-pane-history')?.classList.toggle('hidden', tab !== 'history');
 
   if ($('bal-tab-lots')) {
-    $('bal-tab-lots').className = `py-2 rounded-lg ${tab === 'lots' ? 'bg-blue-600 text-white' : 'text-slate-600 hover:bg-slate-50'}`;
+    $('bal-tab-lots').className = `py-2 px-1 rounded-lg truncate ${tab === 'lots' ? 'bg-blue-600 text-white' : 'text-slate-600 hover:bg-slate-50'}`;
+  }
+  if ($('bal-tab-adjust')) {
+    $('bal-tab-adjust').className = `py-2 px-1 rounded-lg truncate ${tab === 'adjust' ? 'bg-rose-600 text-white' : 'text-slate-600 hover:bg-slate-50'}`;
   }
   if ($('bal-tab-history')) {
-    $('bal-tab-history').className = `py-2 rounded-lg ${tab === 'history' ? 'bg-rose-600 text-white' : 'text-slate-600 hover:bg-slate-50'}`;
+    $('bal-tab-history').className = `py-2 px-1 rounded-lg truncate ${tab === 'history' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-50'}`;
   }
   if ($('bal-open-adjust-btn')) {
-    $('bal-open-adjust-btn').classList.toggle('hidden', !canAdjustStock());
+    $('bal-open-adjust-btn').classList.toggle('hidden', !canAdjustStock() || tab === 'adjust');
+  }
+  if (tab === 'adjust') {
+    renderAdjustReasonsSelect();
+    onSelectAdjustLot();
   }
   if (tab === 'history') renderAdjustHistory();
 }
@@ -1476,9 +1482,11 @@ function getAdjustReasonsList() {
 function renderAdjustReasonsSelect() {
   const sel = $('adj-reason');
   if (!sel) return;
+  const prev = sel.value;
   const list = getAdjustReasonsList();
   sel.innerHTML = `<option value="">-- เลือกเหตุผลการเบิก / ตัดสต็อก --</option>` +
     list.map(r => `<option value="${esc(r.text)}">${esc(r.text)}</option>`).join('');
+  if (prev && list.some(r => r.text === prev)) sel.value = prev;
 }
 
 function renderAdjustReasonsAdmin() {
@@ -1556,11 +1564,13 @@ function openAdjustModal(presetLotId = '') {
   renderAdjustReasonsSelect();
   populateAdjustLots(presetLotId);
   onSelectAdjustLot();
-  $('adjust-modal')?.classList.remove('hidden');
+  setBalTab('adjust');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
 function closeAdjustModal() {
-  $('adjust-modal')?.classList.add('hidden');
+  setBalTab('lots');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
 function populateAdjustLots(presetLotId = '') {
