@@ -1,6 +1,6 @@
 /* ==========================================================================
    Smart Warehouse v3.0.0 — Core Module (Production Only)
-   Paired with: Code.gs v4.1 (Google Apps Script)
+   Paired with: Code.gs v4.3 (Google Apps Script)
    Responsibilities: Config, RBAC 5 Roles, Safe Storage, Network/API,
                      Auth/Session, Date DD-MM-YYYY Utilities, Shell & Routing
    ========================================================================== */
@@ -77,9 +77,10 @@ const ROLE_CONFIG = {
     badgeClass: 'bg-emerald-100 text-emerald-700',
     dotClass: 'bg-emerald-400',
     defaultView: 'stock-in',
-    views: ['home', 'stock-in', 'settings'],
+    views: ['home', 'stock-in', 'balance', 'settings'],
     nav: [
       { view: 'stock-in', icon: 'fa-box-open', label: 'รับเข้าสินค้า' },
+      { view: 'balance', icon: 'fa-boxes-stacked', label: 'Balance' },
       { view: 'settings', icon: 'fa-gear', label: 'บัญชี' }
     ]
   },
@@ -139,6 +140,9 @@ const state = {
   transactions: [],
   ldPlans: [],
   pendingTrips: [],
+  slocItems: [],
+  slocSelectedIds: [],
+  adjustReasons: [],
   users: [],
   dbStats: null,
 
@@ -456,6 +460,8 @@ function applyServerPayload(res) {
   if (Array.isArray(res.transactions)) state.transactions = res.transactions;
   if (Array.isArray(res.ldPlans)) state.ldPlans = res.ldPlans;
   if (Array.isArray(res.pendingTrips)) state.pendingTrips = res.pendingTrips;
+  if (Array.isArray(res.slocItems)) state.slocItems = res.slocItems;
+  if (Array.isArray(res.adjustReasons)) state.adjustReasons = res.adjustReasons;
   if (Array.isArray(res.users)) state.users = res.users;
   if (res.dbStats) state.dbStats = res.dbStats;
   state.lastSync = nowTimeStr();
@@ -521,7 +527,7 @@ async function handleLoginSubmit(e) {
   const password = $('login-pass')?.value || '';
 
   if (!state.apiUrl) {
-    showToast('กรุณาตั้งค่าลิงก์ Google Sheets (Code.gs v4.1) ก่อนเข้าสู่ระบบ', 'warn');
+    showToast('กรุณาตั้งค่าลิงก์ Google Sheets (Code.gs v4.3) ก่อนเข้าสู่ระบบ', 'warn');
     openApiModal();
     return;
   }
@@ -647,19 +653,29 @@ function refreshAllViews() {
   if (state.view === 'dashboard' && typeof renderDashboard === 'function') renderDashboard();
   if (state.view === 'stock-in') {
     if (typeof renderCart === 'function') renderCart('in');
+    if (typeof updateSloc1001Badge === 'function') updateSloc1001Badge();
+    if (state.stockInTab === 'sloc' && typeof renderSloc1001 === 'function') renderSloc1001();
     if (state.stockInTab === 'history' && typeof renderStockInHistory === 'function') renderStockInHistory();
   }
   if (state.view === 'stock-out') {
     if (typeof renderCart === 'function') renderCart('out');
     if (typeof renderOutTripOptions === 'function') renderOutTripOptions();
   }
-  if (state.view === 'balance' && typeof renderBalance === 'function') renderBalance();
+  if (state.view === 'balance') {
+    if (typeof renderBalance === 'function') renderBalance();
+    if (typeof renderAdjustHistory === 'function') renderAdjustHistory();
+    if ($('bal-open-adjust-btn') && typeof canAdjustStock === 'function') {
+      $('bal-open-adjust-btn').classList.toggle('hidden', !canAdjustStock());
+    }
+  }
   if (state.view === 'logistic' && typeof renderLogistic === 'function') renderLogistic();
   if (state.view === 'report' && typeof renderReport === 'function') renderReport();
   if (state.view === 'master' && typeof renderMaster === 'function') renderMaster();
   if (state.view === 'settings') {
     if (typeof renderUsers === 'function') renderUsers();
+    if (typeof renderAdjustReasonsAdmin === 'function') renderAdjustReasonsAdmin();
     if (typeof renderBackupStats === 'function') renderBackupStats();
+    if (typeof renderSettingsQr === 'function') renderSettingsQr();
   }
 }
 
@@ -670,6 +686,7 @@ function logout(silent = false) {
   state.cartOut = [];
   state.selectedIn = null;
   state.selectedOut = null;
+  state.slocSelectedIds = [];
   if (typeof resetOutBlindState === 'function') resetOutBlindState();
   $('ld-import-alert')?.classList.add('hidden');
   $('app-shell')?.classList.add('hidden');
@@ -786,6 +803,7 @@ function initApp() {
 }
 
 document.addEventListener('DOMContentLoaded', initApp);
+
 /* ==================== SETTINGS QR CODE SHARE ==================== */
 function getShareableAppUrl() {
   return window.location.origin + window.location.pathname;
