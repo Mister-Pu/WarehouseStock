@@ -2,7 +2,8 @@
    Smart Warehouse v3.0.0 — Stock Operations Module (Production Only)
    Depends on: js/core.js
    Responsibilities: Barcode Camera Scanner, Material Selector & Cart,
-                     Stock In + Date History, Stock Balance (FIFO/Aging),
+                     Stock In + SLOC_1001 + Date History,
+                     Stock Balance (FIFO/Aging) + Adjust Out & History,
                      Stock Out 3-Step Blind Verification (Truck + Upload Date)
    ========================================================================== */
 
@@ -70,7 +71,7 @@ function handleBarcodeScanned(code) {
 }
 
 /* ==================== SHARED MATERIAL SELECTOR & CART ==================== */
-function renderMaterialSuggest(mode) {
+function renderMaterialSuggest(mode, showAll = false) {
   const input = $(`${mode}-search`);
   const box = $(`${mode}-suggest`);
   if (!input || !box) return;
@@ -92,11 +93,14 @@ function renderMaterialSuggest(mode) {
     const hay = `${m.material || ''} ${m.barcode || ''} ${m.description || ''} ${m.dimension || ''}`.toLowerCase();
     return terms.every(t => hay.includes(t));
   });
-  const hits = allMatches.slice(0, 15);
+
+  const limit = 15;
+  const hits = showAll ? allMatches : allMatches.slice(0, limit);
+  const remain = allMatches.length - hits.length;
 
   if (countEl) {
-    countEl.textContent = allMatches.length > 15
-      ? `พบ ${allMatches.length} รายการ (แสดง 15)`
+    countEl.textContent = remain > 0
+      ? `พบ ${allMatches.length} รายการ (แสดง ${hits.length})`
       : `พบ ${allMatches.length} รายการ`;
     countEl.classList.remove('hidden');
   }
@@ -104,7 +108,7 @@ function renderMaterialSuggest(mode) {
   if (!hits.length) {
     box.innerHTML = `<div class="p-3 text-xs text-slate-400 text-center">ไม่พบสินค้าที่ตรงกับ "${esc(q)}"</div>`;
   } else {
-    box.innerHTML = hits.map(m => `
+    let html = hits.map(m => `
       <button type="button" onclick="selectMaterial('${escJs(mode)}','${escJs(m.material)}')" class="w-full text-left px-3 py-2.5 hover:bg-slate-50 flex items-center justify-between gap-2">
         <div class="min-w-0">
           <p class="font-num font-extrabold text-xs text-slate-800">${esc(m.material)} <span class="text-slate-400 font-normal">• ${esc(m.barcode || '-')}</span></p>
@@ -112,6 +116,16 @@ function renderMaterialSuggest(mode) {
         </div>
         <span class="font-num text-[10px] font-bold text-sky-700 shrink-0">${fmtNum(m.eaPerPallet || 0)}/Pal</span>
       </button>`).join('');
+
+    if (remain > 0) {
+      html += `
+        <button type="button" onclick="renderMaterialSuggest('${escJs(mode)}', true)"
+          class="w-full py-2.5 text-center text-xs font-extrabold text-sky-700 bg-sky-50 hover:bg-sky-100 border-t border-sky-200 transition">
+          <i class="fa-solid fa-chevron-down mr-1"></i>แสดงทั้งหมด (เหลืออีก ${remain} รายการ)
+        </button>`;
+    }
+
+    box.innerHTML = html;
   }
   box.classList.remove('hidden');
 }
@@ -178,7 +192,7 @@ function updateUnitPreview(mode) {
 
 function addToCart(mode) {
   const m = mode === 'in' ? state.selectedIn : state.selectedOut;
-  if (!m) return showToast('กรุณาเลือกสินค้าก่อนเพิ่มลงตะกร้า', 'warn');
+  if (!m) return showToast('กรุณาเลือกสินค้าก่อนเพิ่มรายการ', 'warn');
 
   const u = updateUnitPreview(mode);
   if (u.totalEa <= 0) return showToast('กรุณากรอกจำนวนสินค้ามากกว่า 0', 'warn');
@@ -234,7 +248,12 @@ function addToCart(mode) {
   if ($(`${mode}-ea`)) $(`${mode}-ea`).value = 0;
   updateUnitPreview(mode);
   renderCart(mode);
-  showToast(`เพิ่ม ${m.material} (${fmtNum(u.totalEa)} แผ่น) ลงตะกร้าแล้ว`, 'success');
+  showToast(
+    mode === 'out'
+      ? `เพิ่ม ${m.material} (${fmtNum(u.totalEa)} แผ่น) ขึ้นรถแล้ว`
+      : `เพิ่ม ${m.material} (${fmtNum(u.totalEa)} แผ่น) ลงตะกร้าแล้ว`,
+    'success'
+  );
 }
 
 function removeCartItem(mode, id) {
@@ -604,8 +623,11 @@ function renderBalance() {
         <div class="space-y-1 pt-1.5 border-t border-slate-100">
           ${sortedLots.map(l => `
             <div class="flex items-center justify-between text-[11px] font-num bg-slate-50 rounded-lg px-2.5 py-1.5 gap-2">
-              <span class="text-slate-600 truncate">รับเข้า <strong>${esc(fmtDateTH(l.dateReceive))}</strong> (${l.age} วัน) • <span class="text-slate-400">${esc(l.lotId)}</span></span>
-              <span class="font-bold shrink-0 ${l.qtyBalance < 0 ? 'text-rose-600' : 'text-slate-800'}">${fmtTon(l.ton)} ตัน (${fmtNum(l.qtyBalance)})</span>
+              <span class="text-slate-600 truncate">ผลิต/รับเข้า <strong>${esc(fmtDateTH(l.dateReceive))}</strong> (${l.age} วัน)</span>
+              <div class="flex items-center gap-2 shrink-0">
+                <span class="font-bold ${l.qtyBalance < 0 ? 'text-rose-600' : 'text-slate-800'}">${fmtTon(l.ton)} ตัน (${fmtNum(l.qtyBalance)})</span>
+                ${canAdjustStock() ? `<button type="button" onclick="openAdjustModal('${escJs(l.lotId)}')" class="px-2 py-0.5 rounded bg-rose-100 hover:bg-rose-200 text-rose-700 font-extrabold text-[10px]">เบิก</button>` : ''}
+              </div>
             </div>`).join('')}
         </div>
       </div>`;
@@ -978,7 +1000,7 @@ async function submitVerifiedStockOut(isOverride) {
 }
 
 function openUnverifiedOutModal() {
-  if (!state.cartOut.length) return showToast('กรุณาเพิ่มสินค้าลงตะกร้าก่อน', 'warn');
+  if (!state.cartOut.length) return showToast('กรุณาเพิ่มสินค้าขึ้นรถก่อน', 'warn');
   if ($('unv-customer')) $('unv-customer').value = $('out-customer')?.value || '';
   if ($('unv-reason')) $('unv-reason').value = '';
   $('unverified-modal')?.classList.remove('hidden');
@@ -1068,7 +1090,6 @@ async function executeBatchStockOut(opts) {
 
 /* ==================== SMART NUMBER INPUT (CLEAR 0 ON FOCUS) ==================== */
 (function setupSmartNumberInputs() {
-  // กดเข้าช่อง: ถ้าเป็น 0 ให้เคลียร์ว่างพร้อมพิมพ์ทันที (ถ้าเป็นเลขอื่นให้คลุมดำเพื่อพิมพ์ทับได้)
   document.addEventListener('focusin', e => {
     const el = e.target;
     if (!el || el.tagName !== 'INPUT' || el.type !== 'number') return;
@@ -1080,7 +1101,6 @@ async function executeBatchStockOut(opts) {
     }
   });
 
-  // ระหว่างพิมพ์: กันเลข 0 นำหน้าเกินมา (เช่น 02 -> 2)
   document.addEventListener('input', e => {
     const el = e.target;
     if (!el || el.tagName !== 'INPUT' || el.type !== 'number') return;
@@ -1089,7 +1109,6 @@ async function executeBatchStockOut(opts) {
     }
   });
 
-  // กดออกจากช่อง: ถ้าไม่ได้กรอกอะไรให้คืนค่าเป็น 0 และอัปเดตยอดคำนวณอัตโนมัติ
   document.addEventListener('focusout', e => {
     const el = e.target;
     if (!el || el.tagName !== 'INPUT' || el.type !== 'number') return;
@@ -1099,6 +1118,10 @@ async function executeBatchStockOut(opts) {
         updateUnitPreview('in');
       } else if (/^out-(pal|pack|ea)$/.test(el.id) && typeof updateUnitPreview === 'function') {
         updateUnitPreview('out');
+      } else if (/^adj-(pal|pack|ea)$/.test(el.id) && typeof updateAdjustPreview === 'function') {
+        updateAdjustPreview();
+      } else if (/^sloc-edit-(pal|pack|ea)$/.test(el.id) && typeof updateSlocEditPreview === 'function') {
+        updateSlocEditPreview();
       }
     }
   });
@@ -1110,34 +1133,29 @@ function clearSearchInput(mode) {
   const input = document.getElementById(isOut ? 'out-search' : 'in-search');
   if (!input) return;
 
-  // 1. ล้างข้อความในช่องค้นหา และสั่งอัปเดตรายการแนะนำ
   input.value = '';
   input.dispatchEvent(new Event('input', { bubbles: true }));
 
-  // 2. ซ่อนป้ายแสดงจำนวนที่พบ (ถ้ามี)
   const countEl = document.getElementById(isOut ? 'out-search-count' : 'in-search-count');
   if (countEl) {
     countEl.textContent = '';
     countEl.classList.add('hidden');
   }
 
-  // 3. ซ่อนกล่องรายละเอียดสินค้าที่เลือกค้างไว้ (อ้างอิง id จริงใน index.html)
   const infoCard = document.getElementById(isOut ? 'out-selected-box' : 'in-selected-box');
   if (infoCard) infoCard.classList.add('hidden');
 
-  // 4. ซ่อนรายการ Suggest dropdown (ถ้าเปิดค้างอยู่)
   const suggestBox = document.getElementById(isOut ? 'out-suggest' : 'in-suggest');
   if (suggestBox) suggestBox.classList.add('hidden');
 
-  // 5. รีเซ็ตตัวแปรสินค้าที่เลือกใน state
   if (typeof state !== 'undefined') {
     if (isOut) state.selectedOut = null;
     else state.selectedIn = null;
   }
 
-  // 6. โฟกัสกลับไปที่ช่องค้นหา เพื่อให้พิมพ์รหัส Material ใหม่ได้ทันที
   input.focus();
 }
+
 /* ==================== SLOC_1001 STAGING MODULE ==================== */
 if (typeof state !== 'undefined' && !Array.isArray(state.slocSelectedIds)) {
   state.slocSelectedIds = [];
@@ -1180,11 +1198,9 @@ function renderSloc1001() {
   const rows = getFilteredSloc1001();
   const pendingRows = rows.filter(x => String(x.status || '').toUpperCase() === 'PENDING');
 
-  // Cleanup selection that is no longer pending
   const pendingIdSet = new Set(pendingRows.map(x => x.slocId));
   state.slocSelectedIds = (state.slocSelectedIds || []).filter(id => pendingIdSet.has(id));
 
-  // Summary KPIs
   const sumPal = rows.reduce((s, r) => s + parseN(r.pallet), 0);
   const sumPack = rows.reduce((s, r) => s + parseN(r.pack), 0);
   const sumEa = rows.reduce((s, r) => s + parseN(r.totalEa), 0);
@@ -1418,4 +1434,342 @@ async function confirmSelectedSloc1001() {
       setLoading(false);
     }
   });
+}
+
+/* ==================== BALANCE STOCK ADJUST / ISSUE OUT & REASONS ==================== */
+
+function canAdjustStock() {
+  const role = String(state?.session?.role || state?.user?.role || '').toUpperCase();
+  return role === 'ADMIN' || role === 'STOCK_IN';
+}
+
+function setBalTab(tab) {
+  $('bal-pane-lots')?.classList.toggle('hidden', tab !== 'lots');
+  $('bal-pane-history')?.classList.toggle('hidden', tab !== 'history');
+
+  if ($('bal-tab-lots')) {
+    $('bal-tab-lots').className = `py-2 rounded-lg ${tab === 'lots' ? 'bg-blue-600 text-white' : 'text-slate-600 hover:bg-slate-50'}`;
+  }
+  if ($('bal-tab-history')) {
+    $('bal-tab-history').className = `py-2 rounded-lg ${tab === 'history' ? 'bg-rose-600 text-white' : 'text-slate-600 hover:bg-slate-50'}`;
+  }
+  if ($('bal-open-adjust-btn')) {
+    $('bal-open-adjust-btn').classList.toggle('hidden', !canAdjustStock());
+  }
+  if (tab === 'history') renderAdjustHistory();
+}
+
+function getAdjustReasonsList() {
+  if (Array.isArray(state?.adjustReasons) && state.adjustReasons.length) {
+    return state.adjustReasons;
+  }
+  return [
+    { reasonId: 'RSN-1', text: 'การตัด Scrap รายวัน' },
+    { reasonId: 'RSN-2', text: 'การตัด CN' },
+    { reasonId: 'RSN-3', text: 'การส่งคืนสินค้ากลับ Finishing' },
+    { reasonId: 'RSN-4', text: 'การเบิกสินค้าเพื่อทดลอง' },
+    { reasonId: 'RSN-5', text: 'การเบิกสินค้าเพื่อทำไม้ตัวอย่าง' },
+    { reasonId: 'RSN-6', text: 'การเบิกสินค้าเพื่อติดตั้งบูธ' }
+  ];
+}
+
+function renderAdjustReasonsSelect() {
+  const sel = $('adj-reason');
+  if (!sel) return;
+  const list = getAdjustReasonsList();
+  sel.innerHTML = `<option value="">-- เลือกเหตุผลการเบิก / ตัดสต็อก --</option>` +
+    list.map(r => `<option value="${esc(r.text)}">${esc(r.text)}</option>`).join('');
+}
+
+function renderAdjustReasonsAdmin() {
+  const box = $('adjust-reasons-list');
+  if (!box) return;
+  const list = getAdjustReasonsList();
+  if (!list.length) {
+    box.innerHTML = `<p class="text-slate-400 text-center py-2">ยังไม่มีหัวข้อเหตุผล</p>`;
+    return;
+  }
+  box.innerHTML = list.map(r => `
+    <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-slate-50 border border-slate-200">
+      <span class="font-bold text-slate-700">${esc(r.text)}</span>
+      <button type="button" onclick="deleteAdjustReasonItem('${escJs(r.reasonId)}')" class="w-7 h-7 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-600">
+        <i class="fa-solid fa-trash-can text-[11px]"></i>
+      </button>
+    </div>`).join('');
+}
+
+async function addAdjustReasonItem() {
+  const inp = $('new-adjust-reason-input');
+  const txt = (inp?.value || '').trim();
+  if (!txt) return showToast('กรุณาพิมพ์หัวข้อเหตุผลใหม่', 'warn');
+
+  return withActionLock('addAdjReason', async () => {
+    setLoading(true, 'กำลังเพิ่มหัวข้อเหตุผล...');
+    try {
+      const res = await apiPost({ action: 'addAdjustReason', auth: getAuthPayload(), text: txt });
+      if (res.status !== 'ok') throw new Error(res.message || 'เพิ่มเหตุผลไม่สำเร็จ');
+      applyServerPayload(res);
+      if (Array.isArray(res.adjustReasons)) state.adjustReasons = res.adjustReasons;
+      if (inp) inp.value = '';
+      renderAdjustReasonsAdmin();
+      renderAdjustReasonsSelect();
+      showToast('เพิ่มหัวข้อเหตุผลเรียบร้อย', 'success');
+    } catch (err) {
+      showToast(err.message || 'เพิ่มเหตุผลไม่สำเร็จ', 'error');
+    } finally {
+      setLoading(false);
+    }
+  });
+}
+
+async function deleteAdjustReasonItem(reasonId) {
+  const ok = await showConfirm('ยืนยันลบหัวข้อเหตุผลนี้ใช่หรือไม่?', 'ลบหัวข้อเหตุผล');
+  if (!ok) return;
+
+  return withActionLock('delAdjReason', async () => {
+    setLoading(true, 'กำลังลบหัวข้อเหตุผล...');
+    try {
+      const res = await apiPost({ action: 'deleteAdjustReason', auth: getAuthPayload(), reasonId });
+      if (res.status !== 'ok') throw new Error(res.message || 'ลบเหตุผลไม่สำเร็จ');
+      applyServerPayload(res);
+      if (Array.isArray(res.adjustReasons)) state.adjustReasons = res.adjustReasons;
+      renderAdjustReasonsAdmin();
+      renderAdjustReasonsSelect();
+      showToast('ลบหัวข้อเหตุผลแล้ว', 'success');
+    } catch (err) {
+      showToast(err.message || 'ลบเหตุผลไม่สำเร็จ', 'error');
+    } finally {
+      setLoading(false);
+    }
+  });
+}
+
+function openAdjustModal(presetLotId = '') {
+  if (!canAdjustStock()) return showToast('สิทธิ์ของคุณไม่สามารถเบิก/ตัดสต็อกได้', 'error');
+  if ($('adj-date-issue')) $('adj-date-issue').value = todayStr();
+  if ($('adj-filter-date')) $('adj-filter-date').value = '';
+  if ($('adj-mat-search')) $('adj-mat-search').value = '';
+  if ($('adj-pal')) $('adj-pal').value = 0;
+  if ($('adj-pack')) $('adj-pack').value = 0;
+  if ($('adj-ea')) $('adj-ea').value = 0;
+  if ($('adj-note-detail')) $('adj-note-detail').value = '';
+  renderAdjustReasonsSelect();
+  populateAdjustLots(presetLotId);
+  onSelectAdjustLot();
+  $('adjust-modal')?.classList.remove('hidden');
+}
+
+function closeAdjustModal() {
+  $('adjust-modal')?.classList.add('hidden');
+}
+
+function populateAdjustLots(presetLotId = '') {
+  const sel = $('adj-lot-select');
+  if (!sel) return;
+  const fDate = ($('adj-filter-date')?.value || '').trim();
+  const q = ($('adj-mat-search')?.value || '').trim().toLowerCase();
+
+  let lots = (state.lots || []).slice();
+  if (fDate) {
+    lots = lots.filter(l => normalizeClientDate(l.dateReceive) === fDate);
+  }
+  if (q) {
+    const terms = q.split(/\s+/).filter(Boolean);
+    lots = lots.filter(l => {
+      const hay = `${l.material || ''} ${l.barcode || ''} ${l.description || ''} ${l.lotId || ''}`.toLowerCase();
+      return terms.every(t => hay.includes(t));
+    });
+  }
+  lots.sort((a, b) => String(a.dateReceive || '').localeCompare(String(b.dateReceive || '')));
+
+  if (!lots.length) {
+    sel.innerHTML = `<option value="">-- ไม่พบล็อตสินค้าที่ตรงกับเงื่อนไข --</option>`;
+  } else {
+    sel.innerHTML = lots.map(l => {
+      const ton = calcTons(l.material, l.qtyBalance);
+      return `<option value="${esc(l.lotId)}">${esc(l.material)} • ผลิต ${esc(fmtDateTH(l.dateReceive))} • เหลือ ${fmtNum(l.qtyBalance)} แผ่น (${fmtTon(ton)} ตัน)</option>`;
+    }).join('');
+  }
+  if (presetLotId && lots.some(l => l.lotId === presetLotId)) {
+    sel.value = presetLotId;
+  }
+  onSelectAdjustLot();
+}
+
+function onSelectAdjustLot() {
+  const lotId = $('adj-lot-select')?.value || '';
+  const lot = (state.lots || []).find(l => l.lotId === lotId);
+  const infoBox = $('adj-lot-info');
+  if (!lot) {
+    infoBox?.classList.add('hidden');
+    updateAdjustPreview();
+    return;
+  }
+  infoBox?.classList.remove('hidden');
+  if ($('adj-info-mat')) $('adj-info-mat').textContent = lot.material;
+  if ($('adj-info-bal')) $('adj-info-bal').textContent = `คงเหลือ ${fmtNum(lot.qtyBalance)} แผ่น (${fmtTon(calcTons(lot.material, lot.qtyBalance))} ตัน)`;
+  if ($('adj-info-desc')) $('adj-info-desc').textContent = lot.description || '';
+  if ($('adj-info-date')) $('adj-info-date').textContent = `วันที่ผลิต/รับเข้า: ${fmtDateTH(lot.dateReceive)} • Lot: ${lot.lotId}`;
+  updateAdjustPreview();
+}
+
+function updateAdjustPreview() {
+  const lotId = $('adj-lot-select')?.value || '';
+  const lot = (state.lots || []).find(l => l.lotId === lotId);
+  const m = lot ? getMasterByMat(lot.material) : null;
+  const pal = Math.max(0, parseN($('adj-pal')?.value));
+  const pack = Math.max(0, parseN($('adj-pack')?.value));
+  const ea = Math.max(0, parseN($('adj-ea')?.value));
+
+  const totalEa = m
+    ? Math.round((pal * parseN(m.eaPerPallet)) + (pack * parseN(m.eaPerPack)) + ea)
+    : Math.round(ea);
+  const ton = m ? (totalEa * parseN(m.weight)) / 1000 : 0;
+
+  if ($('adj-preview')) $('adj-preview').textContent = `${fmtNum(totalEa)} แผ่น (${fmtTon(ton)} ตัน)`;
+  const isNeg = lot ? (totalEa > parseN(lot.qtyBalance)) : false;
+  $('adj-neg-warning')?.classList.toggle('hidden', !isNeg);
+  $('adj-detail-req')?.classList.toggle('hidden', !isNeg);
+  return { lot, m, pal, pack, ea, totalEa, ton, isNeg };
+}
+
+async function submitAdjustStockOut(e) {
+  e.preventDefault();
+  const u = updateAdjustPreview();
+  if (!u.lot) return showToast('กรุณาเลือกล็อตสินค้าก่อน', 'warn');
+  if (u.totalEa <= 0) return showToast('กรุณากรอกจำนวนเบิกมากกว่า 0', 'warn');
+
+  const reason = ($('adj-reason')?.value || '').trim();
+  const noteDetail = ($('adj-note-detail')?.value || '').trim();
+  const dateIssue = $('adj-date-issue')?.value || todayStr();
+
+  if (!reason) return showToast('กรุณาเลือกเหตุผลในการเบิก/ตัดสต็อก', 'warn');
+  if (u.isNeg && !noteDetail) {
+    return showToast('ยอดเกินคงเหลือ (ตัดติดลบ) กรุณากรอกรายละเอียดเหตุผลเพิ่มเติม', 'warn');
+  }
+
+  const msg = u.isNeg
+    ? `⚠️ แจ้งเตือนสต็อกติดลบ! คงเหลือ ${fmtNum(u.lot.qtyBalance)} แต่เบิก ${fmtNum(u.totalEa)} แผ่น\nเหตุผล: ${reason}\nยืนยันดำเนินการต่อหรือไม่?`
+    : `ยืนยันเบิก/ตัดสต็อก ${u.lot.material} จำนวน ${fmtNum(u.totalEa)} แผ่น (${fmtTon(u.ton)} ตัน)\nเหตุผล: ${reason} ใช่หรือไม่?`;
+
+  const ok = await showConfirm(msg, u.isNeg ? 'ยืนยันตัดสต็อก (ติดลบ)' : 'ยืนยันเบิก/ตัดสต็อก');
+  if (!ok) return;
+
+  return withActionLock('adjustStockOut', async () => {
+    setLoading(true, 'กำลังบันทึกการเบิก/ตัดสต็อก...');
+    try {
+      const res = await apiPost({
+        action: 'adjustStockOut',
+        auth: getAuthPayload(),
+        lotId: u.lot.lotId,
+        material: u.lot.material,
+        barcode: u.lot.barcode || '',
+        description: u.lot.description || '',
+        dateReceive: u.lot.dateReceive,
+        dateIssue,
+        agingDays: diffDays(u.lot.dateReceive, dateIssue),
+        pallet: u.pal,
+        pack: u.pack,
+        ea: u.ea,
+        totalEa: u.totalEa,
+        reason,
+        noteDetail
+      });
+      if (res.status !== 'ok') throw new Error(res.message || 'บันทึกการเบิกไม่สำเร็จ');
+
+      applyServerPayload(res);
+      if (Array.isArray(res.lots)) state.lots = res.lots;
+      if (Array.isArray(res.transactions)) state.transactions = res.transactions;
+      closeAdjustModal();
+      renderBalance();
+      renderAdjustHistory();
+      if (typeof renderDashboard === 'function') renderDashboard();
+      showToast(`เบิก/ตัดสต็อกสำเร็จ (${u.lot.material} -${fmtNum(u.totalEa)} แผ่น)`, 'success');
+    } catch (err) {
+      showToast(err.message || 'บันทึกการเบิกไม่สำเร็จ', 'error');
+    } finally {
+      setLoading(false);
+    }
+  });
+}
+
+function getFilteredAdjustHistory() {
+  const from = $('adj-hist-from')?.value || '';
+  const to = $('adj-hist-to')?.value || '';
+  const terms = ($('adj-hist-search')?.value || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
+
+  return (state.transactions || []).filter(t => {
+    if (String(t.type || '').toUpperCase() !== 'ADJUST_OUT') return false;
+    const dt = normalizeClientDate(t.dateIssue || String(t.timestamp || '').slice(0, 10));
+    if (from && dt && dt < from) return false;
+    if (to && dt && dt > to) return false;
+    if (terms.length) {
+      const hay = `${t.material || ''} ${t.description || ''} ${t.customer || ''} ${t.note || ''} ${t.operator || ''} ${fmtDateTH(dt)}`.toLowerCase();
+      if (!terms.every(x => hay.includes(x))) return false;
+    }
+    return true;
+  });
+}
+
+function renderAdjustHistory() {
+  const rows = getFilteredAdjustHistory();
+  const totEa = rows.reduce((s, r) => s + parseN(r.totalEa), 0);
+  const totTon = rows.reduce((s, r) => s + calcTons(r.material, r.totalEa), 0);
+
+  if ($('adj-hist-summary')) {
+    $('adj-hist-summary').innerHTML = `
+      <span class="font-bold text-rose-800">พบ ${fmtNum(rows.length)} รายการเบิก/ตัด</span>
+      <span class="font-extrabold text-rose-700">-${fmtTon(totTon)} ตัน (${fmtNum(totEa)} แผ่น)</span>`;
+  }
+
+  const box = $('adj-hist-list');
+  if (!box) return;
+  if (!rows.length) {
+    box.innerHTML = `<div class="bg-white rounded-xl p-8 text-center text-xs text-slate-400 border border-slate-200">ไม่พบประวัติการเบิก/ตัดสต็อกในช่วงวันที่ที่เลือก</div>`;
+    return;
+  }
+
+  box.innerHTML = rows.slice(0, 200).map(tx => `
+    <div class="bg-white rounded-xl p-3.5 border border-slate-200 shadow-xs space-y-1">
+      <div class="flex items-center justify-between gap-2 font-num">
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <span class="text-[11px] font-extrabold px-2 py-0.5 rounded bg-rose-100 text-rose-800">เบิก • ${esc(tx.material)}</span>
+          ${tx.negativeFlag === 'YES' ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-600 text-white">ติดลบ</span>` : ''}
+        </div>
+        <span class="font-extrabold text-xs text-rose-700">-${fmtTon(calcTons(tx.material, tx.totalEa))} ตัน (${fmtNum(tx.totalEa)} แผ่น)</span>
+      </div>
+      <p class="text-xs text-slate-700 font-medium">${esc(tx.description)}</p>
+      <p class="text-xs font-bold text-amber-800"><i class="fa-solid fa-tag mr-1"></i>${esc(tx.customer || tx.note || '-')}</p>
+      <div class="flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-slate-500 font-num">
+        <span>เบิกวันที่: <strong>${esc(fmtDateTH(tx.dateIssue))}</strong></span>
+        <span>วันผลิต: <strong>${esc(fmtDateTH(tx.dateReceive))}</strong></span>
+        <span>${fmtNum(tx.pallet)} Pal • ${fmtNum(tx.pack)} Pk • ${fmtNum(tx.ea)} เศษ</span>
+        <span>โดย: ${esc(tx.operator || '-')}</span>
+      </div>
+      ${tx.ldVarianceReason ? `<p class="text-[11px] text-slate-500"><i class="fa-regular fa-note-sticky mr-1"></i>${esc(tx.ldVarianceReason)}</p>` : ''}
+    </div>`).join('');
+}
+
+function exportAdjustHistoryExcel() {
+  if (typeof XLSX === 'undefined') return showToast('ไม่พบไลบรารี Excel (SheetJS)', 'warn');
+  const rows = getFilteredAdjustHistory().map(t => ({
+    'Tx_ID': t.txId || '',
+    'วันที่เบิกออก': fmtDateTH(t.dateIssue),
+    'วันที่ผลิต/รับเข้า': fmtDateTH(t.dateReceive),
+    'Material': t.material || '',
+    'รายละเอียดสินค้า': t.description || '',
+    'Pallet': parseN(t.pallet),
+    'Pack': parseN(t.pack),
+    'เศษ(แผ่น)': parseN(t.ea),
+    'รวม(แผ่น)': parseN(t.totalEa),
+    'น้ำหนัก(ตัน)': Number(calcTons(t.material, t.totalEa).toFixed(3)),
+    'เหตุผล': t.customer || '',
+    'รายละเอียดเพิ่มเติม': t.ldVarianceReason || t.note || '',
+    'ตัดติดลบ': t.negativeFlag || 'NO',
+    'ผู้ทำรายการ': t.operator || ''
+  }));
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows.length ? rows : [{ 'หมายเหตุ': 'ไม่มีข้อมูล' }]), 'Adjust_Out_History');
+  XLSX.writeFile(wb, `Stock_Adjust_History_${fmtDateTH(todayStr())}.xlsx`);
+  showToast('ส่งออกประวัติเบิก/ตัดสต็อกเป็น Excel เรียบร้อย', 'success');
 }
