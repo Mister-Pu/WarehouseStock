@@ -669,30 +669,74 @@
       </section>
 
       <!-- ==================== VIEW 3: STOCK BALANCE ==================== -->
+      <!-- ==================== VIEW 3: STOCK BALANCE & ADJUST ==================== -->
       <section id="view-balance" class="hidden space-y-4">
-        <div class="bg-blue-800 text-white rounded-xl p-4 shadow-md flex items-center justify-between gap-2">
+        <div class="bg-blue-800 text-white rounded-xl p-4 shadow-md flex items-center justify-between gap-2 flex-wrap">
           <div>
             <p class="text-[11px] font-bold uppercase tracking-wider text-blue-200">Part 2 • Inventory Balance</p>
-            <h2 class="text-xl font-extrabold">สต็อกคงเหลือ (หน่วยหลัก: ตัน)</h2>
+            <h2 class="text-xl font-extrabold">สต็อกคงเหลือ &amp; เบิกปรับปรุง</h2>
           </div>
-          <div class="text-right font-num">
-            <p id="bal-total-ton" class="text-xl font-extrabold text-sky-300">0.00 ตัน</p>
-            <p id="bal-total-ea" class="text-[11px] text-blue-200">0 แผ่น • 0 SKU</p>
-          </div>
-        </div>
-
-        <div class="bg-white rounded-xl p-3.5 border border-slate-200 shadow-xs space-y-2.5">
-          <input id="bal-search" type="text" oninput="renderBalance()" placeholder="ค้นหา Material / Barcode / ชื่อสินค้า..."
-            class="w-full px-3 py-2 rounded-lg bg-slate-50 border border-slate-200 text-xs font-bold" />
-          <div class="flex gap-1.5 overflow-x-auto no-scrollbar text-[11px] font-bold">
-            <button type="button" onclick="setBalFilter('all')" id="bal-f-all" class="px-3 py-1.5 rounded-lg bg-blue-600 text-white shrink-0">ทั้งหมด</button>
-            <button type="button" onclick="setBalFilter('age30')" id="bal-f-age30" class="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-600 shrink-0">ค้าง 31–60 วัน</button>
-            <button type="button" onclick="setBalFilter('age60')" id="bal-f-age60" class="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-600 shrink-0">ค้าง &gt;60 วัน</button>
-            <button type="button" onclick="setBalFilter('neg')" id="bal-f-neg" class="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-600 shrink-0">สต็อกติดลบ</button>
+          <div class="flex items-center gap-2">
+            <div class="text-right font-num mr-1">
+              <p id="bal-total-ton" class="text-lg font-extrabold text-sky-300">0.00 ตัน</p>
+              <p id="bal-total-ea" class="text-[10px] text-blue-200">0 แผ่น • 0 SKU</p>
+            </div>
+            <button type="button" id="bal-open-adjust-btn" onclick="openAdjustModal()"
+              class="px-3 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-xs shadow flex items-center gap-1.5 shrink-0">
+              <i class="fa-solid fa-dolly"></i> เบิก/ตัดสต็อก
+            </button>
           </div>
         </div>
 
-        <div id="bal-list" class="space-y-2.5"></div>
+        <!-- 2 Sub-Tabs: Balance & Adjust History -->
+        <div class="grid grid-cols-2 gap-1.5 bg-white p-1.5 rounded-xl border border-slate-200 shadow-xs text-xs font-extrabold">
+          <button type="button" id="bal-tab-lots" onclick="setBalTab('lots')" class="py-2 rounded-lg bg-blue-600 text-white">
+            <i class="fa-solid fa-boxes-stacked mr-1"></i>สต็อกคงเหลือ (Balance)
+          </button>
+          <button type="button" id="bal-tab-history" onclick="setBalTab('history')" class="py-2 rounded-lg text-slate-600 hover:bg-slate-50">
+            <i class="fa-solid fa-clock-rotate-left mr-1"></i>ประวัติเบิก/ตัดสต็อก
+          </button>
+        </div>
+
+        <!-- Pane 1: Active Lots -->
+        <div id="bal-pane-lots" class="space-y-3">
+          <div class="bg-white rounded-xl p-3.5 border border-slate-200 shadow-xs space-y-2.5">
+            <input id="bal-search" type="text" oninput="renderBalance()" placeholder="ค้นหา Material / Barcode / ชื่อสินค้า / วันผลิต..."
+              class="w-full px-3 py-2 rounded-lg bg-slate-50 border border-slate-200 text-xs font-bold" />
+            <div class="flex gap-1.5 overflow-x-auto no-scrollbar text-[11px] font-bold">
+              <button type="button" onclick="setBalFilter('all')" id="bal-f-all" class="px-3 py-1.5 rounded-lg bg-blue-600 text-white shrink-0">ทั้งหมด</button>
+              <button type="button" onclick="setBalFilter('age30')" id="bal-f-age30" class="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-600 shrink-0">ค้าง 31–60 วัน</button>
+              <button type="button" onclick="setBalFilter('age60')" id="bal-f-age60" class="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-600 shrink-0">ค้าง &gt;60 วัน</button>
+              <button type="button" onclick="setBalFilter('neg')" id="bal-f-neg" class="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-600 shrink-0">สต็อกติดลบ</button>
+            </div>
+          </div>
+          <div id="bal-list" class="space-y-2.5"></div>
+        </div>
+
+        <!-- Pane 2: Adjust / Issue Out History -->
+        <div id="bal-pane-history" class="hidden space-y-3">
+          <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-xs space-y-3">
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-[11px] font-bold text-slate-500 mb-1">วันที่เบิกออกตั้งแต่</label>
+                <input id="adj-hist-from" type="date" onchange="renderAdjustHistory()" class="w-full px-2.5 py-2 rounded-lg bg-slate-50 border border-slate-200 text-xs font-bold font-num" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-500 mb-1">ถึงวันที่เบิกออก</label>
+                <input id="adj-hist-to" type="date" onchange="renderAdjustHistory()" class="w-full px-2.5 py-2 rounded-lg bg-slate-50 border border-slate-200 text-xs font-bold font-num" />
+              </div>
+            </div>
+            <div class="flex gap-2">
+              <input id="adj-hist-search" type="text" oninput="renderAdjustHistory()" placeholder="ค้นหา Material / เหตุผล / ผู้ทำรายการ..."
+                class="flex-1 px-3 py-2 rounded-lg bg-slate-50 border border-slate-200 text-xs" />
+              <button type="button" onclick="exportAdjustHistoryExcel()" class="px-3 py-2 rounded-lg bg-emerald-600 text-white font-bold text-xs shrink-0" title="ส่งออก Excel">
+                <i class="fa-solid fa-file-excel"></i>
+              </button>
+            </div>
+            <div id="adj-hist-summary" class="p-2.5 rounded-lg bg-rose-50 border border-rose-200 flex items-center justify-between text-xs font-num"></div>
+          </div>
+          <div id="adj-hist-list" class="space-y-2"></div>
+        </div>
       </section>
 
       <!-- ==================== VIEW 4: STOCK OUT (BLIND VERIFICATION 3 STEPS) ==================== -->
@@ -1147,7 +1191,21 @@
           </div>
           <div id="users-list" class="space-y-2 text-xs"></div>
         </div>
-
+<!-- Admin Adjust Reasons Management -->
+        <div id="admin-reasons-card" class="admin-only bg-white rounded-xl p-4 shadow-xs border border-slate-200 space-y-3">
+          <div>
+            <h3 class="font-extrabold text-sm text-slate-800"><i class="fa-solid fa-list-check text-rose-600 mr-1.5"></i>จัดการหัวข้อเหตุผลการเบิก/ตัดสต็อก (Adjust_Reasons)</h3>
+            <p class="text-[11px] text-slate-400">เพิ่มหรือลบตัวเลือกใน Dropdown สำหรับหน้า Stock Balance</p>
+          </div>
+          <div class="flex gap-2">
+            <input id="new-adjust-reason-input" type="text" placeholder="พิมพ์หัวข้อเหตุผลใหม่ เช่น เบิกงานเคลมโครงการ..."
+              class="flex-1 px-3 py-2 rounded-lg bg-slate-50 border border-slate-200 text-xs font-bold" />
+            <button type="button" onclick="addAdjustReasonItem()" class="px-3.5 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shrink-0">
+              + เพิ่มเหตุผล
+            </button>
+          </div>
+          <div id="adjust-reasons-list" class="space-y-1.5 text-xs"></div>
+        </div>
         <!-- Admin Annual Backup, Safe Purge & Offline Archive Search -->
         <div id="admin-backup-card" class="admin-only bg-white rounded-xl p-4 shadow-xs border border-slate-200 space-y-4">
           <div class="flex items-center justify-between gap-2">
@@ -1441,9 +1499,82 @@
       </form>
     </div>
   </div>
+  <!-- Modal 8: Balance Stock Adjust / Issue Out -->
+  <div id="adjust-modal" class="hidden fixed inset-0 z-[74] bg-slate-900/65 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl p-5 max-w-md w-full shadow-2xl space-y-3 max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <h3 class="font-extrabold text-base text-slate-800"><i class="fa-solid fa-dolly text-rose-600 mr-1.5"></i>เบิก / ตัดสต็อกจาก Balance</h3>
+        <button type="button" onclick="closeAdjustModal()" class="w-8 h-8 rounded-lg bg-slate-100 text-slate-500"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+
+      <form onsubmit="submitAdjustStockOut(event)" class="space-y-2.5 text-xs">
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="font-bold text-slate-500">วันที่เบิกออก *</label>
+            <input id="adj-date-issue" type="date" required class="w-full mt-0.5 px-2.5 py-2 rounded-lg bg-slate-50 border font-num font-bold" />
+          </div>
+          <div>
+            <label class="font-bold text-slate-500">กรองจากวันผลิต (ถ้าต้องการ)</label>
+            <input id="adj-filter-date" type="date" onchange="populateAdjustLots()" class="w-full mt-0.5 px-2.5 py-2 rounded-lg bg-slate-50 border font-num font-bold" />
+          </div>
+        </div>
+
+        <div>
+          <label class="font-bold text-slate-500">ค้นหา / เลือก Material *</label>
+          <input id="adj-mat-search" type="text" oninput="populateAdjustLots()" placeholder="พิมพ์รหัส Material หรือชื่อสินค้า..."
+            class="w-full mt-0.5 px-3 py-2 rounded-lg bg-slate-50 border font-bold" />
+        </div>
+
+        <div>
+          <label class="font-bold text-slate-500">เลือกล็อตสินค้า (Material • วันผลิต • คงเหลือ) *</label>
+          <select id="adj-lot-select" required onchange="onSelectAdjustLot()" class="w-full mt-0.5 px-2.5 py-2.5 rounded-lg bg-blue-50/70 border border-blue-200 font-num font-bold text-xs"></select>
+        </div>
+
+        <div id="adj-lot-info" class="hidden p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-[11px] font-num space-y-0.5">
+          <div class="flex justify-between gap-2">
+            <span id="adj-info-mat" class="font-extrabold text-slate-800"></span>
+            <span id="adj-info-bal" class="font-bold text-blue-700"></span>
+          </div>
+          <p id="adj-info-desc" class="text-slate-600 font-sans"></p>
+          <p id="adj-info-date" class="text-slate-500"></p>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2 font-num">
+          <div><label class="font-bold text-slate-500 text-center block">Pallet</label><input id="adj-pal" type="number" min="0" value="0" oninput="updateAdjustPreview()" class="w-full mt-0.5 px-2 py-2 rounded-lg bg-slate-50 border text-center font-extrabold" /></div>
+          <div><label class="font-bold text-slate-500 text-center block">Pack</label><input id="adj-pack" type="number" min="0" value="0" oninput="updateAdjustPreview()" class="w-full mt-0.5 px-2 py-2 rounded-lg bg-slate-50 border text-center font-extrabold" /></div>
+          <div><label class="font-bold text-slate-500 text-center block">เศษ (แผ่น)</label><input id="adj-ea" type="number" min="0" value="0" oninput="updateAdjustPreview()" class="w-full mt-0.5 px-2 py-2 rounded-lg bg-slate-50 border text-center font-extrabold" /></div>
+        </div>
+
+        <div id="adj-neg-warning" class="hidden p-2.5 rounded-xl bg-rose-50 border border-rose-300 text-rose-700 font-bold text-[11px]">
+          <i class="fa-solid fa-triangle-exclamation mr-1"></i>แจ้งเตือน: ยอดที่เบิกเกินจำนวนคงเหลือในล็อต (สต็อกจะติดลบ) — <strong>บังคับกรอกรายละเอียดเพิ่มเติมด้านล่าง</strong>
+        </div>
+
+        <div>
+          <label class="font-bold text-slate-500">เหตุผลในการเบิก / ตัดสต็อก *</label>
+          <select id="adj-reason" required class="w-full mt-0.5 px-2.5 py-2.5 rounded-lg bg-slate-50 border font-bold text-xs"></select>
+        </div>
+
+        <div>
+          <label class="font-bold text-slate-500">รายละเอียดเพิ่มเติม <span id="adj-detail-req" class="text-rose-600 hidden">(บังคับกรณีตัดติดลบ)*</span></label>
+          <textarea id="adj-note-detail" rows="2" placeholder="ระบุรายละเอียดเพิ่มเติม เช่น สาเหตุ/ชื่อผู้เบิก/เลขเอกสารอ้างอิง..."
+            class="w-full mt-0.5 px-3 py-2 rounded-lg bg-slate-50 border text-xs"></textarea>
+        </div>
+
+        <div class="flex items-center justify-between bg-slate-900 text-white rounded-xl px-3.5 py-2">
+          <span class="text-xs text-slate-300 font-bold">ยอดเบิกออกรวม</span>
+          <span id="adj-preview" class="font-num font-extrabold text-rose-400">0 แผ่น (0.00 ตัน)</span>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-1">
+          <button type="button" onclick="closeAdjustModal()" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-bold">ยกเลิก</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold">ยืนยันตัดสต็อก</button>
+        </div>
+      </form>
+    </div>
+  </div>
   <!-- ==================== MODULAR APPLICATION SCRIPTS (STEPS 2–5) ==================== -->
-  <script src="js/core.js?v=3.0.2"></script>
-  <script src="js/stock.js?v=3.0.7"></script>
+  <script src="js/core.js?v=3.0.3"></script>
+  <script src="js/stock.js?v=3.0.8"></script>
   <script src="js/logistic.js?v=3.0.1"></script>
   <script src="js/report-admin.js?v=3.0.2"></script>
 </body>
