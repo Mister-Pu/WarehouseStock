@@ -1358,27 +1358,32 @@ async function exportAdminBackupExcel() {
   const yr = $('bk-year-select')?.value || 'ALL';
 
   return withActionLock('adminBackup', async () => {
-    setLoading(true, `กำลังดึงข้อมูล Backup (${yr}) ครบทุกแถวจาก Google Sheets...`);
+    setLoading(true, `กำลังดึงข้อมูล Backup (${yr}) ครบทั้ง 7 ชีต + สำรอง Google Sheet...`);
     try {
       const res = await apiPost({ action: 'exportBackupData', auth: getAuthPayload(), year: yr });
       if (res.status !== 'ok') throw new Error(res.message || 'ดึงข้อมูล Backup ไม่สำเร็จ');
 
       const bk = res.backup || res;
       const wb = XLSX.utils.book_new();
-      const add = (rows, name) => XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows.length ? rows : [{ 'Note': 'Empty' }]), name);
+      const add = (rows, name) => XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows.length ? rows : [{ Note: 'Empty' }]), name);
 
       add(bk.transactions || [], 'Transactions');
       add(bk.ldPlans || [], 'LD_Plans');
       add(bk.lots || [], 'Stock_Lots');
       add(bk.slocItems || [], 'SLOC_1001');
       add(bk.master || [], 'Material_Master');
+      add(bk.users || [], 'Users');
+      add(bk.adjustReasons || [], 'Adjust_Reasons');
 
       XLSX.writeFile(wb, `Warehouse_Backup_${yr}_${fmtDateTH(todayStr())}.xlsx`);
       if (yr !== 'ALL') {
         state.backedUpYears[yr] = true;
         updatePurgeLockUI();
       }
-      showToast(`ดาวน์โหลดไฟล์ Backup (${yr}) สำเร็จ ครบทั้ง 5 ชีต!`, 'success');
+      const drvMsg = bk.driveBackup && bk.driveBackup.backupFileName
+        ? ` + สำรอง Google Sheet "${bk.driveBackup.backupFileName}" ลงโฟลเดอร์ ${bk.driveBackup.folderName} แล้ว`
+        : '';
+      showToast(`ดาวน์โหลด Excel (${yr}) ครบ 7 ชีต${drvMsg}`, 'success');
     } catch (err) {
       showToast(err.message, 'error');
     } finally {
@@ -1561,36 +1566,39 @@ async function startClearBalanceAutoBackup() {
   return withActionLock('dzBalBackup', async () => {
     _dzBackupDone.balance = false;
     updateDangerZoneConfirmState('balance');
-    setLoading(true, 'กำลังดึงข้อมูล Stock_Lots ล่าสุดเพื่อสร้างไฟล์ Auto-Backup...');
+    setLoading(true, 'กำลังดึงข้อมูลครบ 7 ชีต + สำรอง Google Sheet...');
     try {
-      setLog(`<div class="text-sky-700 font-bold"><i class="fa-solid fa-spinner fa-spin mr-1"></i>Step 1/2: กำลังดึงข้อมูล Stock_Lots จาก Google Sheets...</div>`);
+      setLog(`<div class="text-sky-700 font-bold"><i class="fa-solid fa-spinner fa-spin mr-1"></i>Step 1/2: กำลังดึงข้อมูลครบทั้ง 7 ชีตจาก Google Sheets...</div>`);
       const res = await apiPost({ action: 'exportBackupData', auth: getAuthPayload(), year: 'ALL' });
       if (res.status !== 'ok') throw new Error(res.message || 'ดึงข้อมูลจาก Server ไม่สำเร็จ');
 
       const bk = res.backup || res;
-      const lots = bk.lots || [];
-      setLog(`
-        <div class="text-emerald-700 font-bold"><i class="fa-solid fa-circle-check mr-1"></i>Step 1/2: ดึงข้อมูล Stock_Lots สำเร็จ (${fmtNum(lots.length)} ล็อต)</div>
-        <div class="text-sky-700 font-bold"><i class="fa-solid fa-spinner fa-spin mr-1"></i>Step 2/2: กำลังสร้างและดาวน์โหลดไฟล์ Excel อัตโนมัติ...</div>
-      `);
-
       const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(
-        wb,
-        XLSX.utils.json_to_sheet(lots.length ? lots : [{ Note: 'Empty Stock_Lots' }]),
-        'Stock_Lots'
-      );
+      const add = (rows, name) => XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows.length ? rows : [{ Note: 'Empty' }]), name);
+
+      add(bk.lots || [], 'Stock_Lots');
+      add(bk.transactions || [], 'Transactions');
+      add(bk.ldPlans || [], 'LD_Plans');
+      add(bk.slocItems || [], 'SLOC_1001');
+      add(bk.master || [], 'Material_Master');
+      add(bk.users || [], 'Users');
+      add(bk.adjustReasons || [], 'Adjust_Reasons');
+
       const fileName = `Backup_Stock_Lots_Before_Clear_${_dzTimestampSuffix()}.xlsx`;
       XLSX.writeFile(wb, fileName);
 
       _dzBackupDone.balance = true;
+      const drvHtml = bk.driveBackup && bk.driveBackup.backupFileName
+        ? `<div class="text-emerald-700 font-bold"><i class="fa-brands fa-google-drive mr-1"></i>สำรอง Google Sheet: <code>${esc(bk.driveBackup.backupFileName)}</code> เรียบร้อย!</div>`
+        : '';
       setLog(`
-        <div class="text-emerald-700 font-bold"><i class="fa-solid fa-circle-check mr-1"></i>Step 1/2: ดึงข้อมูล Stock_Lots สำเร็จ (${fmtNum(lots.length)} ล็อต)</div>
+        <div class="text-emerald-700 font-bold"><i class="fa-solid fa-circle-check mr-1"></i>Step 1/2: ดึงข้อมูลครบ 7 ชีตสำเร็จ</div>
         <div class="text-emerald-700 font-bold"><i class="fa-solid fa-circle-check mr-1"></i>Step 2/2: ดาวน์โหลดไฟล์ <code>${esc(fileName)}</code> เรียบร้อย!</div>
+        ${drvHtml}
         <div class="text-amber-700 font-bold pt-1">กรุณาติ๊กยืนยันด้านล่างและพิมพ์ <code>CLEAR-BALANCE</code> เพื่อปลดล็อกปุ่มล้างข้อมูล</div>
       `);
       updateDangerZoneConfirmState('balance');
-      showToast('Auto-Backup Stock_Lots เรียบร้อยแล้ว', 'success');
+      showToast('Auto-Backup ครบ 7 ชีต + Google Sheet เรียบร้อยแล้ว', 'success');
     } catch (err) {
       setLog(`<div class="text-rose-700 font-bold"><i class="fa-solid fa-circle-xmark mr-1"></i>Backup ไม่สำเร็จ (หยุดกระบวนการเพื่อความปลอดภัย): ${esc(err.message || err)}</div>`);
       showToast('Backup ไม่สำเร็จ: ' + (err.message || err), 'error');
@@ -1648,9 +1656,9 @@ async function startFullResetAutoBackup() {
   return withActionLock('dzFullBackup', async () => {
     _dzBackupDone.full = false;
     updateDangerZoneConfirmState('full');
-    setLoading(true, 'กำลังดึงข้อมูลทุกชีตเพื่อสร้าง Full Backup...');
+    setLoading(true, 'กำลังดึงข้อมูลครบ 7 ชีต + สำรอง Google Sheet...');
     try {
-      setLog(`<div class="text-sky-700 font-bold"><i class="fa-solid fa-spinner fa-spin mr-1"></i>กำลังดึงข้อมูลทั้ง 5 ชีตจาก Google Sheets...</div>`);
+      setLog(`<div class="text-sky-700 font-bold"><i class="fa-solid fa-spinner fa-spin mr-1"></i>กำลังดึงข้อมูลทั้ง 7 ชีตจาก Google Sheets...</div>`);
       const res = await apiPost({ action: 'exportBackupData', auth: getAuthPayload(), year: 'ALL' });
       if (res.status !== 'ok') throw new Error(res.message || 'ดึงข้อมูลจาก Server ไม่สำเร็จ');
 
@@ -1660,6 +1668,8 @@ async function startFullResetAutoBackup() {
       const lots = bk.lots || [];
       const slocs = bk.slocItems || [];
       const master = bk.master || [];
+      const users = bk.users || [];
+      const reasons = bk.adjustReasons || [];
 
       const wb = XLSX.utils.book_new();
       const add = (rows, name) => XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows.length ? rows : [{ Note: 'Empty' }]), name);
@@ -1668,22 +1678,29 @@ async function startFullResetAutoBackup() {
       add(lots, 'Stock_Lots');
       add(slocs, 'SLOC_1001');
       add(master, 'Material_Master');
+      add(users, 'Users');
+      add(reasons, 'Adjust_Reasons');
 
       const fileName = `Backup_FULL_RESET_ALL_${_dzTimestampSuffix()}.xlsx`;
       XLSX.writeFile(wb, fileName);
 
       _dzBackupDone.full = true;
+      const drvHtml = bk.driveBackup && bk.driveBackup.backupFileName
+        ? `<div class="text-emerald-700 font-bold"><i class="fa-brands fa-google-drive mr-1"></i>สำรอง Google Sheet: <code>${esc(bk.driveBackup.backupFileName)}</code> เรียบร้อย!</div>`
+        : '';
       setLog(`
         <div class="text-emerald-700 font-bold"><i class="fa-solid fa-circle-check mr-1"></i>Transactions (${fmtNum(txs.length)} แถว) — สำรองแล้ว</div>
         <div class="text-emerald-700 font-bold"><i class="fa-solid fa-circle-check mr-1"></i>LD_Plans (${fmtNum(lds.length)} แถว) — สำรองแล้ว</div>
         <div class="text-emerald-700 font-bold"><i class="fa-solid fa-circle-check mr-1"></i>Stock_Lots (${fmtNum(lots.length)} แถว) — สำรองแล้ว</div>
         <div class="text-emerald-700 font-bold"><i class="fa-solid fa-circle-check mr-1"></i>SLOC_1001 (${fmtNum(slocs.length)} แถว) — สำรองแล้ว</div>
         <div class="text-emerald-700 font-bold"><i class="fa-solid fa-circle-check mr-1"></i>Material_Master (${fmtNum(master.length)} แถว) — สำรองแล้ว</div>
+        <div class="text-emerald-700 font-bold"><i class="fa-solid fa-circle-check mr-1"></i>Users (${fmtNum(users.length)} แถว) & Adjust_Reasons (${fmtNum(reasons.length)} แถว) — สำรองแล้ว</div>
         <div class="text-emerald-800 font-bold pt-1">ดาวน์โหลดไฟล์ <code>${esc(fileName)}</code> เรียบร้อย!</div>
+        ${drvHtml}
         <div class="text-amber-700 font-bold">กรุณาติ๊กยืนยันด้านล่างและพิมพ์ <code>RESET-ALL</code> เพื่อปลดล็อกปุ่มล้างระบบ</div>
       `);
       updateDangerZoneConfirmState('full');
-      showToast('Full Auto-Backup ครบทั้ง 5 ชีตเรียบร้อย!', 'success');
+      showToast('Full Auto-Backup ครบ 7 ชีต + Google Sheet เรียบร้อย!', 'success');
     } catch (err) {
       setLog(`<div class="text-rose-700 font-bold"><i class="fa-solid fa-circle-xmark mr-1"></i>Full Backup ไม่สำเร็จ (หยุดกระบวนการเพื่อความปลอดภัย): ${esc(err.message || err)}</div>`);
       showToast('Full Backup ไม่สำเร็จ: ' + (err.message || err), 'error');
