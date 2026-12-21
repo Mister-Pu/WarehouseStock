@@ -4,6 +4,7 @@
    Responsibilities: Barcode Camera Scanner, Material Selector & Cart,
                      Stock In + SLOC_1001 + Date History,
                      Stock Balance (FIFO/Aging) + Full-Page Adjust Out & History,
+                     Admin Manual Add, Bulk Excel Import & Reverse Batch,
                      Stock Out 3-Step Blind Verification (Truck + Upload Date)
    ========================================================================== */
 
@@ -811,7 +812,6 @@ function renderVerificationResult(v) {
 
   const dateDisp = fmtDateTH(v.uploadDate || v.planDate);
 
-  // Case 1: 100% Matched (Green Light)
   if (v.matched) {
     const ov = v.overallSummary || {};
     box.innerHTML = `
@@ -854,7 +854,6 @@ function renderVerificationResult(v) {
     return;
   }
 
-  // Case 2: Mismatch Detected (Strict Blind Alert — No LD Answer Revealed)
   const totalIssues = (v.qtyMismatchItems?.length || 0) + (v.extraItems?.length || 0) + (v.missingCount || 0);
   let html = `
     <div class="bg-rose-600 text-white rounded-2xl p-4 space-y-1 shadow-lg">
@@ -1118,6 +1117,8 @@ async function executeBatchStockOut(opts) {
         updateUnitPreview('out');
       } else if (/^adj-(pal|pack|ea)$/.test(el.id) && typeof updateAdjustPreview === 'function') {
         updateAdjustPreview();
+      } else if (/^bal-add-(pal|pack|ea)$/.test(el.id) && typeof updateBalAddPreview === 'function') {
+        updateBalAddPreview();
       } else if (/^sloc-edit-(pal|pack|ea)$/.test(el.id) && typeof updateSlocEditPreview === 'function') {
         updateSlocEditPreview();
       }
@@ -1272,7 +1273,6 @@ function renderSloc1001() {
   const pendingIdSet = new Set(pendingRows.map(x => x.slocId));
   state.slocSelectedIds = (state.slocSelectedIds || []).filter(id => pendingIdSet.has(id));
 
-  // การ์ดสรุปยอดรวมด้านบน (คงไว้เหมือนเดิม)
   const sumPal = rows.reduce((s, r) => s + parseN(r.pallet), 0);
   const sumPack = rows.reduce((s, r) => s + parseN(r.pack), 0);
   const sumEa = rows.reduce((s, r) => s + parseN(r.totalEa), 0);
@@ -1385,7 +1385,7 @@ function renderSloc1001() {
                       </div>
                       <p class="text-slate-600 mt-0.5">
                         ${fmtNum(it.pallet)} Pal • ${fmtNum(it.pack)} Pk • ${fmtNum(it.ea)} เศษ
-                        • โดย: ${esc(it.createdBy || '-')}
+                        - โดย: ${esc(it.createdBy || '-')}
                       </p>
                       ${it.note ? `<p class="text-[10px] text-slate-400 font-sans"><i class="fa-regular fa-note-sticky mr-1"></i>${esc(it.note)}</p>` : ''}
                     </div>
@@ -1410,7 +1410,6 @@ function renderSloc1001() {
       </div>`;
   }).join('');
 
-  // ตั้งค่า indeterminate ให้ checkbox กลุ่มที่เลือกไว้บางรายการ
   box.querySelectorAll('input[type="checkbox"][data-partial]').forEach(cb => {
     cb.indeterminate = cb.dataset.partial === '1';
   });
@@ -1600,13 +1599,24 @@ function canAdjustStock() {
   return role === 'ADMIN' || role === 'STOCK_IN';
 }
 
+function isAdminUser() {
+  return String(state?.session?.role || state?.user?.role || '').toUpperCase() === 'ADMIN';
+}
+
 function setBalTab(tab) {
+  if (tab === 'add' && !isAdminUser()) {
+    tab = 'lots';
+  }
   $('bal-pane-lots')?.classList.toggle('hidden', tab !== 'lots');
+  $('bal-pane-add')?.classList.toggle('hidden', tab !== 'add');
   $('bal-pane-adjust')?.classList.toggle('hidden', tab !== 'adjust');
   $('bal-pane-history')?.classList.toggle('hidden', tab !== 'history');
 
   if ($('bal-tab-lots')) {
     $('bal-tab-lots').className = `py-2 px-1 rounded-lg truncate ${tab === 'lots' ? 'bg-blue-600 text-white' : 'text-slate-600 hover:bg-slate-50'}`;
+  }
+  if ($('bal-tab-add')) {
+    $('bal-tab-add').className = `admin-only py-2 px-1 rounded-lg truncate ${tab === 'add' ? 'bg-emerald-600 text-white' : 'text-slate-600 hover:bg-slate-50'}`;
   }
   if ($('bal-tab-adjust')) {
     $('bal-tab-adjust').className = `py-2 px-1 rounded-lg truncate ${tab === 'adjust' ? 'bg-rose-600 text-white' : 'text-slate-600 hover:bg-slate-50'}`;
@@ -1616,6 +1626,10 @@ function setBalTab(tab) {
   }
   if ($('bal-open-adjust-btn')) {
     $('bal-open-adjust-btn').classList.toggle('hidden', !canAdjustStock() || tab === 'adjust');
+  }
+  if (tab === 'add') {
+    if ($('bal-add-date') && !$('bal-add-date').value) $('bal-add-date').value = todayStr();
+    renderReverseBatchOptions();
   }
   if (tab === 'adjust') {
     renderAdjustReasonsSelect();
@@ -1941,4 +1955,282 @@ function exportAdjustHistoryExcel() {
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows.length ? rows : [{ 'หมายเหตุ': 'ไม่มีข้อมูล' }]), 'Adjust_Out_History');
   XLSX.writeFile(wb, `Stock_Adjust_History_${fmtDateTH(todayStr())}.xlsx`);
   showToast('ส่งออกประวัติเบิก/ตัดสต็อกเป็น Excel เรียบร้อย', 'success');
+}
+
+/* ==================== ADMIN BALANCE: MANUAL ADD, EXCEL TEMPLATE & REVERSE BATCH ==================== */
+let _balAddSelectedMat = null;
+let _balExcelParsedRows = [];
+
+function renderBalAddMatSuggest() {
+  const q = ($('bal-add-mat-search')?.value || '').trim().toLowerCase();
+  const box = $('bal-add-mat-suggest');
+  if (!box) return;
+  if (!q) { box.classList.add('hidden'); return; }
+  const terms = q.split(/\s+/).filter(Boolean);
+  const hits = (state.master || []).filter(m =>
+    terms.every(t => `${m.material || ''} ${m.barcode || ''} ${m.description || ''}`.toLowerCase().includes(t))
+  ).slice(0, 15);
+  if (!hits.length) {
+    box.innerHTML = `<div class="p-2.5 text-center text-slate-400">ไม่พบสินค้า</div>`;
+  } else {
+    box.innerHTML = hits.map(m => `
+      <button type="button" onclick="selectBalAddMat('${escJs(m.material)}')" class="w-full text-left px-3 py-2 hover:bg-slate-50 text-xs">
+        <span class="font-num font-extrabold text-slate-800">${esc(m.material)}</span> — ${esc(m.description)}
+      </button>`).join('');
+  }
+  box.classList.remove('hidden');
+}
+
+function selectBalAddMat(matCode) {
+  const m = getMasterByMat(matCode);
+  if (!m) return;
+  _balAddSelectedMat = m;
+  $('bal-add-mat-suggest')?.classList.add('hidden');
+  if ($('bal-add-mat-search')) $('bal-add-mat-search').value = `${m.material} — ${m.description}`;
+  $('bal-add-sel-box')?.classList.remove('hidden');
+  if ($('bal-add-sel-mat')) $('bal-add-sel-mat').textContent = `${m.material} (1 Pal=${fmtNum(m.eaPerPallet)} | 1 Pk=${fmtNum(m.eaPerPack)})`;
+  if ($('bal-add-sel-desc')) $('bal-add-sel-desc').textContent = m.description || '';
+  updateBalAddPreview();
+}
+
+function updateBalAddPreview() {
+  const m = _balAddSelectedMat;
+  const pal = Math.max(0, parseN($('bal-add-pal')?.value));
+  const pack = Math.max(0, parseN($('bal-add-pack')?.value));
+  const ea = Math.max(0, parseN($('bal-add-ea')?.value));
+  const totalEa = m ? Math.round((pal * parseN(m.eaPerPallet)) + (pack * parseN(m.eaPerPack)) + ea) : 0;
+  const ton = m ? (totalEa * parseN(m.weight)) / 1000 : 0;
+  if ($('bal-add-preview')) $('bal-add-preview').textContent = `${fmtNum(totalEa)} แผ่น (${fmtTon(ton)} ตัน)`;
+  return { pal, pack, ea, totalEa, ton };
+}
+
+async function submitManualAddStock(e) {
+  e.preventDefault();
+  if (!isAdminUser()) return showToast('อนุญาตเฉพาะ ADMIN เท่านั้น', 'error');
+  if (!_balAddSelectedMat) return showToast('กรุณาเลือก Material ก่อน', 'warn');
+  const u = updateBalAddPreview();
+  if (u.totalEa <= 0) return showToast('กรุณากรอกจำนวนมากกว่า 0', 'warn');
+  const dateReceive = $('bal-add-date')?.value || todayStr();
+
+  const ok = await showConfirm(`ยืนยันเพิ่ม ${_balAddSelectedMat.material} จำนวน ${fmtNum(u.totalEa)} แผ่น (${fmtTon(u.ton)} ตัน) เข้า Stock_Lots โดยตรง?`, 'เพิ่มสต็อก Manual');
+  if (!ok) return;
+
+  return withActionLock('manualAddStock', async () => {
+    setLoading(true, 'กำลังบันทึกเพิ่มสต็อก...');
+    try {
+      const res = await apiPost({
+        action: 'manualAddStockBalance',
+        auth: getAuthPayload(),
+        material: _balAddSelectedMat.material,
+        barcode: _balAddSelectedMat.barcode || '',
+        description: _balAddSelectedMat.description || '',
+        dateReceive,
+        pallet: u.pal,
+        pack: u.pack,
+        ea: u.ea,
+        totalEa: u.totalEa,
+        note: ($('bal-add-note')?.value || '').trim()
+      });
+      if (res.status !== 'ok') throw new Error(res.message || 'บันทึกไม่สำเร็จ');
+      applyServerPayload(res);
+      if ($('bal-add-pal')) $('bal-add-pal').value = 0;
+      if ($('bal-add-pack')) $('bal-add-pack').value = 0;
+      if ($('bal-add-ea')) $('bal-add-ea').value = 0;
+      if ($('bal-add-note')) $('bal-add-note').value = '';
+      updateBalAddPreview();
+      renderBalance();
+      showToast('เพิ่มสต็อกเข้า Balance เรียบร้อยแล้ว', 'success');
+    } catch (err) {
+      showToast(err.message || 'บันทึกไม่สำเร็จ', 'error');
+    } finally {
+      setLoading(false);
+    }
+  });
+}
+
+function downloadBalImportTemplate() {
+  if (typeof XLSX === 'undefined') return showToast('ไม่พบไลบรารี Excel (SheetJS)', 'warn');
+  const wb = XLSX.utils.book_new();
+
+  // Sheet 1: Template_Import (7 columns with live Excel formulas)
+  const headers = ['Material', 'Description (Auto)', 'Pallet', 'Pack', 'Ea', 'Total (Auto)', 'วันผลิต (DD-MM-YYYY)'];
+  const wsData = [headers];
+  for (let r = 2; r <= 101; r++) {
+    wsData.push([
+      '',
+      { t: 's', f: `IF(A${r}="","",IFERROR(VLOOKUP(A${r},Master_Ref!$A:$F,3,FALSE),"ไม่พบรหัสนี้ใน Master!"))` },
+      '',
+      '',
+      '',
+      { t: 'n', f: `IF(A${r}="","",IFERROR((N(C${r})*VLOOKUP(A${r},Master_Ref!$A:$F,4,FALSE))+(N(D${r})*VLOOKUP(A${r},Master_Ref!$A:$F,5,FALSE))+N(E${r}),0))` },
+      ''
+    ]);
+  }
+  const ws1 = XLSX.utils.aoa_to_sheet(wsData);
+  ws1['!cols'] = [{ wch: 16 }, { wch: 36 }, { wch: 10 }, { wch: 10 }, { wch: 10 }, { wch: 14 }, { wch: 20 }];
+  XLSX.utils.book_append_sheet(wb, ws1, 'Template_Import');
+
+  // Sheet 2: Master_Ref
+  const masterRows = (state.master || []).map(m => ({
+    Material: m.material || '',
+    Barcode: m.barcode || '',
+    Description: m.description || '',
+    'Ea./Pallet': parseN(m.eaPerPallet),
+    'Ea./Pack': parseN(m.eaPerPack),
+    'Weight(kg.)': parseN(m.weight)
+  }));
+  const ws2 = XLSX.utils.json_to_sheet(masterRows.length ? masterRows : [{ Material: '', Barcode: '', Description: '', 'Ea./Pallet': 0, 'Ea./Pack': 0, 'Weight(kg.)': 0 }]);
+  XLSX.utils.book_append_sheet(wb, ws2, 'Master_Ref');
+
+  XLSX.writeFile(wb, `Stock_Balance_Import_Template_${fmtDateTH(todayStr())}.xlsx`);
+  showToast('ดาวน์โหลด Template Excel (7 คอลัมน์ + Master_Ref) เรียบร้อย', 'success');
+}
+
+function handleBalExcelSelect(e) {
+  const file = e.target.files?.[0];
+  if (!file || typeof XLSX === 'undefined') return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    try {
+      const wb = XLSX.read(ev.target.result, { type: 'array' });
+      const ws = wb.Sheets['Template_Import'] || wb.Sheets[wb.SheetNames[0]];
+      const raw = XLSX.utils.sheet_to_json(ws, { defval: '' });
+      _balExcelParsedRows = [];
+
+      raw.forEach((row, idx) => {
+        const mat = String(row['Material'] || row['material'] || '').trim();
+        if (!mat) return;
+        const m = getMasterByMat(mat);
+        const pal = Math.max(0, parseN(row['Pallet']));
+        const pack = Math.max(0, parseN(row['Pack']));
+        const ea = Math.max(0, parseN(row['Ea']));
+        const dateRaw = row['วันผลิต (DD-MM-YYYY)'] || row['วันผลิต'] || row['Date_MFG'] || '';
+        const dateIso = normalizeClientDate(dateRaw);
+        const totalEa = m ? Math.round((pal * parseN(m.eaPerPallet)) + (pack * parseN(m.eaPerPack)) + ea) : 0;
+        const ton = m ? (totalEa * parseN(m.weight)) / 1000 : 0;
+        const err = !m ? 'ไม่พบรหัสใน Master' : !dateIso ? 'วันผลิตไม่ถูกต้อง' : totalEa <= 0 ? 'จำนวนเป็น 0' : '';
+
+        _balExcelParsedRows.push({
+          rowNum: idx + 2,
+          material: mat,
+          barcode: m?.barcode || '',
+          description: m?.description || '',
+          pallet: pal,
+          pack: pack,
+          ea: ea,
+          totalEa,
+          ton,
+          dateReceive: dateIso,
+          error: err
+        });
+      });
+
+      const valid = _balExcelParsedRows.filter(r => !r.error);
+      const invalid = _balExcelParsedRows.filter(r => r.error);
+      const totTon = valid.reduce((s, r) => s + r.ton, 0);
+
+      $('bal-excel-preview-box')?.classList.remove('hidden');
+      if ($('bal-excel-summary')) {
+        $('bal-excel-summary').innerHTML = `พร้อมนำเข้า <strong>${fmtNum(valid.length)}</strong> รายการ (${fmtTon(totTon)} ตัน) ${invalid.length ? `• <span class="text-rose-600 font-bold">ผิดพลาด ${fmtNum(invalid.length)} แถว (จะถูกข้าม)</span>` : ''}`;
+      }
+      if ($('bal-excel-preview-list')) {
+        $('bal-excel-preview-list').innerHTML = _balExcelParsedRows.map(r => `
+          <div class="p-2 rounded-lg border flex justify-between gap-2 ${r.error ? 'bg-rose-50 border-rose-200 text-rose-700' : 'bg-slate-50 border-slate-200'}">
+            <span class="truncate">แถว ${r.rowNum}: <strong>${esc(r.material)}</strong> ${esc(r.description || '')} • ${esc(fmtDateTH(r.dateReceive))}</span>
+            <span class="shrink-0 font-bold">${r.error ? esc(r.error) : `${fmtNum(r.totalEa)} แผ่น`}</span>
+          </div>`).join('');
+      }
+      if ($('bal-excel-confirm-btn')) $('bal-excel-confirm-btn').disabled = !valid.length;
+    } catch (err) {
+      showToast('อ่านไฟล์ Excel ไม่สำเร็จ: ' + err.message, 'error');
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+async function submitBalExcelImport() {
+  if (!isAdminUser()) return showToast('อนุญาตเฉพาะ ADMIN เท่านั้น', 'error');
+  const valid = _balExcelParsedRows.filter(r => !r.error);
+  if (!valid.length) return showToast('ไม่มีรายการที่ถูกต้องสำหรับนำเข้า', 'warn');
+
+  const ok = await showConfirm(`ยืนยันนำเข้าสต็อกจาก Excel จำนวน ${valid.length} รายการ เข้า Stock_Lots โดยตรง?`, 'ยืนยัน Bulk Import');
+  if (!ok) return;
+
+  return withActionLock('bulkImportExcel', async () => {
+    setLoading(true, 'กำลังนำเข้าสต็อกจาก Excel...');
+    try {
+      const res = await apiPost({
+        action: 'bulkImportStockBalance',
+        auth: getAuthPayload(),
+        entries: valid
+      });
+      if (res.status !== 'ok') throw new Error(res.message || 'นำเข้าไม่สำเร็จ');
+      applyServerPayload(res);
+      _balExcelParsedRows = [];
+      if ($('bal-excel-file')) $('bal-excel-file').value = '';
+      $('bal-excel-preview-box')?.classList.add('hidden');
+      renderBalance();
+      renderReverseBatchOptions();
+      showToast(`นำเข้าสำเร็จ ${res.importedCount} รายการ (${res.batchRef})`, 'success');
+    } catch (err) {
+      showToast(err.message || 'นำเข้าไม่สำเร็จ', 'error');
+    } finally {
+      setLoading(false);
+    }
+  });
+}
+
+function renderReverseBatchOptions() {
+  const sel = $('bal-reverse-batch-select');
+  if (!sel) return;
+  const reversedSet = new Set(
+    (state.transactions || [])
+      .filter(t => String(t.type || '').toUpperCase() === 'REVERSE')
+      .map(t => String(t.batchRef || '').trim())
+  );
+  const batchMap = new Map();
+  (state.transactions || []).forEach(t => {
+    if (String(t.type || '').toUpperCase() !== 'IN') return;
+    const ref = String(t.batchRef || '').trim();
+    if (!ref || ref.indexOf('Excel upload_') !== 0 || reversedSet.has(ref)) return;
+    if (!batchMap.has(ref)) batchMap.set(ref, { ref, count: 0, ea: 0 });
+    const b = batchMap.get(ref);
+    b.count++;
+    b.ea += parseN(t.totalEa);
+  });
+  const list = [...batchMap.values()].reverse();
+  if (!list.length) {
+    sel.innerHTML = `<option value="">-- ไม่มีรอบนำเข้า Excel ที่สามารถ Reverse ได้ --</option>`;
+  } else {
+    sel.innerHTML = list.map(b => `<option value="${esc(b.ref)}">${esc(b.ref)} (${fmtNum(b.count)} รายการ • ${fmtNum(b.ea)} แผ่น)</option>`).join('');
+  }
+}
+
+async function submitReverseImportBatch() {
+  if (!isAdminUser()) return showToast('อนุญาตเฉพาะ ADMIN เท่านั้น', 'error');
+  const batchRef = ($('bal-reverse-batch-select')?.value || '').trim();
+  if (!batchRef) return showToast('กรุณาเลือกรอบนำเข้าที่ต้องการ Reverse', 'warn');
+
+  const ok = await showConfirm(`ยืนยัน Reverse รอบ "${batchRef}" เพื่อหักคืนยอดทั้งหมดกลับออกจาก Stock_Lots ใช่หรือไม่?`, 'ยืนยัน Reverse Batch');
+  if (!ok) return;
+
+  return withActionLock('reverseBatch', async () => {
+    setLoading(true, 'กำลัง Reverse ข้อมูล...');
+    try {
+      const res = await apiPost({
+        action: 'reverseImportBatch',
+        auth: getAuthPayload(),
+        batchRef
+      });
+      if (res.status !== 'ok') throw new Error(res.message || 'Reverse ไม่สำเร็จ');
+      applyServerPayload(res);
+      renderBalance();
+      renderReverseBatchOptions();
+      showToast(`Reverse รอบ ${batchRef} สำเร็จ (${res.reversedCount} รายการ)`, 'success');
+    } catch (err) {
+      showToast(err.message || 'Reverse ไม่สำเร็จ', 'error');
+    } finally {
+      setLoading(false);
+    }
+  });
 }
