@@ -1406,7 +1406,7 @@
 
           <!-- Step 1: Export Annual Backup -->
           <div class="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200 space-y-2.5">
-            <p class="text-xs font-extrabold text-emerald-800">1. ดาวน์โหลดไฟล์ Backup Excel (.xlsx) ครบทั้ง 4 ชีต (ไม่ติดเพดานแถว)</p>
+            <p class="text-xs font-extrabold text-emerald-800">1. ดาวน์โหลดไฟล์ Backup Excel (.xlsx) ครบทั้ง 7 ชีต (ไม่ติดเพดานแถว)</p>
             <div class="flex flex-wrap gap-2">
               <select id="bk-year-select" onchange="updatePurgeLockUI()" class="flex-1 min-w-[160px] px-3 py-2 rounded-lg bg-white border border-emerald-300 text-xs font-extrabold font-num text-slate-800">
                 <option value="ALL">ข้อมูลทั้งหมดทุกปี (ALL)</option>
@@ -1534,12 +1534,12 @@
             <div id="dz-full-steps-box" class="hidden pt-2.5 border-t border-rose-200 space-y-2.5 text-xs">
               <button type="button" onclick="startFullResetAutoBackup()"
                 class="w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-extrabold flex items-center justify-center gap-1.5 shadow-xs">
-                <i class="fa-solid fa-layer-group"></i>เริ่มกระบวนการ Auto-Backup (ครบทั้ง 5 ชีต)
+                <i class="fa-solid fa-layer-group"></i>เริ่มกระบวนการ Auto-Backup (ครบทั้ง 7 ชีต)
               </button>
               <div id="dz-full-status-log" class="p-2.5 rounded-lg bg-white border border-rose-200 text-[11px] space-y-1 font-num"></div>
               <label class="flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
                 <input id="dz-full-ack" type="checkbox" onchange="updateDangerZoneConfirmState('full')" class="w-4 h-4 accent-rose-600" />
-                ได้รับและตรวจสอบไฟล์ Full Backup ครบทั้ง 5 ชีตเรียบร้อยแล้ว
+                ได้รับและตรวจสอบไฟล์ Full Backup ครบทั้ง 7 ชีตเรียบร้อยแล้ว
               </label>
               <div class="flex flex-wrap gap-2">
                 <input id="dz-full-confirm-input" type="text" oninput="updateDangerZoneConfirmState('full')"
@@ -1752,6 +1752,6 @@
   <script src="js/core.js?v=3.0.3"></script>
   <script src="js/stock.js?v=3.0.13"></script>
   <script src="js/logistic.js?v=3.0.1"></script>
-  <script src="js/report-admin.js?v=3.0.4"></script>
+  <script src="js/report-admin.js?v=3.0.5"></script>
 </body>
 </html>
