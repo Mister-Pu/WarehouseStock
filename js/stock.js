@@ -2065,19 +2065,19 @@ async function downloadBalImportTemplate() {
     });
 
     // กำหนดหัวตาราง 7 คอลัมน์ + ความกว้าง
-    ws1.columns = [
-      { header: 'Material', key: 'mat', width: 16 },
-      { header: 'Description (Auto - ไม่ต้องกรอก)', key: 'desc', width: 38 },
-      { header: 'Pallet', key: 'pal', width: 11 },
-      { header: 'Pack', key: 'pack', width: 11 },
-      { header: 'Ea', key: 'ea', width: 11 },
-      { header: 'Total (Auto - ไม่ต้องกรอก)', key: 'total', width: 22 },
-      { header: 'วันผลิต (DD-MM-YYYY)', key: 'date', width: 21 }
+   ws1.columns = [
+      { header: 'Material', key: 'mat', width: 18 },
+      { header: 'Description (Auto - ไม่ต้องกรอก)', key: 'desc', width: 46 },
+      { header: 'Pallet', key: 'pal', width: 12 },
+      { header: 'Pack', key: 'pack', width: 12 },
+      { header: 'Ea', key: 'ea', width: 12 },
+      { header: 'Total (Auto - ไม่ต้องกรอก)', key: 'total', width: 28 },
+      { header: 'วันผลิต (DD-MM-YYYY)', key: 'date', width: 24 }
     ];
 
     // แต่งสีหัวตาราง (แถวที่ 1)
     const headerRow = ws1.getRow(1);
-    headerRow.height = 28;
+    headerRow.height = 40;
     headerRow.eachCell((cell, colNumber) => {
       const isAutoCol = (colNumber === 2 || colNumber === 6);
       cell.font = { name: 'Sarabun', size: 11, bold: true, color: { argb: 'FFFFFFFF' } };
