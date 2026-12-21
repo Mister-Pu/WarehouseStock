@@ -1471,6 +1471,88 @@
             </div>
           </div>
         </div>
+        <!-- Admin Danger Zone: Clear Balance Only & Full System Reset (v4.5) -->
+        <div id="admin-danger-zone-card" class="admin-only bg-white rounded-xl p-4 shadow-xs border-2 border-rose-300 space-y-4">
+          <div class="flex items-start gap-2.5">
+            <div class="w-9 h-9 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
+              <i class="fa-solid fa-triangle-exclamation text-base"></i>
+            </div>
+            <div>
+              <h3 class="font-extrabold text-sm text-rose-800">Danger Zone: ล้างข้อมูลสต็อก / รีเซ็ตระบบ</h3>
+              <p class="text-[11px] text-slate-600 mt-0.5">ระบบจะบังคับ <strong>Auto-Backup เป็นไฟล์ Excel อัตโนมัติ</strong> และให้ยืนยันรหัสก่อนจึงจะยอมล้างข้อมูล</p>
+            </div>
+          </div>
+
+          <!-- 1. Clear Stock Balance Only (Keep Transactions) -->
+          <div class="p-3.5 rounded-xl bg-amber-50/70 border border-amber-300 space-y-2.5">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <div>
+                <p class="text-xs font-extrabold text-amber-900">1. ล้างเฉพาะ Stock Balance (Stock_Lots)</p>
+                <p class="text-[11px] text-amber-800">เหมาะสำหรับรอบนับสต็อก • <strong>เก็บ Transactions (ประวัติรับ-จ่าย/Tracking ลูกค้า) ไว้ครบ</strong></p>
+              </div>
+              <button type="button" onclick="openDangerZoneUI('balance')"
+                class="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-extrabold text-xs shrink-0">
+                เปิดขั้นตอนล้าง Balance
+              </button>
+            </div>
+
+            <div id="dz-bal-steps-box" class="hidden pt-2.5 border-t border-amber-200 space-y-2.5 text-xs">
+              <button type="button" onclick="startClearBalanceAutoBackup()"
+                class="w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-extrabold flex items-center justify-center gap-1.5 shadow-xs">
+                <i class="fa-solid fa-file-arrow-down"></i>เริ่มกระบวนการ Auto-Backup (Stock_Lots)
+              </button>
+              <div id="dz-bal-status-log" class="p-2.5 rounded-lg bg-white border border-amber-200 text-[11px] space-y-1 font-num"></div>
+              <label class="flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
+                <input id="dz-bal-ack" type="checkbox" onchange="updateDangerZoneConfirmState('balance')" class="w-4 h-4 accent-amber-600" />
+                ได้รับไฟล์ Excel Backup ลงเครื่องเรียบร้อยแล้ว
+              </label>
+              <div class="flex flex-wrap gap-2">
+                <input id="dz-bal-confirm-input" type="text" oninput="updateDangerZoneConfirmState('balance')"
+                  placeholder="พิมพ์ CLEAR-BALANCE เพื่อยืนยัน"
+                  class="flex-1 min-w-[170px] px-3 py-2 rounded-lg bg-white border border-amber-300 text-xs font-extrabold font-num uppercase" />
+                <button id="dz-bal-exec-btn" type="button" onclick="executeClearBalanceOnly()" disabled
+                  class="px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 disabled:bg-slate-300 text-white font-extrabold text-xs shadow">
+                  ยืนยันล้าง Stock_Lots
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 2. Full System Reset (Preserve Master, Users, Adjust_Reasons) -->
+          <div class="p-3.5 rounded-xl bg-rose-50/70 border border-rose-300 space-y-2.5">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <div>
+                <p class="text-xs font-extrabold text-rose-900">2. ล้างข้อมูลทั้งหมดเพื่อเริ่มโปรแกรมใหม่ (Full Reset)</p>
+                <p class="text-[11px] text-rose-800">ล้าง <strong>Stock_Lots, Transactions, LD_Plans, SLOC_1001</strong> (ยังเก็บ Master, Users, Adjust_Reasons)</p>
+              </div>
+              <button type="button" onclick="openDangerZoneUI('full')"
+                class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-xs shrink-0">
+                เปิดขั้นตอน Full Reset
+              </button>
+            </div>
+
+            <div id="dz-full-steps-box" class="hidden pt-2.5 border-t border-rose-200 space-y-2.5 text-xs">
+              <button type="button" onclick="startFullResetAutoBackup()"
+                class="w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-extrabold flex items-center justify-center gap-1.5 shadow-xs">
+                <i class="fa-solid fa-layer-group"></i>เริ่มกระบวนการ Auto-Backup (ครบทั้ง 5 ชีต)
+              </button>
+              <div id="dz-full-status-log" class="p-2.5 rounded-lg bg-white border border-rose-200 text-[11px] space-y-1 font-num"></div>
+              <label class="flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
+                <input id="dz-full-ack" type="checkbox" onchange="updateDangerZoneConfirmState('full')" class="w-4 h-4 accent-rose-600" />
+                ได้รับและตรวจสอบไฟล์ Full Backup ครบทั้ง 5 ชีตเรียบร้อยแล้ว
+              </label>
+              <div class="flex flex-wrap gap-2">
+                <input id="dz-full-confirm-input" type="text" oninput="updateDangerZoneConfirmState('full')"
+                  placeholder="พิมพ์ RESET-ALL เพื่อยืนยัน"
+                  class="flex-1 min-w-[170px] px-3 py-2 rounded-lg bg-white border border-rose-300 text-xs font-extrabold font-num uppercase" />
+                <button id="dz-full-exec-btn" type="button" onclick="executeFullSystemReset()" disabled
+                  class="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 disabled:bg-slate-300 text-white font-extrabold text-xs shadow">
+                  ยืนยัน Full Reset ระบบ
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
       </section>
     </main>
 
@@ -1670,6 +1752,6 @@
   <script src="js/core.js?v=3.0.3"></script>
   <script src="js/stock.js?v=3.0.13"></script>
   <script src="js/logistic.js?v=3.0.1"></script>
-  <script src="js/report-admin.js?v=3.0.2"></script>
+  <script src="js/report-admin.js?v=3.0.3"></script>
 </body>
 </html>
