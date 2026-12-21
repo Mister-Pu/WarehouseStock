@@ -1,10 +1,11 @@
 /* ==========================================================================
    Smart Warehouse v3.0.0 — Report, Executive Dashboard & Admin Module
    Depends on: js/core.js, js/logistic.js (getLdUploadDate, getLdStatusMeta)
-   Paired with: Code.gs v4.1 (Google Apps Script)
+   Paired with: Code.gs v4.5 (Google Apps Script)
    Responsibilities: Executive Dashboard, 6-Tab Report & 6-Sheet Excel Export,
                      Material Master CRUD/Import/Export, User Management (5 Roles),
-                     Annual Backup, Safe Purge & Offline Archive Search
+                     Annual Backup, Safe Purge, Offline Archive Search,
+                     Clear Balance Only & Full System Reset (Auto-Backup Wizard)
    ========================================================================== */
 
 /* ==================== 1. EXECUTIVE DASHBOARD (4-SUBDASHBOARD HUB) ==================== */
@@ -116,7 +117,6 @@ function renderDashStockIn(body) {
   const totEa = rows.reduce((s, t) => s + parseN(t.totalEa), 0);
   const skuSet = new Set(rows.map(t => t.material));
 
-  // Group by date
   const byDay = {};
   const byMat = {};
   const byOp = {};
@@ -463,7 +463,6 @@ function renderDashLdChecker(body) {
   const verifiedOut = outTxs.filter(t => t.ldVerified && String(t.ldVerified).toUpperCase() !== 'NO');
   const ldRate = outTxs.length ? (verifiedOut.length / outTxs.length) * 100 : 0;
 
-  // Group LD plans by Truck + Upload Date
   const tripMap = {};
   (state.ldPlans || []).forEach(ld => {
     const upDate = typeof getLdUploadDate === 'function'
@@ -499,7 +498,6 @@ function renderDashLdChecker(body) {
   const firstPassTrips = closedTrips.filter(t => t.status === 'COMPLETED' && t.attempts <= 1).length;
   const firstPassRate = closedTrips.length ? (firstPassTrips / closedTrips.length) * 100 : 0;
 
-  // Checker Performance breakdown
   const checkerMap = {};
   closedTrips.forEach(t => {
     const name = (t.verifiedBy || 'ไม่ระบุผู้ตรวจ').trim();
@@ -1244,10 +1242,10 @@ async function deleteUserAccount(username) {
 /* ==================== 5. ADMIN ANNUAL BACKUP, SAFE PURGE & OFFLINE ARCHIVE ==================== */
 function renderBackupStats() {
   const st = state.dbStats;
-  const txCnt = st ? parseN(st.txCount) : state.transactions.length;
-  const ldCnt = st ? parseN(st.ldCount) : state.ldPlans.length;
+  const txCnt = st ? parseN(st.txTotal || st.txCount) : state.transactions.length;
+  const ldCnt = st ? parseN(st.ldTotal || st.ldCount) : state.ldPlans.length;
   const ldPending = st ? parseN(st.ldPendingCount) : state.ldPlans.filter(x => x.status === 'PENDING').length;
-  const lotsAll = st ? parseN(st.lotsTotalCount) : state.lots.length;
+  const lotsAll = st ? parseN(st.lotsTotal || st.lotsTotalCount) : state.lots.length;
   const lotsZero = st ? parseN(st.lotsZeroCount) : state.lots.filter(x => parseN(x.qtyBalance) === 0).length;
 
   if ($('bk-stat-tx')) $('bk-stat-tx').textContent = fmtNum(txCnt);
@@ -1321,20 +1319,22 @@ async function exportAdminBackupExcel() {
       const res = await apiPost({ action: 'exportBackupData', auth: getAuthPayload(), year: yr });
       if (res.status !== 'ok') throw new Error(res.message || 'ดึงข้อมูล Backup ไม่สำเร็จ');
 
+      const bk = res.backup || res;
       const wb = XLSX.utils.book_new();
       const add = (rows, name) => XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows.length ? rows : [{ 'Note': 'Empty' }]), name);
 
-      add(res.transactions || [], 'Transactions');
-      add(res.ldPlans || [], 'LD_Plans');
-      add(res.lots || [], 'Stock_Lots');
-      add(res.master || [], 'Material_Master');
+      add(bk.transactions || [], 'Transactions');
+      add(bk.ldPlans || [], 'LD_Plans');
+      add(bk.lots || [], 'Stock_Lots');
+      add(bk.slocItems || [], 'SLOC_1001');
+      add(bk.master || [], 'Material_Master');
 
       XLSX.writeFile(wb, `Warehouse_Backup_${yr}_${fmtDateTH(todayStr())}.xlsx`);
       if (yr !== 'ALL') {
         state.backedUpYears[yr] = true;
         updatePurgeLockUI();
       }
-      showToast(`ดาวน์โหลดไฟล์ Backup (${yr}) สำเร็จ ครบทั้ง 4 ชีต!`, 'success');
+      showToast(`ดาวน์โหลดไฟล์ Backup (${yr}) สำเร็จ ครบทั้ง 5 ชีต!`, 'success');
     } catch (err) {
       showToast(err.message, 'error');
     } finally {
@@ -1365,9 +1365,10 @@ async function executeAdminPurge() {
     setLoading(true, `กำลังล้างข้อมูลปี ${yr} อย่างปลอดภัย...`);
     try {
       const res = await apiPost({
-        action: 'purgeArchivedYear',
+        action: 'purgeArchivedData',
         auth: getAuthPayload(),
         year: yr,
+        confirmCode: expected,
         purgeZeroLots
       });
       if (res.status !== 'ok') throw new Error(res.message || 'ล้างข้อมูลไม่สำเร็จ');
@@ -1459,4 +1460,226 @@ function clearOfflineArchive() {
   state.offlineArchive = null;
   $('offline-archive-panel')?.classList.add('hidden');
   if ($('offline-archive-search')) $('offline-archive-search').value = '';
+}
+
+/* ==================== 6. ADMIN DANGER ZONE: CLEAR BALANCE ONLY & FULL RESET (v4.5) ==================== */
+let _dzBackupDone = { balance: false, full: false };
+
+function _dzTimestampSuffix() {
+  const d = new Date();
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  return `${pad2(d.getDate())}${months[d.getMonth()]}${String(d.getFullYear()).slice(-2)}_${pad2(d.getHours())}${pad2(d.getMinutes())}`;
+}
+
+function openDangerZoneUI(mode) {
+  if (String(state?.session?.role || '').toUpperCase() !== 'ADMIN') {
+    return showToast('อนุญาตเฉพาะ ADMIN เท่านั้น', 'error');
+  }
+  const isFull = mode === 'full';
+  _dzBackupDone[mode] = false;
+
+  const boxId = isFull ? 'dz-full-steps-box' : 'dz-bal-steps-box';
+  const chkId = isFull ? 'dz-full-ack' : 'dz-bal-ack';
+  const inpId = isFull ? 'dz-full-confirm-input' : 'dz-bal-confirm-input';
+  const btnId = isFull ? 'dz-full-exec-btn' : 'dz-bal-exec-btn';
+  const statusId = isFull ? 'dz-full-status-log' : 'dz-bal-status-log';
+
+  $(boxId)?.classList.remove('hidden');
+  if ($(chkId)) $(chkId).checked = false;
+  if ($(inpId)) $(inpId).value = '';
+  if ($(btnId)) $(btnId).disabled = true;
+  if ($(statusId)) {
+    $(statusId).innerHTML = `<div class="text-slate-500">กดปุ่ม <strong>"เริ่มกระบวนการ Auto-Backup"</strong> เพื่อสำรองข้อมูลอัตโนมัติก่อนปลดล็อก</div>`;
+  }
+}
+
+function updateDangerZoneConfirmState(mode) {
+  const isFull = mode === 'full';
+  const expected = isFull ? 'RESET-ALL' : 'CLEAR-BALANCE';
+  const chk = !!$(isFull ? 'dz-full-ack' : 'dz-bal-ack')?.checked;
+  const typed = ($(isFull ? 'dz-full-confirm-input' : 'dz-bal-confirm-input')?.value || '').trim().toUpperCase();
+  const btn = $(isFull ? 'dz-full-exec-btn' : 'dz-bal-exec-btn');
+  if (btn) {
+    btn.disabled = !(_dzBackupDone[mode] && chk && typed === expected);
+  }
+}
+
+/* ---------- MODE 1: CLEAR STOCK BALANCE ONLY (KEEP TRANSACTIONS) ---------- */
+async function startClearBalanceAutoBackup() {
+  if (String(state?.session?.role || '').toUpperCase() !== 'ADMIN') {
+    return showToast('อนุญาตเฉพาะ ADMIN เท่านั้น', 'error');
+  }
+  if (typeof XLSX === 'undefined') return showToast('ไม่พบไลบรารี Excel (SheetJS)', 'error');
+
+  const logEl = $('dz-bal-status-log');
+  const setLog = html => { if (logEl) logEl.innerHTML = html; };
+
+  return withActionLock('dzBalBackup', async () => {
+    _dzBackupDone.balance = false;
+    updateDangerZoneConfirmState('balance');
+    setLoading(true, 'กำลังดึงข้อมูล Stock_Lots ล่าสุดเพื่อสร้างไฟล์ Auto-Backup...');
+    try {
+      setLog(`<div class="text-sky-700 font-bold"><i class="fa-solid fa-spinner fa-spin mr-1"></i>Step 1/2: กำลังดึงข้อมูล Stock_Lots จาก Google Sheets...</div>`);
+      const res = await apiPost({ action: 'exportBackupData', auth: getAuthPayload(), year: 'ALL' });
+      if (res.status !== 'ok') throw new Error(res.message || 'ดึงข้อมูลจาก Server ไม่สำเร็จ');
+
+      const bk = res.backup || res;
+      const lots = bk.lots || [];
+      setLog(`
+        <div class="text-emerald-700 font-bold"><i class="fa-solid fa-circle-check mr-1"></i>Step 1/2: ดึงข้อมูล Stock_Lots สำเร็จ (${fmtNum(lots.length)} ล็อต)</div>
+        <div class="text-sky-700 font-bold"><i class="fa-solid fa-spinner fa-spin mr-1"></i>Step 2/2: กำลังสร้างและดาวน์โหลดไฟล์ Excel อัตโนมัติ...</div>
+      `);
+
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(
+        wb,
+        XLSX.utils.json_to_sheet(lots.length ? lots : [{ Note: 'Empty Stock_Lots' }]),
+        'Stock_Lots'
+      );
+      const fileName = `Backup_Stock_Lots_Before_Clear_${_dzTimestampSuffix()}.xlsx`;
+      XLSX.writeFile(wb, fileName);
+
+      _dzBackupDone.balance = true;
+      setLog(`
+        <div class="text-emerald-700 font-bold"><i class="fa-solid fa-circle-check mr-1"></i>Step 1/2: ดึงข้อมูล Stock_Lots สำเร็จ (${fmtNum(lots.length)} ล็อต)</div>
+        <div class="text-emerald-700 font-bold"><i class="fa-solid fa-circle-check mr-1"></i>Step 2/2: ดาวน์โหลดไฟล์ <code>${esc(fileName)}</code> เรียบร้อย!</div>
+        <div class="text-amber-700 font-bold pt-1">กรุณาติ๊กยืนยันด้านล่างและพิมพ์ <code>CLEAR-BALANCE</code> เพื่อปลดล็อกปุ่มล้างข้อมูล</div>
+      `);
+      updateDangerZoneConfirmState('balance');
+      showToast('Auto-Backup Stock_Lots เรียบร้อยแล้ว', 'success');
+    } catch (err) {
+      setLog(`<div class="text-rose-700 font-bold"><i class="fa-solid fa-circle-xmark mr-1"></i>Backup ไม่สำเร็จ (หยุดกระบวนการเพื่อความปลอดภัย): ${esc(err.message || err)}</div>`);
+      showToast('Backup ไม่สำเร็จ: ' + (err.message || err), 'error');
+    } finally {
+      setLoading(false);
+    }
+  });
+}
+
+async function executeClearBalanceOnly() {
+  if (!_dzBackupDone.balance) return showToast('กรุณาทำ Auto-Backup ก่อน', 'warn');
+  const typed = ($('dz-bal-confirm-input')?.value || '').trim().toUpperCase();
+  if (typed !== 'CLEAR-BALANCE') return showToast('กรุณาพิมพ์ CLEAR-BALANCE ให้ถูกต้อง', 'warn');
+
+  const ok = await showConfirm(
+    'ยืนยันล้างข้อมูลเฉพาะ Stock Balance (Stock_Lots) ทั้งหมดใช่หรือไม่?\n• ประวัติ Transactions, LD_Plans, SLOC_1001, Master และ Users จะยังคงอยู่ครบ',
+    'ยืนยันล้าง Stock Balance'
+  );
+  if (!ok) return;
+
+  return withActionLock('dzBalExec', async () => {
+    setLoading(true, 'กำลังล้างข้อมูล Stock_Lots...');
+    try {
+      const res = await apiPost({
+        action: 'clearStockBalanceOnly',
+        auth: getAuthPayload(),
+        confirmCode: 'CLEAR-BALANCE'
+      });
+      if (res.status !== 'ok') throw new Error(res.message || 'ล้างข้อมูลไม่สำเร็จ');
+
+      applyServerPayload(res);
+      _dzBackupDone.balance = false;
+      $('dz-bal-steps-box')?.classList.add('hidden');
+      renderBackupStats();
+      refreshAllViews();
+      showToast(`ล้าง Stock Balance เรียบร้อย (${fmtNum(res.cleared?.clearedLots || 0)} ล็อต) — Transactions อยู่ครบ!`, 'success');
+    } catch (err) {
+      showToast(err.message || 'ล้างข้อมูลไม่สำเร็จ', 'error');
+    } finally {
+      setLoading(false);
+    }
+  });
+}
+
+/* ---------- MODE 2: FULL SYSTEM RESET (PRESERVE MASTER, USERS, ADJUST_REASONS) ---------- */
+async function startFullResetAutoBackup() {
+  if (String(state?.session?.role || '').toUpperCase() !== 'ADMIN') {
+    return showToast('อนุญาตเฉพาะ ADMIN เท่านั้น', 'error');
+  }
+  if (typeof XLSX === 'undefined') return showToast('ไม่พบไลบรารี Excel (SheetJS)', 'error');
+
+  const logEl = $('dz-full-status-log');
+  const setLog = html => { if (logEl) logEl.innerHTML = html; };
+
+  return withActionLock('dzFullBackup', async () => {
+    _dzBackupDone.full = false;
+    updateDangerZoneConfirmState('full');
+    setLoading(true, 'กำลังดึงข้อมูลทุกชีตเพื่อสร้าง Full Backup...');
+    try {
+      setLog(`<div class="text-sky-700 font-bold"><i class="fa-solid fa-spinner fa-spin mr-1"></i>กำลังดึงข้อมูลทั้ง 5 ชีตจาก Google Sheets...</div>`);
+      const res = await apiPost({ action: 'exportBackupData', auth: getAuthPayload(), year: 'ALL' });
+      if (res.status !== 'ok') throw new Error(res.message || 'ดึงข้อมูลจาก Server ไม่สำเร็จ');
+
+      const bk = res.backup || res;
+      const txs = bk.transactions || [];
+      const lds = bk.ldPlans || [];
+      const lots = bk.lots || [];
+      const slocs = bk.slocItems || [];
+      const master = bk.master || [];
+
+      const wb = XLSX.utils.book_new();
+      const add = (rows, name) => XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows.length ? rows : [{ Note: 'Empty' }]), name);
+      add(txs, 'Transactions');
+      add(lds, 'LD_Plans');
+      add(lots, 'Stock_Lots');
+      add(slocs, 'SLOC_1001');
+      add(master, 'Material_Master');
+
+      const fileName = `Backup_FULL_RESET_ALL_${_dzTimestampSuffix()}.xlsx`;
+      XLSX.writeFile(wb, fileName);
+
+      _dzBackupDone.full = true;
+      setLog(`
+        <div class="text-emerald-700 font-bold"><i class="fa-solid fa-circle-check mr-1"></i>Transactions (${fmtNum(txs.length)} แถว) — สำรองแล้ว</div>
+        <div class="text-emerald-700 font-bold"><i class="fa-solid fa-circle-check mr-1"></i>LD_Plans (${fmtNum(lds.length)} แถว) — สำรองแล้ว</div>
+        <div class="text-emerald-700 font-bold"><i class="fa-solid fa-circle-check mr-1"></i>Stock_Lots (${fmtNum(lots.length)} แถว) — สำรองแล้ว</div>
+        <div class="text-emerald-700 font-bold"><i class="fa-solid fa-circle-check mr-1"></i>SLOC_1001 (${fmtNum(slocs.length)} แถว) — สำรองแล้ว</div>
+        <div class="text-emerald-700 font-bold"><i class="fa-solid fa-circle-check mr-1"></i>Material_Master (${fmtNum(master.length)} แถว) — สำรองแล้ว</div>
+        <div class="text-emerald-800 font-bold pt-1">ดาวน์โหลดไฟล์ <code>${esc(fileName)}</code> เรียบร้อย!</div>
+        <div class="text-amber-700 font-bold">กรุณาติ๊กยืนยันด้านล่างและพิมพ์ <code>RESET-ALL</code> เพื่อปลดล็อกปุ่มล้างระบบ</div>
+      `);
+      updateDangerZoneConfirmState('full');
+      showToast('Full Auto-Backup ครบทั้ง 5 ชีตเรียบร้อย!', 'success');
+    } catch (err) {
+      setLog(`<div class="text-rose-700 font-bold"><i class="fa-solid fa-circle-xmark mr-1"></i>Full Backup ไม่สำเร็จ (หยุดกระบวนการเพื่อความปลอดภัย): ${esc(err.message || err)}</div>`);
+      showToast('Full Backup ไม่สำเร็จ: ' + (err.message || err), 'error');
+    } finally {
+      setLoading(false);
+    }
+  });
+}
+
+async function executeFullSystemReset() {
+  if (!_dzBackupDone.full) return showToast('กรุณาทำ Full Auto-Backup ก่อน', 'warn');
+  const typed = ($('dz-full-confirm-input')?.value || '').trim().toUpperCase();
+  if (typed !== 'RESET-ALL') return showToast('กรุณาพิมพ์ RESET-ALL ให้ถูกต้อง', 'warn');
+
+  const ok = await showConfirm(
+    '⚠️ ยืนยันล้างข้อมูลทั้งหมด (Stock_Lots, Transactions, LD_Plans, SLOC_1001) เพื่อเริ่มระบบใหม่ใช่หรือไม่?\n• Users, Adjust_Reasons และ Master (barcode) จะยังคงอยู่ครบเหมือนเดิม',
+    'ยืนยัน Full Reset ระบบ'
+  );
+  if (!ok) return;
+
+  return withActionLock('dzFullExec', async () => {
+    setLoading(true, 'กำลังล้างข้อมูลทั้ง 4 ชีตเพื่อเริ่มระบบใหม่...');
+    try {
+      const res = await apiPost({
+        action: 'fullResetSystemData',
+        auth: getAuthPayload(),
+        confirmCode: 'RESET-ALL'
+      });
+      if (res.status !== 'ok') throw new Error(res.message || 'Full Reset ไม่สำเร็จ');
+
+      applyServerPayload(res);
+      _dzBackupDone.full = false;
+      $('dz-full-steps-box')?.classList.add('hidden');
+      renderBackupStats();
+      refreshAllViews();
+      showToast('ล้างข้อมูลและรีเซ็ตระบบเรียบร้อย พร้อมเริ่มใช้งานใหม่!', 'success');
+    } catch (err) {
+      showToast(err.message || 'Full Reset ไม่สำเร็จ', 'error');
+    } finally {
+      setLoading(false);
+    }
+  });
 }
