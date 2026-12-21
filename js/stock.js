@@ -2144,10 +2144,12 @@ async function downloadBalImportTemplate() {
     }
 
     // ล็อกชีต Template_Import (ไม่ใส่รหัสผ่าน เพื่อให้ Admin ปลดล็อกแก้ทีหลังได้ง่ายถ้าจำเป็น)
-    await ws1.protect('', {
+   await ws1.protect('', {
       selectLockedCells: true,
       selectUnlockedCells: true,
       formatCells: false,
+      formatColumns: true,
+      formatRows: true,
       insertRows: true,
       deleteRows: true,
       sort: true,
