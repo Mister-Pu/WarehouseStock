@@ -1144,6 +1144,14 @@ function exportMasterExcel() {
 }
 
 /* ==================== 4. ADMIN USER MANAGEMENT (5 ROLES) ==================== */
+// เก็บสถานะว่าเปิดกางกลุ่มสิทธิ์ไหนอยู่บ้าง (เริ่มต้น = ยุบทุกกลุ่ม)
+let _expandedUserRoles = {};
+
+function toggleUserRoleGroup(roleKey) {
+  _expandedUserRoles[roleKey] = !_expandedUserRoles[roleKey];
+  renderUsers();
+}
+
 function renderUsers() {
   const box = $('users-list');
   if (!box) return;
@@ -1151,24 +1159,60 @@ function renderUsers() {
     box.innerHTML = `<p class="text-slate-400 text-center py-3">ไม่พบรายชื่อผู้ใช้</p>`;
     return;
   }
-  box.innerHTML = state.users.map(u => {
-    const cfg = ROLE_CONFIG[String(u.role || '').toUpperCase()] || ROLE_CONFIG.VIEWER;
-    const isSelf = u.username === state.session?.username;
-    return `
-      <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
-        <div class="min-w-0">
-          <div class="flex items-center gap-1.5 flex-wrap">
-            <span class="font-num font-extrabold text-slate-800">${esc(u.username)}</span>
-            <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full ${cfg.badgeClass}">${esc(cfg.label)}</span>
-            ${u.status !== 'ACTIVE' ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-100 text-rose-700">DISABLED</span>` : ''}
+
+  // ลำดับกลุ่มสิทธิ์ที่จะแสดง
+  const roleOrder = ['ADMIN', 'EXECUTIVE', 'LOGISTIC', 'STOCK_IN', 'STOCK_OUT', 'STAFF', 'VIEWER'];
+  const grouped = {};
+
+  state.users.forEach(u => {
+    const r = String(u.role || 'VIEWER').toUpperCase();
+    if (!grouped[r]) grouped[r] = [];
+    grouped[r].push(u);
+  });
+
+  // เรียงกลุ่มตาม roleOrder (ถ้ามีกลุ่มอื่นแปลกๆ ให้ต่อท้าย)
+  const rolesPresent = [
+    ...roleOrder.filter(r => grouped[r]?.length),
+    ...Object.keys(grouped).filter(r => !roleOrder.includes(r))
+  ];
+
+  box.innerHTML = rolesPresent.map(roleKey => {
+    const list = grouped[roleKey];
+    const cfg = ROLE_CONFIG[roleKey] || ROLE_CONFIG.VIEWER;
+    const isOpen = !!_expandedUserRoles[roleKey];
+    const activeCnt = list.filter(u => u.status === 'ACTIVE').length;
+
+    const usersHtml = list.map(u => {
+      const isSelf = u.username === state.session?.username;
+      return `
+        <div class="p-2.5 rounded-xl bg-white border border-slate-200 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="font-num font-extrabold text-slate-800">${esc(u.username)}</span>
+              ${u.status !== 'ACTIVE' ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-100 text-rose-700">DISABLED</span>` : ''}
+            </div>
+            <p class="text-[11px] text-slate-600 truncate">${esc(u.displayName)}</p>
+            ${u.lastLogin ? `<p class="text-[10px] text-slate-400 font-num">เข้าใช้ล่าสุด: ${esc(fmtDateTimeTH(u.lastLogin))}</p>` : ''}
           </div>
-          <p class="text-[11px] text-slate-600 truncate">${esc(u.displayName)}</p>
-          ${u.lastLogin ? `<p class="text-[10px] text-slate-400 font-num">เข้าใช้ล่าสุด: ${esc(fmtDateTimeTH(u.lastLogin))}</p>` : ''}
-        </div>
-        <div class="flex items-center gap-1 shrink-0">
-          <button type="button" onclick="openUserModal('${escJs(u.username)}')" class="w-7 h-7 rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-100"><i class="fa-solid fa-pen text-[11px]"></i></button>
-          ${!isSelf ? `<button type="button" onclick="deleteUserAccount('${escJs(u.username)}')" class="w-7 h-7 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100"><i class="fa-solid fa-trash-can text-[11px]"></i></button>` : ''}
-        </div>
+          <div class="flex items-center gap-1 shrink-0">
+            <button type="button" onclick="openUserModal('${escJs(u.username)}')" class="w-7 h-7 rounded-lg bg-slate-50 border border-slate-200 text-slate-700 hover:bg-slate-100"><i class="fa-solid fa-pen text-[11px]"></i></button>
+            ${!isSelf ? `<button type="button" onclick="deleteUserAccount('${escJs(u.username)}')" class="w-7 h-7 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100"><i class="fa-solid fa-trash-can text-[11px]"></i></button>` : ''}
+          </div>
+        </div>`;
+    }).join('');
+
+    return `
+      <div class="rounded-xl border border-slate-200 overflow-hidden bg-slate-50">
+        <button type="button" onclick="toggleUserRoleGroup('${escJs(roleKey)}')"
+          class="w-full px-3.5 py-2.5 flex items-center justify-between gap-2 hover:bg-slate-100 transition text-left">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full ${cfg.badgeClass}">${esc(cfg.label)}</span>
+            <span class="text-xs font-extrabold text-slate-700 font-num">${fmtNum(list.length)} คน</span>
+            ${activeCnt < list.length ? `<span class="text-[10px] text-rose-600 font-bold">(ระงับ ${list.length - activeCnt})</span>` : ''}
+          </div>
+          <i class="fa-solid fa-chevron-${isOpen ? 'up' : 'down'} text-xs text-slate-400 shrink-0"></i>
+        </button>
+        ${isOpen ? `<div class="p-2.5 pt-1 space-y-2 border-t border-slate-200">${usersHtml}</div>` : ''}
       </div>`;
   }).join('');
 }
