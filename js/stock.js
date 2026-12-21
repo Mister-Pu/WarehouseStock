@@ -2048,42 +2048,171 @@ async function submitManualAddStock(e) {
   });
 }
 
-function downloadBalImportTemplate() {
-  if (typeof XLSX === 'undefined') return showToast('ไม่พบไลบรารี Excel (SheetJS)', 'warn');
-  const wb = XLSX.utils.book_new();
-
-  // Sheet 1: Template_Import (7 columns with live Excel formulas)
-  const headers = ['Material', 'Description (Auto)', 'Pallet', 'Pack', 'Ea', 'Total (Auto)', 'วันผลิต (DD-MM-YYYY)'];
-  const wsData = [headers];
-  for (let r = 2; r <= 101; r++) {
-    wsData.push([
-      '',
-      { t: 's', f: `IF(A${r}="","",IFERROR(VLOOKUP(A${r},Master_Ref!$A:$F,3,FALSE),"ไม่พบรหัสนี้ใน Master!"))` },
-      '',
-      '',
-      '',
-      { t: 'n', f: `IF(A${r}="","",IFERROR((N(C${r})*VLOOKUP(A${r},Master_Ref!$A:$F,4,FALSE))+(N(D${r})*VLOOKUP(A${r},Master_Ref!$A:$F,5,FALSE))+N(E${r}),0))` },
-      ''
-    ]);
+async function downloadBalImportTemplate() {
+  if (typeof ExcelJS === 'undefined') {
+    return showToast('ไม่พบไลบรารี ExcelJS กรุณารีเฟรชหน้าเว็บ (Ctrl + F5)', 'error');
   }
-  const ws1 = XLSX.utils.aoa_to_sheet(wsData);
-  ws1['!cols'] = [{ wch: 16 }, { wch: 36 }, { wch: 10 }, { wch: 10 }, { wch: 10 }, { wch: 14 }, { wch: 20 }];
-  XLSX.utils.book_append_sheet(wb, ws1, 'Template_Import');
 
-  // Sheet 2: Master_Ref
-  const masterRows = (state.master || []).map(m => ({
-    Material: m.material || '',
-    Barcode: m.barcode || '',
-    Description: m.description || '',
-    'Ea./Pallet': parseN(m.eaPerPallet),
-    'Ea./Pack': parseN(m.eaPerPack),
-    'Weight(kg.)': parseN(m.weight)
-  }));
-  const ws2 = XLSX.utils.json_to_sheet(masterRows.length ? masterRows : [{ Material: '', Barcode: '', Description: '', 'Ea./Pallet': 0, 'Ea./Pack': 0, 'Weight(kg.)': 0 }]);
-  XLSX.utils.book_append_sheet(wb, ws2, 'Master_Ref');
+  setLoading(true, 'กำลังสร้างไฟล์ Excel Template (พร้อมล็อกสูตร)...');
+  try {
+    const wb = new ExcelJS.Workbook();
+    wb.creator = 'Smart Warehouse';
+    wb.created = new Date();
 
-  XLSX.writeFile(wb, `Stock_Balance_Import_Template_${fmtDateTH(todayStr())}.xlsx`);
-  showToast('ดาวน์โหลด Template Excel (7 คอลัมน์ + Master_Ref) เรียบร้อย', 'success');
+    // ==================== SHEET 1: Template_Import ====================
+    const ws1 = wb.addWorksheet('Template_Import', {
+      views: [{ state: 'frozen', ySplit: 1 }]
+    });
+
+    // กำหนดหัวตาราง 7 คอลัมน์ + ความกว้าง
+    ws1.columns = [
+      { header: 'Material', key: 'mat', width: 16 },
+      { header: 'Description (Auto - ไม่ต้องกรอก)', key: 'desc', width: 38 },
+      { header: 'Pallet', key: 'pal', width: 11 },
+      { header: 'Pack', key: 'pack', width: 11 },
+      { header: 'Ea', key: 'ea', width: 11 },
+      { header: 'Total (Auto - ไม่ต้องกรอก)', key: 'total', width: 22 },
+      { header: 'วันผลิต (DD-MM-YYYY)', key: 'date', width: 21 }
+    ];
+
+    // แต่งสีหัวตาราง (แถวที่ 1)
+    const headerRow = ws1.getRow(1);
+    headerRow.height = 28;
+    headerRow.eachCell((cell, colNumber) => {
+      const isAutoCol = (colNumber === 2 || colNumber === 6);
+      cell.font = { name: 'Sarabun', size: 11, bold: true, color: { argb: 'FFFFFFFF' } };
+      cell.fill = {
+        type: 'pattern',
+        pattern: 'solid',
+        fgColor: { argb: isAutoCol ? 'FF475569' : 'FF0F172A' } // สีเทาเข้มสำหรับช่อง Auto / สีกรมเข้มสำหรับช่องที่ต้องกรอก
+      };
+      cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+      cell.border = {
+        top: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+        bottom: { style: 'medium', color: { argb: 'FF334155' } },
+        left: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+        right: { style: 'thin', color: { argb: 'FFCBD5E1' } }
+      };
+    });
+
+    // เตรียมแถวกรอกข้อมูล 100 แถว (แถว 2 ถึง 101)
+    const grayFill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2E8F0' } }; // สีเทาอ่อน
+    const whiteFill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFFFFF' } };
+    const thinBorder = {
+      top: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+      bottom: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+      left: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+      right: { style: 'thin', color: { argb: 'FFCBD5E1' } }
+    };
+
+    for (let r = 2; r <= 101; r++) {
+      const row = ws1.getRow(r);
+      row.height = 22;
+
+      // ใส่สูตร Auto ในคอลัมน์ B (Description) และ F (Total)
+      row.getCell(2).value = {
+        formula: `IF(A${r}="","",IFERROR(VLOOKUP(A${r},Master_Ref!$A:$F,3,FALSE),"ไม่พบรหัสนี้ใน Master!"))`
+      };
+      row.getCell(6).value = {
+        formula: `IF(A${r}="","",IFERROR((N(C${r})*VLOOKUP(A${r},Master_Ref!$A:$F,4,FALSE))+(N(D${r})*VLOOKUP(A${r},Master_Ref!$A:$F,5,FALSE))+N(E${r}),0))`
+      };
+
+      for (let c = 1; c <= 7; c++) {
+        const cell = row.getCell(c);
+        const isAutoCol = (c === 2 || c === 6);
+
+        cell.fill = isAutoCol ? grayFill : whiteFill;
+        cell.border = thinBorder;
+        cell.font = {
+          name: 'Sarabun',
+          size: 11,
+          color: { argb: isAutoCol ? 'FF334155' : 'FF0F172A' }
+        };
+        cell.alignment = {
+          vertical: 'middle',
+          horizontal: (c === 2) ? 'left' : (c === 1 || c === 7 ? 'center' : 'right')
+        };
+
+        // ปลดล็อกเฉพาะช่องที่ต้องกรอก (A, C, D, E, G) — ล็อกช่อง Auto (B, F)
+        cell.protection = { locked: isAutoCol };
+
+        // Format ตัวเลข/ข้อความ
+        if (c === 1) cell.numFmt = '@'; // Text กันเลขศูนย์นำหน้าหาย
+        if (c === 3 || c === 4 || c === 5 || c === 6) cell.numFmt = '#,##0';
+        if (c === 7) cell.numFmt = 'dd-mm-yyyy';
+      }
+    }
+
+    // ล็อกชีต Template_Import (ไม่ใส่รหัสผ่าน เพื่อให้ Admin ปลดล็อกแก้ทีหลังได้ง่ายถ้าจำเป็น)
+    await ws1.protect('', {
+      selectLockedCells: true,
+      selectUnlockedCells: true,
+      formatCells: false,
+      insertRows: true,
+      deleteRows: true,
+      sort: true,
+      autoFilter: true
+    });
+
+    // ==================== SHEET 2: Master_Ref ====================
+    const ws2 = wb.addWorksheet('Master_Ref', {
+      views: [{ state: 'frozen', ySplit: 1 }]
+    });
+
+    ws2.columns = [
+      { header: 'Material', key: 'material', width: 16 },
+      { header: 'Barcode', key: 'barcode', width: 18 },
+      { header: 'Description', key: 'description', width: 42 },
+      { header: 'Ea./Pallet', key: 'eaPerPallet', width: 12 },
+      { header: 'Ea./Pack', key: 'eaPerPack', width: 12 },
+      { header: 'Weight(kg.)', key: 'weight', width: 12 }
+    ];
+
+    const h2 = ws2.getRow(1);
+    h2.height = 26;
+    h2.eachCell(cell => {
+      cell.font = { name: 'Sarabun', size: 11, bold: true, color: { argb: 'FFFFFFFF' } };
+      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0369A1' } };
+      cell.alignment = { vertical: 'middle', horizontal: 'center' };
+    });
+
+    (state.master || []).forEach(m => {
+      ws2.addRow({
+        material: String(m.material || ''),
+        barcode: String(m.barcode || ''),
+        description: String(m.description || ''),
+        eaPerPallet: parseN(m.eaPerPallet),
+        eaPerPack: parseN(m.eaPerPack),
+        weight: parseN(m.weight)
+      });
+    });
+
+    // ล็อกชีตฐานข้อมูลอ้างอิง Master_Ref กันเผลอลบ
+    await ws2.protect('', {
+      selectLockedCells: true,
+      selectUnlockedCells: true
+    });
+
+    // สร้างไฟล์แล้วสั่งดาวน์โหลด
+    const buffer = await wb.xlsx.writeBuffer();
+    const blob = new Blob([buffer], {
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `Stock_Balance_Import_Template_${fmtDateTH(todayStr())}.xlsx`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+
+    showToast('ดาวน์โหลด Template Excel (เทสีเทา + ล็อกสูตร Auto) เรียบร้อย', 'success');
+  } catch (err) {
+    showToast('สร้างไฟล์ Template ไม่สำเร็จ: ' + (err.message || err), 'error');
+  } finally {
+    setLoading(false);
+  }
 }
 
 function handleBalExcelSelect(e) {
